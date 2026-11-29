@@ -18,10 +18,10 @@ export const CHORD_PALETTE = ['#1640c8', '#2f7d6b', '#a2562e', '#6b4f9e', '#963c
 
 export function defaultChordTypes() {
   return [
-    { id: 'up', name: 'Up triangle', shape: 'up', pitches: '', color: '#1640c8', repeat: false },
-    { id: 'down', name: 'Down triangle', shape: 'down', pitches: '', color: '#2f7d6b', repeat: false },
-    { id: 'otonal', name: 'Otonal tetrad', shape: 'otonal', pitches: '', color: '#a2562e', repeat: false },
-    { id: 'utonal', name: 'Utonal tetrad', shape: 'utonal', pitches: '', color: '#6b4f9e', repeat: false },
+    { id: 'up', name: 'Up', shape: 'up', pitches: '', color: '#1640c8', repeat: false },
+    { id: 'down', name: 'Down', shape: 'down', pitches: '', color: '#2f7d6b', repeat: false },
+    { id: 'otonal', name: 'Otonal', shape: 'otonal', pitches: '', color: '#a2562e', repeat: false },
+    { id: 'utonal', name: 'Utonal', shape: 'utonal', pitches: '', color: '#6b4f9e', repeat: false },
   ];
 }
 

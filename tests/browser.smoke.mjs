@@ -1,5 +1,6 @@
-// Browser smoke test: loads the app in headless Chromium, exercises every tab,
-// places a chord, switches domain and theme, and fails on any console error.
+// Browser smoke test: loads the app in headless Chromium at desktop and phone
+// sizes, walks the main workflow (tuning, chords, scale, commas, temperament,
+// 3D, export menu, theme, old links) and fails on any console error.
 // Run: npm run test:browser   (needs Playwright; skips cleanly without it)
 // Set SHOTS=dir to save screenshots.
 
@@ -23,7 +24,7 @@ const server = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
     const file = join(root, path || 'index.html');
     if (!file.startsWith(root)) throw new Error('outside');
-    const body = await readFile(file.endsWith('/') ? join(file, 'index.html') : file);
+    const body = await readFile(file);
     res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });
     res.end(body);
   } catch { res.writeHead(404); res.end(); }
@@ -33,6 +34,7 @@ const shots = process.env.SHOTS;
 
 const failures = [];
 const check = (cond, msg) => { if (!cond) failures.push(msg); };
+const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('nv:tonnetz:state') || '{}'));
 
 const browser = await chromium.launch();
 try {
@@ -41,112 +43,129 @@ try {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push(m.text()); });
+    const open = async id => { if (await page.isHidden(`#${id}`)) await page.click(`[data-pop="${id}"]`); };
+    const close = async () => { await page.keyboard.press('Escape'); };
+    const centre = async () => {
+      const b = await page.locator('#lattice').boundingBox();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+
     await page.goto(base, { waitUntil: 'load' });
-    await page.waitForFunction(() => document.getElementById('statusLine').textContent.includes('12-EDO'));
-    check((await page.textContent('#statusLine')).includes('↘ 3\\12'), `${name}: status line shows the derived axis`);
+    await page.waitForFunction(() => document.getElementById('axis0Val').textContent === '7');
+    check((await page.textContent('#derivedVal')) === '3', `${name}: the derived ↘ axis shows 3`);
+    check(await page.isHidden('#readout'), `${name}: no readout until a note is hovered or chosen`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-start.png` });
 
-    // place an Up triangle: click inside the triangle (0,0),(1,0),(0,1)
-    if (name === 'phone') await page.click('#tab-chords');
-    const box = await page.locator('#lattice').boundingBox();
-    const sp = 72, cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-    if (name === 'phone') await page.click('#tab-chords'); // close the sheet again
-    await page.mouse.click(cx + sp * 0.5, cy - sp * 0.29);
-    const placed = await page.evaluate(() => JSON.parse(localStorage.getItem('nv:tonnetz:state') || '{}'));
+    // Place an Up triangle with the default "Any" tool
+    const c = await centre();
+    await page.mouse.click(c.x + 72 * 0.5, c.y - 72 * 0.29);
     await page.waitForTimeout(400);
-    const placed2 = await page.evaluate(() => JSON.parse(localStorage.getItem('nv:tonnetz:state') || '{}'));
-    check((placed2.chords?.placements || placed.chords?.placements || []).length === 1, `${name}: clicking inside a triangle places one chord`);
+    check((await stored(page)).chords?.placements?.length === 1, `${name}: clicking inside a triangle places a chord`);
+    check((await page.textContent('#dock')).includes('Up1'), `${name}: the dock counts the placed chord`);
 
-    for (const tab of ['tuning', 'view', 'chords', 'scale', 'share']) {
-      if (!(await page.isVisible(`#panel-${tab}`))) await page.click(`#tab-${tab}`);
-      check(await page.isVisible(`#panel-${tab}`), `${name}: ${tab} panel opens`);
-      if (shots && name === 'desktop') await page.screenshot({ path: `${shots}/${name}-${tab}.png` });
+    // Every popover opens and Escape closes it
+    for (const id of ['tuningPop', 'scalePop', 'viewPop', 'exportPop']) {
+      await open(id);
+      check(await page.isVisible(`#${id}`), `${name}: ${id} opens`);
+      await close();
+      check(await page.isHidden(`#${id}`), `${name}: ${id} closes on Escape`);
     }
 
-    await page.click('#tab-tuning');
-    if (!(await page.isVisible('#panel-tuning'))) await page.click('#tab-tuning');
+    // JI: ratios carry over; a bad axis is flagged
+    await open('tuningPop');
     await page.click('[data-domain="ji"]');
-    await page.waitForFunction(() => document.getElementById('statusLine').textContent.startsWith('Just intonation'));
+    await close();
+    await page.waitForFunction(() => document.getElementById('tuningName').textContent === 'JI');
     check((await page.inputValue('#axis0')) === '3/2', `${name}: switching to JI keeps 3/2`);
     await page.fill('#axis1', '7/4');
     await page.waitForTimeout(100);
-    check((await page.textContent('#statusLine')).includes('7/4'), `${name}: typing an axis updates the lattice`);
+    check((await page.textContent('#axis1Val')) === '969¢', `${name}: a JI axis shows its size`);
     await page.fill('#axis1', 'nonsense');
     await page.waitForTimeout(100);
-    check((await page.getAttribute('#axis1', 'aria-invalid')) === 'true', `${name}: a bad axis is flagged`);
+    check(await page.locator('#axis1Wrap.is-error').count() === 1, `${name}: a bad axis is flagged`);
     await page.fill('#axis1', '5/4');
 
-    await page.click('#tab-scale');
-    if (!(await page.isVisible('#panel-scale'))) await page.click('#tab-scale');
+    await open('scalePop');
     await page.check('#commaEnabled');
     await page.waitForTimeout(300);
-    check((await page.locator('#commaList li').count()) > 0, `${name}: the comma finder lists commas`);
+    check((await page.locator('#commaList button').count()) > 0, `${name}: the comma finder lists commas`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-ji-commas.png` });
+    await page.uncheck('#commaEnabled');
+    await close();
 
-    // Temperament: meantone keeps 3/2 × 5/4; the tempering view lists 81/80
-    await page.click('#tab-tuning');
-    if (!(await page.isVisible('#panel-tuning'))) await page.click('#tab-tuning');
+    // Temperament: meantone; vanishing commas; MOS defaults to 5L 2s
+    await open('tuningPop');
     await page.click('[data-domain="temperament"]');
-    await page.waitForFunction(() => document.getElementById('statusLine').textContent.startsWith('Meantone'));
-    check((await page.textContent('#temperamentReadout')).includes('81/80'), `${name}: the temperament readout names its comma`);
-    await page.fill('#generatorInput', '700');
-    await page.press('#generatorInput', 'Enter');
-    await page.waitForTimeout(100);
-    check((await page.textContent('#temperamentReadout')).includes('700.0000¢ (custom)'), `${name}: a custom generator applies`);
-    await page.click('#generatorResetBtn');
-    await page.click('#tab-scale');
-    if (!(await page.isVisible('#panel-scale'))) await page.click('#tab-scale');
-    check((await page.textContent('#commaEnabledLabel')) === 'Show vanishing commas', `${name}: the tempering view replaces the JI finder`);
+    await close();
+    await page.waitForFunction(() => document.getElementById('tuningName').textContent === 'Meantone');
+    check((await page.textContent('#axis1Val')) === '+4g', `${name}: 5/4 is four generators in meantone`);
+    await open('scalePop');
+    await page.check('#commaEnabled');
     await page.waitForTimeout(300);
-    check((await page.textContent('#commaList')).includes('81/80'), `${name}: meantone lists 81/80 as vanishing`);
-    await page.selectOption('#scaleSourceSelect', 'mos');
-    await page.waitForTimeout(150);
-    check((await page.textContent('#scaleReadout')).startsWith('5L 2s'), `${name}: meantone MOS defaults to 5L 2s`);
+    check((await page.textContent('#commaList')).includes('81/80'), `${name}: meantone shows 81/80 vanishing`);
+    await page.click('[data-source="mos"]');
+    await page.waitForTimeout(200);
+    check((await page.textContent('#scaleSummary')).startsWith('5L 2s'), `${name}: meantone MOS defaults to 5L 2s`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-temperament.png` });
-    await page.selectOption('#scaleSourceSelect', 'none');
+    await page.click('[data-source="none"]');
+    await page.uncheck('#commaEnabled');
+    await close();
 
-    // 3D: tetrahedral layout, orbit by dragging, place an otonal tetrad on 1/1
-    await page.click('#tab-view');
-    if (!(await page.isVisible('#panel-view'))) await page.click('#tab-view');
+    // A new chord from the dock
+    await page.click('[data-edit="new"]');
+    check(await page.isVisible('#chordPop'), `${name}: + opens the chord editor`);
+    await page.fill('#chordPitches', '4:5:6:7');
+    await page.fill('#chordName', 'Harmonic 7');
+    await page.click('#chordAddBtn');
+    await page.waitForTimeout(200);
+    check((await page.textContent('#dock')).includes('Harmonic 7'), `${name}: the new chord appears in the dock`);
+
+    // 3D: tetrahedral layout, orbit, place an otonal tetrad on 1/1
     await page.click('[data-geometry="tetrahedral"]');
-    await page.waitForFunction(() => document.getElementById('statusLine').textContent.includes('↑ '));
-    check(await page.isVisible('#view3dGroup'), `${name}: 3D controls appear`);
-    if (name === 'phone') await page.click('#tab-view');
-    const yaw0 = await page.evaluate(() => JSON.parse(localStorage.getItem('nv:tonnetz:state')).view.yaw);
+    await page.waitForFunction(() => !document.getElementById('axis2Wrap').hidden);
+    const yaw0 = (await stored(page)).view.yaw;
     const b3 = await page.locator('#lattice').boundingBox();
-    await page.mouse.move(b3.x + b3.width * 0.3, b3.y + b3.height * 0.3);
+    await page.mouse.move(b3.x + b3.width * 0.3, b3.y + b3.height * 0.4);
     await page.mouse.down();
-    await page.mouse.move(b3.x + b3.width * 0.3 + 80, b3.y + b3.height * 0.3, { steps: 6 });
+    await page.mouse.move(b3.x + b3.width * 0.3 + 80, b3.y + b3.height * 0.4, { steps: 6 });
     await page.mouse.up();
     await page.waitForTimeout(400);
-    const yaw1 = await page.evaluate(() => JSON.parse(localStorage.getItem('nv:tonnetz:state')).view.yaw);
-    check(Math.abs(yaw1 - yaw0) > 10, `${name}: dragging turns the 3D lattice`);
-    await page.click('#tab-chords');
-    if (!(await page.isVisible('#panel-chords'))) await page.click('#tab-chords');
-    await page.selectOption('#activeChordSelect', 'otonal');
-    if (name === 'phone') await page.click('#tab-chords');
+    check(Math.abs((await stored(page)).view.yaw - yaw0) > 10, `${name}: dragging turns the 3D lattice`);
+    await page.click('[data-tool="otonal"]');
     await page.click('#resetViewBtn');
     await page.waitForTimeout(150);
-    const b4 = await page.locator('#lattice').boundingBox();
-    await page.mouse.click(b4.x + b4.width / 2, b4.y + b4.height / 2);
+    const c3 = await centre();
+    await page.mouse.click(c3.x, c3.y);
     await page.waitForTimeout(400);
-    const pl = await page.evaluate(() => JSON.parse(localStorage.getItem('nv:tonnetz:state')).chords.placements);
-    check(pl.some(p => p.typeId === 'otonal'), `${name}: a tetrad can be placed in 3D`);
+    check((await stored(page)).chords.placements.some(p => p.typeId === 'otonal'), `${name}: a tetrad can be placed in 3D`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-3d.png` });
+
+    // Export menu shows the page frame without errors
+    await open('exportPop');
+    await page.waitForTimeout(150);
+    if (shots) await page.screenshot({ path: `${shots}/${name}-export.png` });
+    await close();
 
     await page.click('#themeToggle');
     check((await page.getAttribute('html', 'data-theme')) === 'dark', `${name}: theme toggle switches to dark`);
     await page.waitForTimeout(100);
     if (shots) await page.screenshot({ path: `${shots}/${name}-dark.png` });
 
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-    check(!overflow, `${name}: no horizontal scroll`);
+    check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), `${name}: no horizontal scroll`);
 
-    // an old Generalized Tonnetz link still opens
+    // Reset asks twice
+    await open('exportPop');
+    await page.click('#resetAllBtn');
+    check((await stored(page)).chords.placements.length > 0, `${name}: one click does not reset`);
+    await page.click('#resetAllBtn');
+    await page.waitForTimeout(400);
+    check((await stored(page)).chords.placements.length === 0, `${name}: a second click resets`);
+
+    // An old Generalized Tonnetz link still opens
     const legacy = Buffer.from(JSON.stringify({ version: 7, edo: 19, axisRight: 11, axisUpRight: 6, axisDownRight: 5, overlayAnchors: { up: [{ q: 1, r: 1 }], down: [] } })).toString('base64');
     await page.goto(`${base}#${legacy}`, { waitUntil: 'load' });
-    await page.waitForFunction(() => document.getElementById('statusLine').textContent.includes('19-EDO'));
-    check((await page.textContent('#statusLine')).includes('11\\19'), `${name}: legacy link restores the axes`);
+    await page.waitForFunction(() => document.getElementById('edoInput').value === '19');
+    check((await page.textContent('#axis0Val')) === '11', `${name}: an old link restores its axes`);
 
     check(errors.length === 0, `${name}: console errors: ${errors.join(' | ')}`);
     await page.close();

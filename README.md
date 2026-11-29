@@ -50,7 +50,12 @@ See `CONSOLIDATION_PLAN.md` for the review and the plan behind it.
   sizes and 96–300 dpi. A dashed frame on the lattice shows the export area.
 - **Old links still work.** Share links and saved state from the previous
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
-- Light and dark themes, phone layout with bottom tabs, and a lesson-embed mode
+- **Layout.** One top bar holds the tuning, the axes and the layout picker; Scale,
+  View and Export open as popovers (bottom sheets on phones). The chord dock at
+  the bottom of the lattice picks what a click does: play notes, place any shape,
+  or place one chord type (keys 0–9 too). `⋯` on the active chord edits it, `+`
+  adds one, right-click a chord to edit it.
+- Light and dark themes, a two-row phone layout, and a lesson-embed mode
   (`?embed=1&domain=edo&edo=31&axes=3/2,5/4,7/4&geometry=tetrahedral&radius=2`).
 
 ## Running it
@@ -78,7 +83,7 @@ ratios, patent vals, odd-limit counts and MOS sizes.
 ## How it is built
 
 ```
-index.html            app frame: app bar, tab rail, panel, lattice, control bar
+index.html            top bar, lattice, chord dock and popovers
 css/tokens.css        Nick Vuci design-system tokens (light and dark)
 css/app.css           layout and controls
 vendor/               xen-tune-core browser bundle (see xen-tune-core.VERSION)
@@ -93,7 +98,7 @@ src/render/           drawing code and two painters (canvas, SVG)
 src/state/            schema, sanitising, legacy migration, share links
 src/audio/            Web Audio engine
 src/ui/               store, lattice view, exporter
-src/main.js           panel wiring and start-up
+src/main.js           UI wiring and start-up
 ```
 
 All tuning math comes from **xen-tune-core** (exact `BigRational`

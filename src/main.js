@@ -1,4 +1,7 @@
-// Generalized Tonnetz — bootstrap and panel wiring.
+// Generalized Tonnetz — start-up and UI wiring.
+// Layout: a top bar (tuning, axes, layout, menus), the lattice, a chord dock
+// at the bottom of the lattice, and popovers for tuning, scale, view, export
+// and chord editing.
 
 import { createStore } from './ui/store.js';
 import { createLatticeView } from './ui/latticeView.js';
@@ -11,9 +14,9 @@ import {
   encodeStateToHash, decodeStateFromHash, loadStoredState, clearStoredState,
   createPresetDocument, parsePresetDocument,
 } from './state/share.js';
-import { CHORD_PALETTE, togglePlacement, rootsInScale, BUILTIN_SHAPES } from './overlays/chords.js';
-import { SCALE_SOURCES, mosOptions, listCommas } from './overlays/scale.js';
-import { TEMPERAMENTS, getTemperament, periodCents } from './tuning/temperaments.js';
+import { CHORD_PALETTE, togglePlacement, rootsInScale } from './overlays/chords.js';
+import { mosOptions, listCommas } from './overlays/scale.js';
+import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
 import { getGeometry, coordId } from './lattice/geometry.js';
 import { playFrequencies } from './audio/audio.js';
 import { mod } from './math/mos.js';
@@ -21,66 +24,57 @@ import { mod } from './math/mos.js';
 const $ = id => document.getElementById(id);
 
 const PRESETS = [
-  { group: 'EDO', label: '12-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'EDO', label: '15-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 15, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'EDO', label: '19-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 19, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'EDO', label: '22-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 22, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'EDO', label: '31-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 31, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'EDO', label: '31-EDO · 3/2 × 7/4', tuning: { domain: 'edo', edo: 31, equave: '2/1', axes: ['3/2', '7/4', '5/4'] } },
-  { group: 'EDO', label: '41-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 41, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'EDO', label: '53-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 53, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'EDO', label: '72-EDO · 3/2 × 7/4', tuning: { domain: 'edo', edo: 72, equave: '2/1', axes: ['3/2', '7/4', '5/4'] } },
-  { group: '3D', label: '12-EDO · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
-  { group: '3D', label: '31-EDO · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'edo', edo: 31, equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
-  { group: '3D', label: '7-limit JI · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
-  { group: '3D', label: '7-limit JI · 3/2 × 5/4 × 7/4, prism', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, geometry: 'prismatic' },
-  { group: '3D', label: '11-limit JI · 3/2 × 7/4 × 11/8, tetrahedral', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '7/4', '11/8'] }, geometry: 'tetrahedral' },
-  { group: 'Temperament', label: 'Meantone · 3/2 × 5/4', tuning: { domain: 'temperament', temperament: 'meantone', generator: null, axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'Temperament', label: 'Septimal meantone · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'temperament', temperament: 'septimal', generator: null, axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
-  { group: 'Temperament', label: 'Superpyth · 3/2 × 7/4', tuning: { domain: 'temperament', temperament: 'superpyth', generator: null, axes: ['3/2', '7/4', '5/4'] } },
-  { group: 'Temperament', label: 'Mavila · 3/2 × 5/4', tuning: { domain: 'temperament', temperament: 'mavila', generator: null, axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'Temperament', label: 'Porcupine · 3/2 × 5/4', tuning: { domain: 'temperament', temperament: 'porcupine', generator: null, axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'Temperament', label: 'Magic · 3/2 × 5/4', tuning: { domain: 'temperament', temperament: 'magic', generator: null, axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'Temperament', label: 'Pajara · 3/2 × 7/4', tuning: { domain: 'temperament', temperament: 'pajara7', generator: null, axes: ['3/2', '7/4', '5/4'] } },
-  { group: 'Temperament', label: 'Orwell · 3/2 × 7/4', tuning: { domain: 'temperament', temperament: 'orwell', generator: null, axes: ['3/2', '7/4', '5/4'] } },
-  { group: 'Temperament', label: 'Miracle · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'temperament', temperament: 'miracle7', generator: null, axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
-  { group: 'Just intonation', label: '5-limit · 3/2 × 5/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
-  { group: 'Just intonation', label: '2.3.7 · 3/2 × 7/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '7/4', '5/4'] } },
-  { group: 'Just intonation', label: '2.5.7 · 5/4 × 7/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['5/4', '7/4', '3/2'] } },
-  { group: 'Just intonation', label: '2.3.11 · 3/2 × 11/8', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '11/8', '7/4'] } },
-  { group: 'Just intonation', label: '3.5.7 · 5/3 × 7/3 in the tritave', tuning: { domain: 'ji', edo: 13, equave: '3/1', axes: ['5/3', '7/3', '9/1'] } },
-];
+  ['EDO', '12-EDO', '3/2 × 5/4', { domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '19-EDO', '3/2 × 5/4', { domain: 'edo', edo: 19, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '22-EDO', '3/2 × 5/4', { domain: 'edo', edo: 22, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '31-EDO', '3/2 × 5/4', { domain: 'edo', edo: 31, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '31-EDO', '3/2 × 7/4', { domain: 'edo', edo: 31, axes: ['3/2', '7/4', '5/4'] }],
+  ['EDO', '41-EDO', '3/2 × 5/4', { domain: 'edo', edo: 41, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '53-EDO', '3/2 × 5/4', { domain: 'edo', edo: 53, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '72-EDO', '3/2 × 7/4', { domain: 'edo', edo: 72, axes: ['3/2', '7/4', '5/4'] }],
+  ['Just intonation', '5-limit', '3/2 × 5/4', { domain: 'ji', equave: '2/1', axes: ['3/2', '5/4', '7/4'] }],
+  ['Just intonation', '2.3.7', '3/2 × 7/4', { domain: 'ji', equave: '2/1', axes: ['3/2', '7/4', '5/4'] }],
+  ['Just intonation', '2.5.7', '5/4 × 7/4', { domain: 'ji', equave: '2/1', axes: ['5/4', '7/4', '3/2'] }],
+  ['Just intonation', '2.3.11', '3/2 × 11/8', { domain: 'ji', equave: '2/1', axes: ['3/2', '11/8', '7/4'] }],
+  ['Just intonation', 'Tritave 3.5.7', '5/3 × 7/3', { domain: 'ji', equave: '3/1', axes: ['5/3', '7/3', '9/1'] }],
+  ['Temperament', 'Meantone', '3/2 × 5/4', { domain: 'temperament', temperament: 'meantone', axes: ['3/2', '5/4', '7/4'] }],
+  ['Temperament', 'Superpyth', '3/2 × 7/4', { domain: 'temperament', temperament: 'superpyth', axes: ['3/2', '7/4', '5/4'] }],
+  ['Temperament', 'Mavila', '3/2 × 5/4', { domain: 'temperament', temperament: 'mavila', axes: ['3/2', '5/4', '7/4'] }],
+  ['Temperament', 'Porcupine', '3/2 × 5/4', { domain: 'temperament', temperament: 'porcupine', axes: ['3/2', '5/4', '7/4'] }],
+  ['Temperament', 'Magic', '3/2 × 5/4', { domain: 'temperament', temperament: 'magic', axes: ['3/2', '5/4', '7/4'] }],
+  ['Temperament', 'Pajara', '3/2 × 7/4', { domain: 'temperament', temperament: 'pajara7', axes: ['3/2', '7/4', '5/4'] }],
+  ['Temperament', 'Orwell', '3/2 × 7/4', { domain: 'temperament', temperament: 'orwell', axes: ['3/2', '7/4', '5/4'] }],
+  ['3D', '12-EDO', '3/2 × 5/4 × 7/4', { domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', '31-EDO', '3/2 × 5/4 × 7/4', { domain: 'edo', edo: 31, axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', '7-limit JI', '3/2 × 5/4 × 7/4', { domain: 'ji', equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', 'Septimal meantone', '3/2 × 5/4 × 7/4', { domain: 'temperament', temperament: 'septimal', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', 'Miracle', '3/2 × 5/4 × 7/4', { domain: 'temperament', temperament: 'miracle7', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+].map(([group, name, axes, tuning, geometry]) => ({ group, name, axes, tuning: { generator: null, ...tuning }, geometry }));
 
 // ── state ──
 const params = new URLSearchParams(location.search);
 const embed = params.get('embed') === '1';
 const ui = {
-  tab: 'tuning',
-  panelOpen: !window.matchMedia('(max-width: 820px)').matches && !embed,
-  mode: 'place',
-  selected: null,
-  hover: null,
+  tool: 'chord',      // 'play' or 'chord' (place the active chord type)
+  selected: null,     // node id
+  hover: null,        // node
   sounding: new Set(),
   soundTimer: 0,
+  pop: null,          // open popover id
+  popAnchor: null,
+  chordEdit: null,    // chord type id being edited, or 'new'
 };
 
 const store = createStore(await initialState(), { persist: !embed });
 
 async function initialState() {
   let state = null;
-  let note = '';
   if (location.hash.length > 1) {
     const decoded = await decodeStateFromHash(location.hash);
-    if (decoded) {
-      state = decoded.state;
-      note = decoded.legacy ? 'Opened a link from the earlier Generalized Tonnetz.' : 'Opened a shared lattice.';
-    }
+    if (decoded) state = decoded.state;
   }
   if (!state && !embed) state = loadStoredState();
-  if (!state) state = defaultState();
-  state = applyUrlParams(state);
-  if (note) queueMicrotask(() => toast(note));
-  return state;
+  return applyUrlParams(state || defaultState());
 }
 
 function applyUrlParams(state) {
@@ -107,41 +101,53 @@ function getBundle() {
   return bundle;
 }
 
-// ── lattice view ──
+const is3d = () => getGeometry(store.get().view.geometry).dims === 3;
+
+// ── lattice ──
 const view = createLatticeView({
   canvas: $('lattice'),
   getState: store.get,
   getBundle,
   onViewChange: patch => store.update(s => { Object.assign(s.view, patch); }, { source: 'view' }),
-  onHover: node => { ui.hover = node; updateInspector(); },
+  onHover: node => { ui.hover = node; updateReadout(); },
   onClick: handleCanvasClick,
   getOverlayOptions: (scene, screen) => {
-    queueCommaList(scene);
+    afterRender(scene);
     const opts = { selected: ui.selected, sounding: ui.sounding };
-    if (ui.tab === 'share' && ui.panelOpen) opts.frame = exportFrame(store.get().export, screen);
+    if (ui.pop === 'exportPop') opts.frame = exportFrame(store.get().export, screen);
     return opts;
   },
 });
 
 store.subscribe((state, meta) => {
   view.requestRender();
-  if (meta.source !== 'view') syncControls();
-  else syncViewControls();
-  updateStatus();
-  if (meta.source !== 'view') updateInspector();
+  if (meta.source === 'view') syncViewControls();
+  else syncAll();
 });
 
-// ── click on the lattice ──
+// Things that depend on the scene (resolved chords, comma list) refresh after each frame.
+let afterTimer = 0;
+function afterRender() {
+  clearTimeout(afterTimer);
+  afterTimer = setTimeout(() => {
+    renderDock();
+    if (ui.pop === 'scalePop') renderScaleResult();
+    if (ui.pop === 'chordPop') renderChordPop();
+    updateReadout();
+  }, 60);
+}
+
+// ── clicking the lattice ──
 function handleCanvasClick(px, py) {
   const state = store.get();
   const b = getBundle();
   const scene = view.getScene();
   if (!scene) return;
-  if (ui.mode === 'place') {
-    const types = state.chords.types.filter(t => !scene.resolvedChords.get(t.id)?.error);
-    const ids = state.chords.active === 'any' ? types.map(t => t.id) : [state.chords.active];
+  if (ui.tool === 'chord') {
+    const usable = state.chords.types.filter(t => !scene.resolvedChords.get(t.id)?.error);
+    const ids = state.chords.active === 'any' ? usable.map(t => t.id) : [state.chords.active];
     let hit = view.chordAt(px, py, ids);
-    if (!hit && state.chords.active !== 'any') {
+    if (!hit && state.chords.active !== 'any' && usable.some(t => t.id === state.chords.active)) {
       const n = view.nodeAt(px, py, 2.2);
       if (n) hit = { typeId: state.chords.active, root: n.c };
     }
@@ -153,71 +159,43 @@ function handleCanvasClick(px, py) {
         const res = scene.resolvedChords.get(type.id);
         playCoords(res.offsets.map(o => [hit.root[0] + o[0], hit.root[1] + o[1], hit.root[2] + (o[2] || 0)]));
       }
-      toast(`${type.name}${added ? '' : ' removed'}`);
       return;
     }
   }
   const node = view.nodeAt(px, py, 2.2);
-  if (node) {
-    ui.selected = node.id;
-    playCoords([node.c]);
-    updateInspector();
-    view.requestRender();
-  }
+  ui.selected = node ? node.id : null;
+  if (node) playCoords([node.c]);
+  updateReadout();
+  view.requestRender();
 }
 
 function playCoords(coords) {
   const state = store.get();
-  const b = getBundle();
+  const { tuning, gens } = getBundle();
   ui.sounding = new Set(coords.map(coordId));
   clearTimeout(ui.soundTimer);
   ui.soundTimer = setTimeout(() => { ui.sounding = new Set(); view.requestRender(); }, 900);
   view.requestRender();
   if (!state.audio.enabled) return;
-  const { tuning, gens } = b;
-  const root = tuning.pitchAt(coords[0], gens);
-  const rootCents = tuning.cents(root);
+  const rootCents = tuning.cents(tuning.pitchAt(coords[0], gens));
   const freqs = coords.map(c => {
-    const p = tuning.pitchAt(c, gens);
     // close voicing above the first note
-    let rel = tuning.cents(p) - rootCents;
+    let rel = tuning.cents(tuning.pitchAt(c, gens)) - rootCents;
     rel = ((rel % tuning.equaveCents) + tuning.equaveCents) % tuning.equaveCents;
     return state.audio.baseHz * 2 ** ((rootCents + rel) / 1200);
   });
   playFrequencies(freqs, { timbre: state.audio.timbre });
 }
 
-// ── status line and inspector ──
-function updateStatus() {
-  const b = getBundle();
-  const geo = getGeometry(store.get().view.geometry);
-  let text = captionFor(b, geo.axisNames, geo.dims);
-  if (geo.id === 'triangular') {
-    text += ` · ↘ ${b.tuning.axisCaption({ value: b.tuning.subAxis(b.gens[0], b.gens[1]), text: '', ratio: null })}`;
-  }
-  $('statusLine').textContent = text;
-}
-
-function updateInspector() {
-  const b = getBundle();
+function updateReadout() {
+  const el = $('readout');
   const scene = view.getScene();
-  const target = ui.hover || (ui.selected && scene?.nodeIndex.get(ui.selected)) || null;
-  const main = $('inspectorMain'), sub = $('inspectorSub');
-  if (!target) {
-    main.textContent = b.tuning.domain === 'temperament'
-      ? `${b.tuning.name} · tempers out ${b.tuning.temperament.commas.join(', ')}`
-      : b.tuning.shortName;
-    sub.textContent = ui.mode === 'place'
-      ? `Click inside a shape to place a chord. ${scene?.dims === 3 ? 'Drag to turn, Shift-drag to move' : 'Drag to move'}, scroll to zoom.`
-      : `Click a note to hear it. ${scene?.dims === 3 ? 'Drag to turn, Shift-drag to move' : 'Drag to move'}, scroll to zoom.`;
-    return;
-  }
-  main.textContent = b.tuning.describe(target.pitch);
-  const hz = b.tuning.frequency(target.pitch, store.get().audio.baseHz);
-  const parts = [scene?.dims === 3 ? `(${target.i}, ${target.j}, ${target.k})` : `(${target.i}, ${target.j})`, `${hz.toFixed(2)} Hz`];
-  if (target.inScale) parts.push('in the scale');
-  if (target.isComma) parts.push('comma');
-  sub.textContent = parts.join(' · ');
+  const n = ui.hover || (ui.selected && scene?.nodeIndex.get(ui.selected)) || null;
+  if (!n) { el.hidden = true; return; }
+  const b = getBundle();
+  const hz = b.tuning.frequency(n.pitch, store.get().audio.baseHz);
+  el.textContent = `${b.tuning.describe(n.pitch)} · ${hz.toFixed(2)} Hz`;
+  el.hidden = false;
 }
 
 // ── toast ──
@@ -227,361 +205,409 @@ function toast(text) {
   el.textContent = text;
   el.classList.add('is-visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('is-visible'), 1800);
+  toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2200);
 }
 
-// ── tabs and panel ──
-function setTab(tab, open = true) {
-  ui.tab = tab;
-  ui.panelOpen = open;
-  for (const btn of document.querySelectorAll('.tab')) {
-    const on = btn.dataset.tab === tab && open;
-    btn.setAttribute('aria-selected', String(on));
-    btn.tabIndex = btn.dataset.tab === tab ? 0 : -1;
-  }
-  for (const sec of document.querySelectorAll('.panel-section')) sec.hidden = sec.id !== `panel-${tab}`;
-  document.querySelector('.workspace').classList.toggle('panel-closed', !open);
-  $('panelToggleBtn').textContent = open ? 'Hide panel' : 'Show panel';
-  $('panelToggleBtn').setAttribute('aria-expanded', String(open));
-  if (tab === 'scale') queueCommaList(view.getScene(), true);
+// ── popovers ──
+function openPop(id, anchor) {
+  if (ui.pop === id && ui.popAnchor === anchor) { closePop(); return; }
+  closePop();
+  const pop = $(id);
+  ui.pop = id;
+  ui.popAnchor = anchor;
+  anchor?.setAttribute('aria-expanded', 'true');
+  pop.hidden = false;
+  if (id === 'scalePop') renderScaleResult();
+  if (id === 'chordPop') renderChordPop();
+  positionPop();
   view.requestRender();
 }
-
-document.querySelector('.tabs').addEventListener('click', e => {
-  const btn = e.target.closest('.tab');
-  if (!btn) return;
-  const same = btn.dataset.tab === ui.tab && ui.panelOpen;
-  setTab(btn.dataset.tab, !same);
-});
-document.querySelector('.tabs').addEventListener('keydown', e => {
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  const tabs = [...document.querySelectorAll('.tab')];
-  const k = tabs.findIndex(t => t.dataset.tab === ui.tab);
-  const next = tabs[(k + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-  e.preventDefault();
-  setTab(next.dataset.tab, true);
-  next.focus();
-});
-$('panelToggleBtn').addEventListener('click', () => setTab(ui.tab, !ui.panelOpen));
-
-// ── segmented controls ──
-function bindSegmented(attr, apply) {
-  for (const btn of document.querySelectorAll(`[data-${attr}]`)) {
-    btn.addEventListener('click', () => apply(btn.dataset[attr]));
-  }
+function closePop() {
+  if (!ui.pop) return;
+  $(ui.pop).hidden = true;
+  ui.popAnchor?.setAttribute('aria-expanded', 'false');
+  ui.pop = null;
+  ui.popAnchor = null;
+  ui.chordEdit = null;
+  view.requestRender();
 }
-function syncSegmented(attr, value) {
-  for (const btn of document.querySelectorAll(`[data-${attr}]`)) {
-    btn.setAttribute('aria-checked', String(btn.dataset[attr] === value));
-  }
+function positionPop() {
+  if (!ui.pop || !ui.popAnchor) return;
+  const pop = $(ui.pop);
+  if (window.matchMedia('(max-width: 760px)').matches) { pop.style.left = ''; pop.style.top = ''; return; }
+  const app = $('app').getBoundingClientRect();
+  const a = ui.popAnchor.getBoundingClientRect();
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  const left = Math.max(8, Math.min(a.left - app.left, app.width - w - 8));
+  const below = a.top - app.top < app.height / 2;
+  const top = below ? a.bottom - app.top + 6 : Math.max(8, a.top - app.top - h - 6);
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
 }
+window.addEventListener('resize', positionPop);
+for (const btn of document.querySelectorAll('[data-pop]')) {
+  btn.setAttribute('aria-expanded', 'false');
+  btn.addEventListener('click', () => openPop(btn.dataset.pop, btn));
+}
+document.addEventListener('pointerdown', e => {
+  if (!ui.pop) return;
+  const t = e.target;
+  // Working on the lattice keeps the popover open (pan to frame an export, try a scale).
+  if (t.closest('.pop') || t === $('lattice') || t.closest('.view-tools') || ui.popAnchor?.contains(t)) return;
+  if (t.closest('[data-pop]') || t.closest('.chip')) return; // their own click handlers decide
+  closePop();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && ui.pop) { closePop(); return; }
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/^[0-9]$/.test(e.key)) {
+    const chips = [...$('dock').querySelectorAll('[data-tool]')];
+    const chip = chips[e.key === '0' ? 0 : Number(e.key)];
+    if (chip) { chip.click(); e.preventDefault(); }
+  }
+});
 
-// ── Tuning panel ──
-bindSegmented('domain', domain => {
+// ── controls: helpers ──
+function setVal(id, value) {
+  const el = $(id);
+  if (!el || document.activeElement === el) return;
+  if (el.type === 'checkbox') el.checked = !!value;
+  else if (String(el.value) !== String(value)) el.value = value;
+}
+function bindSeg(attr, apply) {
+  for (const btn of document.querySelectorAll(`[data-${attr}]`)) btn.addEventListener('click', () => apply(btn.dataset[attr]));
+}
+function syncSeg(attr, value) {
+  for (const btn of document.querySelectorAll(`[data-${attr}]`)) btn.setAttribute('aria-checked', String(btn.dataset[attr] === value));
+}
+const onInput = (id, fn, opts) => $(id).addEventListener('input', e => store.update(s => fn(s, e.target), opts));
+const onChange = (id, fn, opts) => $(id).addEventListener('change', e => store.update(s => fn(s, e.target), opts));
+
+// ── tuning ──
+bindSeg('domain', domain => {
   const s = store.get();
   if (s.tuning.domain === domain) return;
   const b = getBundle();
   store.update(st => {
-    // Ratios carry across domains. Step or generator counts do not: replace them
-    // with the ratio they stand for (nearest 15-odd-limit in an EDO).
+    // Ratios carry across domains; step and generator counts become the ratio they stand for.
     st.tuning.axes = st.tuning.axes.map((text, i) => (/[/:]/.test(text) ? text : (b.tuning.ratioTextOfAxis(b.gens[i]) || ['3/2', '5/4', '7/4'][i])));
-    st.tuning.domain = domain; // placed chords keep their coordinates
+    st.tuning.domain = domain;
   });
 });
-
 $('edoInput').addEventListener('input', e => {
   const n = Number(e.target.value);
   if (Number.isInteger(n) && n >= 1 && n <= 311) store.update(s => { s.tuning.edo = n; });
 });
-for (const k of [0, 1, 2]) {
-  $(`axis${k}`).addEventListener('input', e => store.update(s => { s.tuning.axes[k] = e.target.value; }));
-}
+$('edoInput').addEventListener('blur', e => { e.target.value = store.get().tuning.edo; });
+for (const k of [0, 1, 2]) onInput(`axis${k}`, (s, el) => { s.tuning.axes[k] = el.value; });
 $('temperamentSelect').innerHTML = TEMPERAMENTS.map(t => `<option value="${t.key}">${t.name}</option>`).join('');
-$('temperamentSelect').addEventListener('change', e => store.update(s => { s.tuning.temperament = e.target.value; s.tuning.generator = null; }));
-$('generatorInput').addEventListener('change', e => {
-  const v = e.target.value.trim();
-  store.update(s => { s.tuning.generator = v === '' ? null : Number(v); });
-});
+onChange('temperamentSelect', (s, el) => { s.tuning.temperament = el.value; s.tuning.generator = null; });
+onChange('generatorInput', (s, el) => { s.tuning.generator = el.value.trim() === '' ? null : Number(el.value); });
 $('generatorResetBtn').addEventListener('click', () => store.update(s => { s.tuning.generator = null; }));
-$('equaveInput').addEventListener('change', e => store.update(s => { s.tuning.equave = e.target.value.trim() || '2/1'; }));
+onChange('equaveInput', (s, el) => { s.tuning.equave = el.value.trim() || '2/1'; });
 
-const presetSelect = $('presetSelect');
-presetSelect.innerHTML = '<option value="">Choose a preset…</option>' +
-  ['EDO', 'Just intonation', 'Temperament', '3D'].map(g => `<optgroup label="${g}">${PRESETS.map((p, k) => (p.group === g ? `<option value="${k}">${p.label}</option>` : '')).join('')}</optgroup>`).join('');
-presetSelect.addEventListener('change', () => {
-  const p = PRESETS[Number(presetSelect.value)];
-  presetSelect.value = '';
-  if (!p) return;
+$('presetList').innerHTML = ['EDO', 'Just intonation', 'Temperament', '3D'].map(g => `<div class="group-label">${g}</div>${
+  PRESETS.map((p, k) => (p.group === g ? `<button type="button" data-preset="${k}">${p.name}<small>${p.axes}</small></button>` : '')).join('')}`).join('');
+$('presetList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-preset]');
+  if (!btn) return;
+  const p = PRESETS[Number(btn.dataset.preset)];
   store.update(s => {
     s.tuning = { ...s.tuning, ...structuredClone(p.tuning) };
     if (p.geometry) s.view.geometry = p.geometry;
     else if (getGeometry(s.view.geometry).dims === 3) s.view.geometry = 'triangular';
   });
-  toast(p.label);
+  closePop();
 });
 
-// ── View panel ──
-bindSegmented('geometry', g => store.update(s => { s.view.geometry = g; }));
-bindSegmented('nodestyle', v => store.update(s => { s.view.nodeStyle = v; }));
-$('labelSelect').addEventListener('change', e => store.update(s => { s.view.labels[s.tuning.domain] = e.target.value; }));
-$('spacingInput').addEventListener('input', e => store.update(s => {
-  if (getGeometry(s.view.geometry).dims === 3) s.view.spacing3d = Number(e.target.value);
-  else s.view.spacing = Number(e.target.value);
+// ── layout and view ──
+bindSeg('geometry', g => store.update(s => { s.view.geometry = g; }));
+bindSeg('nodestyle', v => store.update(s => { s.view.nodeStyle = v; }));
+onChange('labelSelect', (s, el) => { s.view.labels[s.tuning.domain] = el.value; });
+onInput('spacingInput', (s, el) => { s.view[is3d() ? 'spacing3d' : 'spacing'] = Number(el.value); }, { source: 'view' });
+onInput('nodeSizeInput', (s, el) => { s.view.nodeSize = Number(el.value); }, { source: 'view' });
+onInput('rotationInput', (s, el) => { s.view.rotation = Number(el.value); }, { source: 'view' });
+onInput('radiusInput', (s, el) => { s.view.radius = Number(el.value); }, { source: 'view' });
+onInput('yawInput', (s, el) => { s.view.yaw = Number(el.value); }, { source: 'view' });
+onInput('pitchInput', (s, el) => { s.view.pitch = Number(el.value); }, { source: 'view' });
+onChange('edgesInput', (s, el) => { s.view.showEdges = el.checked; });
+onChange('unisonInput', (s, el) => { s.view.markUnison = el.checked; });
+onChange('soundInput', (s, el) => { s.audio.enabled = el.checked; });
+onChange('baseHzInput', (s, el) => { s.audio.baseHz = Number(el.value); });
+onChange('timbreSelect', (s, el) => { s.audio.timbre = el.value; });
+
+$('resetViewBtn').addEventListener('click', () => store.update(s => {
+  if (is3d()) Object.assign(s.view, { yaw: -30, pitch: 25, panX: 0, panY: 0 });
+  else Object.assign(s.view, { cx: 0, cy: 0, rotation: 0 });
 }, { source: 'view' }));
-$('radiusInput').addEventListener('input', e => store.update(s => { s.view.radius = Number(e.target.value); }, { source: 'view' }));
-$('yawInput').addEventListener('input', e => store.update(s => { s.view.yaw = Number(e.target.value); }, { source: 'view' }));
-$('pitchInput').addEventListener('input', e => store.update(s => { s.view.pitch = Number(e.target.value); }, { source: 'view' }));
-$('nodeSizeInput').addEventListener('input', e => store.update(s => { s.view.nodeSize = Number(e.target.value); }, { source: 'view' }));
-$('rotationInput').addEventListener('input', e => store.update(s => { s.view.rotation = Number(e.target.value); }, { source: 'view' }));
-$('edgesInput').addEventListener('change', e => store.update(s => { s.view.showEdges = e.target.checked; }));
-$('unisonInput').addEventListener('change', e => store.update(s => { s.view.markUnison = e.target.checked; }));
-$('soundInput').addEventListener('change', e => store.update(s => { s.audio.enabled = e.target.checked; }));
-$('baseHzInput').addEventListener('change', e => store.update(s => { s.audio.baseHz = Number(e.target.value); }));
-$('timbreSelect').addEventListener('change', e => store.update(s => { s.audio.timbre = e.target.value; }));
+$('zoomInBtn').addEventListener('click', () => view.zoomCentre(1.2));
+$('zoomOutBtn').addEventListener('click', () => view.zoomCentre(1 / 1.2));
 
-// ── Chords panel ──
-bindSegmented('mode', m => { ui.mode = m; syncSegmented('mode', m); updateInspector(); });
-$('activeChordSelect').addEventListener('change', e => store.update(s => { s.chords.active = e.target.value; }));
-$('chordColorInput').value = CHORD_PALETTE[2];
+// ── chord dock ──
+const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
+const ANY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18L12 4z"/><path d="M7.5 12h9"/></svg>';
+const EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
+const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
 
-$('chordAddBtn').addEventListener('click', addChordType);
-$('chordPitchesInput').addEventListener('keydown', e => { if (e.key === 'Enter') addChordType(); });
-function addChordType() {
-  const pitches = $('chordPitchesInput').value.trim();
-  const readout = $('chordAddReadout');
-  if (!pitches) { setReadout(readout, 'Type the chord’s pitches, for example 0 4 7 or 4:5:6.', false); return; }
-  const s = store.get();
-  let n = 1;
-  while (s.chords.types.some(t => t.id === `c${n}`)) n++;
-  const id = `c${n}`;
-  const name = $('chordNameInput').value.trim() || pitches;
-  store.update(st => {
-    st.chords.types.push({ id, name, shape: '', pitches, color: $('chordColorInput').value, repeat: false });
-    st.chords.active = id;
-  });
-  const res = view.getScene()?.resolvedChords.get(id);
-  $('chordNameInput').value = '';
-  $('chordPitchesInput').value = '';
-  $('chordColorInput').value = CHORD_PALETTE[(store.get().chords.types.length + 2) % CHORD_PALETTE.length];
-  setReadout(readout, res?.error ? res.error : `Added ${name}. Click a note to place it.`, !!res?.error);
-}
-
-$('chordList').addEventListener('click', e => {
-  const row = e.target.closest('[data-chord]');
-  if (!row) return;
-  const id = row.dataset.chord;
-  const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'remove') {
-    store.update(s => {
-      s.chords.types = s.chords.types.filter(t => t.id !== id);
-      s.chords.placements = s.chords.placements.filter(p => p.typeId !== id);
-      if (s.chords.active === id) s.chords.active = 'any';
-    });
-  } else if (act === 'clear') {
-    store.update(s => { s.chords.placements = s.chords.placements.filter(p => p.typeId !== id); });
-  } else if (act === 'use') {
-    store.update(s => { s.chords.active = id; });
-    ui.mode = 'place';
-    syncSegmented('mode', 'place');
-  }
-});
-$('chordList').addEventListener('change', e => {
-  const row = e.target.closest('[data-chord]');
-  if (!row) return;
-  const id = row.dataset.chord;
-  if (e.target.matches('[data-field="repeat"]')) store.update(s => { s.chords.types.find(t => t.id === id).repeat = e.target.checked; });
-});
-$('chordList').addEventListener('input', e => {
-  const row = e.target.closest('[data-chord]');
-  if (row && e.target.matches('[data-field="color"]')) {
-    store.update(s => { s.chords.types.find(t => t.id === row.dataset.chord).color = e.target.value; }, { source: 'chord-colour' });
-  }
-});
-$('clearChordsBtn').addEventListener('click', () => store.update(s => { s.chords.placements = []; }));
-
-function renderChordList() {
+let dockKey = '';
+let clearArmed = 0;
+function renderDock() {
   const s = store.get();
   const scene = view.getScene();
-  const b = getBundle();
-  const list = $('chordList');
-  if (document.activeElement && list.contains(document.activeElement) && document.activeElement.type === 'color') return;
+  const types = s.chords.types.filter(t => !scene?.resolvedChords.get(t.id)?.needs3d);
   const counts = new Map();
   for (const p of s.chords.placements) counts.set(p.typeId, (counts.get(p.typeId) || 0) + 1);
-  list.innerHTML = '';
-  const visible = s.chords.types.filter(t => !scene?.resolvedChords.get(t.id)?.needs3d);
-  for (const t of visible) {
-    const res = scene?.resolvedChords.get(t.id);
-    const row = document.createElement('div');
-    row.className = `chord-row${s.chords.active === t.id ? ' is-active' : ''}`;
-    row.dataset.chord = t.id;
-    const color = document.createElement('input');
-    color.type = 'color'; color.value = t.color; color.dataset.field = 'color';
-    color.setAttribute('aria-label', `${t.name} colour`);
-    const info = document.createElement('div');
-    info.style.minWidth = '0';
-    const name = document.createElement('div');
-    name.className = 'chord-name'; name.textContent = t.name;
-    const pitches = document.createElement('div');
-    pitches.className = `chord-pitches${res?.error ? ' is-error' : ''}`;
-    pitches.textContent = res?.error ? res.error : (res?.pitchLabels || []).join(' · ') + (t.shape ? `  (${BUILTIN_SHAPES[t.shape].description})` : '');
-    info.append(name, pitches);
-    const right = document.createElement('div');
-    if (!t.shape) {
-      const rm = document.createElement('button');
-      rm.type = 'button'; rm.className = 'link-btn danger'; rm.dataset.act = 'remove'; rm.textContent = 'Remove';
-      right.append(rm);
-    }
-    const tools = document.createElement('div');
-    tools.className = 'chord-tools';
-    const rep = document.createElement('label');
-    rep.className = 'check';
-    rep.innerHTML = `<input type="checkbox" data-field="repeat"${t.repeat ? ' checked' : ''}> Repeat`;
-    rep.title = b.tuning.domain === 'ji' ? 'Draw at every position with the same ratio' : 'Draw at every position with the same pitch class';
-    const use = document.createElement('button');
-    use.type = 'button'; use.className = 'link-btn'; use.dataset.act = 'use'; use.textContent = s.chords.active === t.id ? 'Placing' : 'Place';
-    const clr = document.createElement('button');
-    clr.type = 'button'; clr.className = 'link-btn'; clr.dataset.act = 'clear'; clr.textContent = 'Clear';
-    const count = document.createElement('span');
-    count.className = 'count';
+  const key = JSON.stringify([ui.tool, s.chords.active, types.map(t => [t.id, t.name, t.color, scene?.resolvedChords.get(t.id)?.error || '']), [...counts], !!clearArmed]);
+  if (key === dockKey) return;
+  dockKey = key;
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const chip = (tool, label, pressed, extra = '', title = '') =>
+    `<button type="button" class="chip${extra}" data-tool="${tool}" aria-pressed="${pressed}"${title ? ` title="${esc(title)}"` : ''}>${label}</button>`;
+  let html = chip('play', `${PLAY_ICON}Play`, ui.tool === 'play', '', 'Click notes to hear them (0)');
+  html += '<span class="sep"></span>';
+  html += chip('any', `${ANY_ICON}Any`, ui.tool === 'chord' && s.chords.active === 'any', '', 'Place whichever shape you click inside');
+  for (const t of types) {
+    const err = scene?.resolvedChords.get(t.id)?.error;
     const c = counts.get(t.id) || 0;
-    count.textContent = `${c} placed`;
-    tools.append(rep, use, clr, count);
-    row.append(color, info, right, tools);
-    list.append(row);
+    const on = ui.tool === 'chord' && s.chords.active === t.id;
+    html += chip(t.id, `<span class="swatch" style="background:${esc(t.color)}"></span>${esc(t.name)}${c ? `<span class="count">${c}</span>` : ''}`, on, err ? ' is-broken' : '', err || '');
+    if (on) html += `<button type="button" class="chip edit" data-edit="${t.id}" title="Edit ${esc(t.name)}" aria-label="Edit ${esc(t.name)}">${EDIT_ICON}</button>`;
   }
-  const sel = $('activeChordSelect');
-  sel.innerHTML = `<option value="any">Whichever shape I click inside</option>${visible.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('')}`;
-  sel.value = visible.some(t => t.id === s.chords.active) ? s.chords.active : 'any';
+  html += `<button type="button" class="chip" data-edit="new" title="New chord" aria-label="New chord">+</button>`;
+  if (s.chords.placements.length) {
+    html += `<span class="sep"></span><button type="button" class="chip${clearArmed ? ' is-armed' : ''}" id="clearAllChip" title="Remove all placed chords">${clearArmed ? 'Clear all?' : TRASH_ICON}</button>`;
+  }
+  $('dock').innerHTML = html;
 }
 
-// ── Scale panel ──
-$('scaleSourceSelect').innerHTML = SCALE_SOURCES.map(x => `<option value="${x.id}">${x.label}</option>`).join('');
-$('scaleSourceSelect').addEventListener('change', e => store.update(s => { s.scale.source = e.target.value; }));
-$('scaleDegreesInput').addEventListener('input', e => store.update(s => { s.scale.degrees = e.target.value; }));
-$('mosGeneratorInput').addEventListener('input', e => store.update(s => { s.scale.mosGenerator = e.target.value; }));
-$('mosSizeSelect').addEventListener('change', e => store.update(s => { s.scale.mosSize = Number(e.target.value); s.scale.mosRotation = 0; }));
-$('mosRotationSelect').addEventListener('change', e => store.update(s => { s.scale.mosRotation = Number(e.target.value); }));
-$('oddLimitInput').addEventListener('input', e => {
-  const n = Number(e.target.value);
-  if (Number.isInteger(n) && n >= 1) store.update(s => { s.scale.oddLimit = n; });
+$('dock').addEventListener('click', e => {
+  const edit = e.target.closest('[data-edit]');
+  if (edit) {
+    const target = edit.dataset.edit;
+    const reopen = !(ui.pop === 'chordPop' && ui.chordEdit === target);
+    closePop();
+    if (reopen) { ui.chordEdit = target; openPop('chordPop', edit); }
+    return;
+  }
+  if (e.target.closest('#clearAllChip')) {
+    if (!clearArmed) {
+      clearArmed = setTimeout(() => { clearArmed = 0; dockKey = ''; renderDock(); }, 3000);
+      dockKey = '';
+      renderDock();
+    } else {
+      clearTimeout(clearArmed);
+      clearArmed = 0;
+      store.update(s => { s.chords.placements = []; });
+    }
+    return;
+  }
+  const chip = e.target.closest('[data-tool]');
+  if (!chip) return;
+  const tool = chip.dataset.tool;
+  if (ui.pop === 'chordPop') closePop();
+  if (tool === 'play') { ui.tool = 'play'; dockKey = ''; renderDock(); return; }
+  ui.tool = 'chord';
+  if (store.get().chords.active === tool) { dockKey = ''; renderDock(); return; }
+  store.update(s => { s.chords.active = tool; });
 });
-bindSegmented('display', d => store.update(s => { s.scale.display = d; }));
-$('fillChordsBtn').addEventListener('click', () => {
-  const s = store.get();
+$('dock').addEventListener('contextmenu', e => {
+  const chip = e.target.closest('[data-tool]');
+  if (!chip || chip.dataset.tool === 'play' || chip.dataset.tool === 'any') return;
+  e.preventDefault();
+  ui.tool = 'chord';
+  store.update(s => { s.chords.active = chip.dataset.tool; });
+  requestAnimationFrame(() => { const ed = $('dock').querySelector(`[data-edit="${chip.dataset.tool}"]`); if (ed) ed.click(); });
+});
+
+// ── chord editor ──
+function editedType() {
+  return store.get().chords.types.find(t => t.id === ui.chordEdit) || null;
+}
+function renderChordPop() {
+  const isNew = ui.chordEdit === 'new';
+  const t = editedType();
+  if (!isNew && !t) { closePop(); return; }
+  const scene = view.getScene();
+  $('chordAddActions').hidden = !isNew;
+  $('chordEditActions').hidden = isNew;
+  $('chordRepeatRow').hidden = isNew;
+  $('chordPitches').hidden = !isNew && !!t.shape;
+  if (isNew) {
+    if (!$('chordColor').dataset.touched) $('chordColor').value = CHORD_PALETTE[(store.get().chords.types.length + 2) % CHORD_PALETTE.length];
+    $('chordInfo').textContent = '';
+    return;
+  }
+  setVal('chordColor', t.color);
+  setVal('chordName', t.name);
+  setVal('chordPitches', t.pitches);
+  setVal('chordRepeat', t.repeat);
+  const res = scene?.resolvedChords.get(t.id);
+  $('chordInfo').textContent = res?.error || (res?.pitchLabels || []).join(' · ');
+  $('chordInfo').classList.toggle('is-error', !!res?.error);
+  const count = store.get().chords.placements.filter(p => p.typeId === t.id).length;
+  $('chordClearBtn').textContent = count ? `Clear ${count}` : 'Clear';
+  $('chordClearBtn').disabled = !count;
+  $('chordDeleteBtn').hidden = !!t.shape;
+  $('chordFillBtn').disabled = !scene?.scale.keys || !!res?.error;
+  $('chordFillBtn').title = scene?.scale.keys ? 'Place this chord on every root where it fits the scale' : 'Choose a scale first';
+}
+const updateEdited = fn => { const id = ui.chordEdit; if (id && id !== 'new') store.update(s => { const t = s.chords.types.find(x => x.id === id); if (t) fn(t); }); };
+$('chordColor').addEventListener('input', e => { e.target.dataset.touched = '1'; updateEdited(t => { t.color = e.target.value; }); });
+$('chordName').addEventListener('change', e => updateEdited(t => { t.name = e.target.value.trim() || t.name; }));
+$('chordPitches').addEventListener('change', e => updateEdited(t => { t.pitches = e.target.value; }));
+$('chordRepeat').addEventListener('change', e => updateEdited(t => { t.repeat = e.target.checked; }));
+$('chordClearBtn').addEventListener('click', () => {
+  const id = ui.chordEdit;
+  store.update(s => { s.chords.placements = s.chords.placements.filter(p => p.typeId !== id); });
+});
+$('chordDeleteBtn').addEventListener('click', () => {
+  const id = ui.chordEdit;
+  closePop();
+  store.update(s => {
+    s.chords.types = s.chords.types.filter(t => t.id !== id);
+    s.chords.placements = s.chords.placements.filter(p => p.typeId !== id);
+    if (s.chords.active === id) s.chords.active = 'any';
+  });
+});
+$('chordFillBtn').addEventListener('click', () => {
   const scene = view.getScene();
   const b = getBundle();
-  if (!scene?.scale.keys) { toast('Choose a scale first'); return; }
-  const type = s.chords.active === 'any' ? s.chords.types[0] : s.chords.types.find(t => t.id === s.chords.active);
-  if (!type) return;
-  // One placement per pitch, drawn everywhere with Repeat, so the pattern follows panning.
-  const repeated = { ...type, repeat: true };
-  const roots = rootsInScale(repeated, scene.resolvedChords.get(type.id), scene.nodes, scene.scale.keys, b.tuning, b.gens);
+  const type = editedType();
+  if (!type || !scene?.scale.keys) return;
+  // One placement per pitch class, drawn everywhere with Repeat, so the pattern follows panning.
+  const roots = rootsInScale({ ...type, repeat: true }, scene.resolvedChords.get(type.id), scene.nodes, scene.scale.keys, b.tuning, b.gens);
   store.update(st => {
     st.chords.types.find(t => t.id === type.id).repeat = true;
     const keyOf = r => b.tuning.key(b.tuning.pitchAt(r, b.gens));
     const existing = new Set(st.chords.placements.filter(p => p.typeId === type.id).map(p => keyOf(p.root)));
     for (const r of roots) if (!existing.has(keyOf(r))) st.chords.placements.push({ typeId: type.id, root: r });
   });
-  const names = roots.map(r => b.tuning.label(b.tuning.pitchAt(r, b.gens), b.tuning.defaultLabel));
-  toast(roots.length ? `${type.name} on ${names.join(', ')}` : `No ${type.name} fits inside this scale`);
+  toast(roots.length ? `${type.name} × ${roots.length}` : `${type.name} does not fit this scale`);
 });
+function addChord() {
+  const pitches = $('chordPitches').value.trim();
+  if (!pitches) { $('chordPitches').focus(); return; }
+  const s = store.get();
+  let n = 1;
+  while (s.chords.types.some(t => t.id === `c${n}`)) n++;
+  const id = `c${n}`;
+  store.update(st => {
+    st.chords.types.push({ id, name: $('chordName').value.trim() || pitches, shape: '', pitches, color: $('chordColor').value, repeat: false });
+    st.chords.active = id;
+  });
+  ui.tool = 'chord';
+  $('chordName').value = '';
+  $('chordPitches').value = '';
+  delete $('chordColor').dataset.touched;
+  closePop();
+}
+$('chordAddBtn').addEventListener('click', addChord);
+$('chordPitches').addEventListener('keydown', e => { if (e.key === 'Enter' && ui.chordEdit === 'new') addChord(); });
 
-$('commaEnabled').addEventListener('change', e => store.update(s => { s.commas.enabled = e.target.checked; }));
-$('commaMin').addEventListener('input', e => store.update(s => { s.commas.min = Number(e.target.value); }));
-$('commaMax').addEventListener('input', e => store.update(s => { s.commas.max = Number(e.target.value); }));
-$('commaInverse').addEventListener('change', e => store.update(s => { s.commas.inverse = e.target.checked; }));
-$('commaHide').addEventListener('change', e => store.update(s => { s.commas.hideOthers = e.target.checked; }));
+// ── scale and commas ──
+bindSeg('source', src => {
+  if (src === 'mos' && store.get().tuning.domain === 'ji') return;
+  store.update(s => { s.scale.source = src; });
+});
+bindSeg('display', d => store.update(s => { s.scale.display = d; }));
+onInput('scaleDegreesInput', (s, el) => { s.scale.degrees = el.value; });
+onInput('mosGeneratorInput', (s, el) => { s.scale.mosGenerator = el.value; });
+onChange('mosSizeSelect', (s, el) => { s.scale.mosSize = Number(el.value); s.scale.mosRotation = 0; });
+onChange('mosRotationSelect', (s, el) => { s.scale.mosRotation = Number(el.value); });
+$('oddLimitInput').addEventListener('input', e => {
+  const n = Number(e.target.value);
+  if (Number.isInteger(n) && n >= 1) store.update(s => { s.scale.oddLimit = n; });
+});
+onChange('commaEnabled', (s, el) => { s.commas.enabled = el.checked; });
+onInput('commaMin', (s, el) => { s.commas.min = Number(el.value); });
+onInput('commaMax', (s, el) => { s.commas.max = Number(el.value); });
+onChange('commaInverse', (s, el) => { s.commas.inverse = el.checked; });
+onChange('commaHide', (s, el) => { s.commas.hideOthers = el.checked; });
 $('commaList').addEventListener('click', e => {
   const btn = e.target.closest('[data-coords]');
   if (!btn) return;
   const c = btn.dataset.coords.split(',').map(Number);
   ui.selected = coordId(c);
   playCoords([[0, 0, 0], c]);
-  updateInspector();
+  updateReadout();
 });
 
-let commaTimer = 0;
-function queueCommaList(scene, now = false) {
-  if (ui.tab !== 'scale' || !scene) return;
-  clearTimeout(commaTimer);
-  commaTimer = setTimeout(() => renderCommaList(scene), now ? 0 : 120);
-}
-function renderCommaList(scene) {
-  const list = $('commaList');
+function renderScaleResult() {
+  const scene = view.getScene();
+  if (!scene) return;
   const s = store.get();
+  const r = scene.scale;
+  $('scaleSummary').textContent = s.scale.source === 'none' ? '' : (r.error || r.summary);
+  $('scaleSummary').classList.toggle('is-error', !!r.error);
+  const list = $('commaList');
   if (!s.commas.enabled) { list.innerHTML = ''; return; }
   const items = listCommas(scene.nodes, scene.tuning, scene.axes);
-  const empty = scene.tuning.domain === 'ji'
-    ? 'No commas in view. Widen the range or zoom out.'
-    : 'No vanishing commas in view. Zoom out, or give every axis as a ratio to see which commas they are.';
   list.innerHTML = items.length
-    ? items.map(x => `<li><button type="button" data-coords="${x.coords.join(',')}">${x.ratio.toFractionString()} <span>· ${x.sizeLabel} · (${x.coords.join(', ')})</span></button></li>`).join('')
-    : `<li class="hint">${empty}</li>`;
+    ? items.map(x => `<li><button type="button" data-coords="${x.coords.join(',')}">${x.ratio.toFractionString()}<span>${x.sizeLabel}</span></button></li>`).join('')
+    : '<li class="empty">None in view</li>';
 }
 
-// ── Share panel ──
+// ── export and share ──
 $('paperSelect').innerHTML = Object.entries(PAPER_SIZES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
-$('paperSelect').addEventListener('change', e => store.update(s => { s.export.paper = e.target.value; }));
-$('orientationSelect').addEventListener('change', e => store.update(s => { s.export.orientation = e.target.value; }));
-$('dpiSelect').addEventListener('change', e => store.update(s => { s.export.dpi = Number(e.target.value); }));
-$('exportLight').addEventListener('change', e => store.update(s => { s.export.light = e.target.checked; }));
-$('exportTransparent').addEventListener('change', e => store.update(s => { s.export.transparent = e.target.checked; }));
-$('exportCaption').addEventListener('change', e => store.update(s => { s.export.caption = e.target.checked; }));
+onChange('paperSelect', (s, el) => { s.export.paper = el.value; });
+onChange('orientationSelect', (s, el) => { s.export.orientation = el.value; });
+onChange('dpiSelect', (s, el) => { s.export.dpi = Number(el.value); });
+onChange('exportLight', (s, el) => { s.export.light = el.checked; });
+onChange('exportTransparent', (s, el) => { s.export.transparent = el.checked; });
+onChange('exportCaption', (s, el) => { s.export.caption = el.checked; });
 
-async function doExport(kind) {
-  const readout = $('exportReadout');
+async function doExport(kind, btn) {
   const s = store.get();
   const b = getBundle();
   const screen = view.size();
+  btn.disabled = true;
   try {
-    setReadout(readout, 'Rendering…', false);
     await document.fonts?.ready;
     if (kind === 'png') {
       const { blob, out } = await renderPngBlob(s, b, screen);
       await download(blob, `${fileStem(b)}.png`);
-      setReadout(readout, `Saved PNG · ${out.w} × ${out.h} px`, false);
+      toast(`PNG · ${out.w} × ${out.h}`);
     } else if (kind === 'svg') {
       await download(new Blob([renderSvgText(s, b, screen)], { type: 'image/svg+xml' }), `${fileStem(b)}.svg`);
-      setReadout(readout, 'Saved SVG (vector).', false);
+      toast('SVG saved');
     } else {
       await download(await renderPdfBlob(s, b, screen), `${fileStem(b)}.pdf`);
-      setReadout(readout, `Saved PDF · ${PAPER_SIZES[s.export.paper].label}`, false);
+      toast(`PDF · ${PAPER_SIZES[s.export.paper].label}`);
     }
   } catch (err) {
-    setReadout(readout, err.message || 'Export failed', true);
+    toast(err.message || 'Export failed');
+  } finally {
+    btn.disabled = false;
   }
 }
-$('pngBtn').addEventListener('click', () => doExport('png'));
-$('svgBtn').addEventListener('click', () => doExport('svg'));
-$('pdfBtn').addEventListener('click', () => doExport('pdf'));
+for (const kind of ['png', 'svg', 'pdf']) $(`${kind}Btn`).addEventListener('click', e => doExport(kind, e.currentTarget));
 
-async function copyLink() {
+$('copyLinkBtn').addEventListener('click', async () => {
   const hash = await encodeStateToHash(store.get());
   const url = new URL(location.href);
   url.hash = hash;
-  for (const k of ['embed']) url.searchParams.delete(k);
+  url.searchParams.delete('embed');
   try { history.replaceState(null, '', url.toString()); } catch { /* sandboxed */ }
   try {
     await navigator.clipboard.writeText(url.toString());
-    toast('Link copied.');
-    setReadout($('linkReadout'), `Copied · ${url.toString().length} characters`, false);
+    $('linkOut').hidden = true;
+    toast('Link copied');
   } catch {
-    // Clipboard refused: show the link so it can be selected and copied by hand.
-    setTab('share', true);
-    setReadout($('linkReadout'), url.toString(), false);
-    $('linkReadout').classList.add('is-selectable');
-    toast('Copy the link from the Share panel.');
+    // Clipboard refused: show the link selected, ready to copy by hand.
+    const out = $('linkOut');
+    out.value = url.toString();
+    out.hidden = false;
+    out.focus();
+    out.select();
   }
-}
-$('copyLinkBtn').addEventListener('click', copyLink);
-$('copyLinkBtn2').addEventListener('click', copyLink);
-
+});
 $('saveJsonBtn').addEventListener('click', async () => {
   const b = getBundle();
   const g = getGeometry(store.get().view.geometry);
-  const doc = createPresetDocument(store.get(), captionFor(b, g.axisNames, g.dims));
   try {
-    await download(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }), `${fileStem(b)}.json`);
+    await download(new Blob([JSON.stringify(createPresetDocument(store.get(), captionFor(b, g.axisNames, g.dims)), null, 2)], { type: 'application/json' }), `${fileStem(b)}.json`);
   } catch (err) {
     toast(err.message);
   }
@@ -593,19 +619,17 @@ $('openJsonInput').addEventListener('change', async e => {
   if (!file) return;
   try {
     store.replace(parsePresetDocument(await file.text()));
-    toast(`Opened ${file.name}`);
+    closePop();
   } catch (err) {
     toast(err.message);
   }
 });
-
-// Two-step reset: the first click asks, a second click within 4 s resets.
 let resetArmed = 0;
 $('resetAllBtn').addEventListener('click', () => {
   const btn = $('resetAllBtn');
   if (!resetArmed) {
-    btn.textContent = 'Click again to reset settings and remove all chords';
-    resetArmed = setTimeout(() => { resetArmed = 0; btn.textContent = 'Reset everything'; }, 4000);
+    btn.textContent = 'Click again to reset';
+    resetArmed = setTimeout(() => { resetArmed = 0; btn.textContent = 'Reset everything'; }, 3000);
     return;
   }
   clearTimeout(resetArmed);
@@ -614,115 +638,85 @@ $('resetAllBtn').addEventListener('click', () => {
   clearStoredState();
   try { history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed */ }
   ui.selected = null;
+  ui.tool = 'chord';
+  closePop();
   store.replace(defaultState());
-  toast('Reset.');
 });
 
-// ── control bar and zoom buttons ──
-$('resetViewBtn').addEventListener('click', () => store.update(s => {
-  if (getGeometry(s.view.geometry).dims === 3) Object.assign(s.view, { yaw: -30, pitch: 25, panX: 0, panY: 0 });
-  else Object.assign(s.view, { cx: 0, cy: 0 });
-}, { source: 'view' }));
-$('zoomInBtn').addEventListener('click', () => view.zoomCentre(1.2));
-$('zoomOutBtn').addEventListener('click', () => view.zoomCentre(1 / 1.2));
-
 // ── syncing controls from state ──
-function setVal(id, value) {
-  const el = $(id);
-  if (!el || document.activeElement === el) return;
-  if (el.type === 'checkbox') el.checked = !!value;
-  else if (String(el.value) !== String(value)) el.value = value;
-}
-function setReadout(el, text, isError) {
-  el.textContent = text;
-  el.classList.toggle('is-error', !!isError);
-}
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-}
-
 function syncViewControls() {
   const v = store.get().view;
-  const is3d = getGeometry(v.geometry).dims === 3;
-  const spacing = Math.round(is3d ? v.spacing3d : v.spacing);
-  setVal('spacingInput', spacing);
-  $('spacingValue').textContent = `${spacing} px`;
-  const yaw = ((Math.round(v.yaw) + 540) % 360) - 180;
-  setVal('radiusInput', v.radius);
-  $('radiusValue').textContent = `${2 * v.radius + 1}³`;
-  setVal('yawInput', yaw);
-  $('yawValue').textContent = `${yaw}°`;
-  setVal('pitchInput', Math.round(v.pitch));
-  $('pitchValue').textContent = `${Math.round(v.pitch)}°`;
+  const three = is3d();
+  setVal('spacingInput', Math.round(three ? v.spacing3d : v.spacing));
   setVal('nodeSizeInput', v.nodeSize);
-  $('nodeSizeValue').textContent = v.nodeSize.toFixed(2);
   setVal('rotationInput', v.rotation);
-  $('rotationValue').textContent = `${Math.round(v.rotation)}°`;
+  setVal('radiusInput', v.radius);
+  setVal('yawInput', ((Math.round(v.yaw) + 540) % 360) - 180);
+  setVal('pitchInput', Math.round(v.pitch));
 }
 
-function syncControls() {
+function axisSuffix(b, a) {
+  if (b.tuning.domain === 'ji') return `${Math.round(b.tuning.cents(b.tuning.resolveInterval(a.value.toFractionString())))}¢`;
+  if (b.tuning.domain === 'edo') return String(mod(a.value, b.tuning.edo));
+  return b.tuning.axisCaption({ value: a.value, text: '', ratio: null });
+}
+
+function syncAll() {
   const s = store.get();
   const b = getBundle();
-  const isEdo = s.tuning.domain === 'edo';
-  const isJi = s.tuning.domain === 'ji';
-  const isTemp = s.tuning.domain === 'temperament';
   const geo = getGeometry(s.view.geometry);
+  const three = geo.dims === 3;
+  const d = s.tuning.domain;
 
-  // Tuning
-  syncSegmented('domain', s.tuning.domain);
-  $('edoField').hidden = !isEdo;
-  $('temperamentField').hidden = !isTemp;
-  $('equaveDetails').hidden = isTemp;
-  if (isTemp) {
+  // Bar
+  $('tuningName').textContent = d === 'ji' ? 'JI' : d === 'edo' ? 'EDO' : b.tuning.name;
+  $('edoInput').hidden = d !== 'edo';
+  setVal('edoInput', s.tuning.edo);
+  $('temperamentRow').hidden = d !== 'temperament';
+  setVal('temperamentSelect', s.tuning.temperament);
+  for (const k of [0, 1, 2]) {
+    const a = b.axes[k];
+    setVal(`axis${k}`, s.tuning.axes[k]);
+    $(`axis${k}Wrap`).classList.toggle('is-error', !!a.error);
+    $(`axis${k}Wrap`).title = a.error || b.tuning.describeAxis(a.value);
+    $(`axis${k}Val`).textContent = a.error ? '!' : axisSuffix(b, a);
+  }
+  $('axis2Wrap').hidden = !three;
+  document.querySelectorAll('[data-axis-name]').forEach(el => { el.textContent = geo.axisNames[Number(el.dataset.axisName)]; });
+  $('derivedChip').hidden = geo.id !== 'triangular';
+  if (geo.id === 'triangular') {
+    const dv = b.tuning.subAxis(b.gens[0], b.gens[1]);
+    $('derivedVal').textContent = b.tuning.axisCaption({ value: dv, text: '', ratio: null }).replace(/\\\d+$/, '');
+    $('derivedChip').title = b.tuning.describeAxis(dv);
+  }
+  syncSeg('geometry', s.view.geometry);
+  $('scaleDot').hidden = s.scale.source === 'none' && !s.commas.enabled;
+
+  // Tuning popover
+  syncSeg('domain', d);
+  $('generatorRow').hidden = d !== 'temperament';
+  $('temperamentInfo').hidden = d !== 'temperament';
+  $('equaveRow').hidden = d === 'temperament';
+  setVal('equaveInput', s.tuning.equave);
+  if (d === 'temperament') {
     const t = getTemperament(s.tuning.temperament);
-    setVal('temperamentSelect', t.key);
     setVal('generatorInput', s.tuning.generator ?? '');
     $('generatorInput').placeholder = t.generator.toFixed(4);
-    const custom = s.tuning.generator !== null;
-    setReadout($('temperamentReadout'),
-      `${b.tuning.info} · period ${periodCents(t).toFixed(2)}¢ · generator ${b.tuning.generatorCents.toFixed(4)}¢${custom ? ' (custom)' : ` (${t.tuning})`}`, false);
-  }
-  $('axisHint').innerHTML = isTemp
-    ? 'Type a ratio such as <span class="mono">5/4</span>, mapped through the temperament, or a count such as <span class="mono">4g</span> (four generators) or <span class="mono">1p</span> (one period).'
-    : isJi ? 'Type an exact ratio such as <span class="mono">3/2</span> or <span class="mono">7/4</span>.'
-      : 'Type <span class="mono">7</span>, <span class="mono">7\\12</span>, <span class="mono">3/2</span> or <span class="mono">701.96¢</span>. Ratios map to steps through the patent val.';
-  setVal('edoInput', s.tuning.edo);
-  setVal('equaveInput', s.tuning.equave);
-  const is3d = geo.dims === 3;
-  $('axis2Field').hidden = !is3d;
-  for (const k of [0, 1, 2]) {
-    setVal(`axis${k}`, s.tuning.axes[k]);
-    const a = b.axes[k];
-    const input = $(`axis${k}`);
-    input.setAttribute('aria-invalid', String(!!a.error));
-    if (a.error) setReadout($(`axis${k}Readout`), a.error, true);
-    else setReadout($(`axis${k}Readout`), `${b.tuning.describeAxis(a.value)}${!isJi && a.via !== 'steps' ? ` · from ${a.via}` : ''}`, false);
-  }
-  document.querySelectorAll('[data-axis-name]').forEach(el => { el.textContent = geo.axisNames[Number(el.dataset.axisName)]; });
-  $('derivedField').hidden = geo.id !== 'triangular';
-  if (geo.id === 'triangular') {
-    let text = b.tuning.describeAxis(b.tuning.subAxis(b.gens[0], b.gens[1]));
-    if (!isJi && b.axes[0].ratio && b.axes[1].ratio) {
-      const r = b.axes[0].ratio.div(b.axes[1].ratio);
-      text += ` · from ${r.toFractionString()} = ${b.axes[0].ratio.toFractionString()} ÷ ${b.axes[1].ratio.toFractionString()}`;
-    }
-    setReadout($('derivedReadout'), text, false);
+    $('temperamentInfo').textContent = `${b.tuning.info} · ${b.tuning.periodCents.toFixed(2)}¢ period · ${b.tuning.generatorCents.toFixed(4)}¢ ${s.tuning.generator === null ? `(${t.tuning})` : '(custom)'}`;
   }
 
-  // View
-  syncSegmented('geometry', s.view.geometry);
-  $('view3dGroup').hidden = !is3d;
-  $('resetViewBtn').textContent = is3d ? 'Reset camera' : 'Centre 1/1';
-  $('rotationField').hidden = is3d;
-  syncSegmented('nodestyle', s.view.nodeStyle);
-  const fmts = LABEL_FORMATS[s.tuning.domain];
+  // View popover
+  syncSeg('nodestyle', s.view.nodeStyle);
+  const fmts = LABEL_FORMATS[d];
   const ls = $('labelSelect');
   const want = fmts.map(f => f.id).join(',');
   if (ls.dataset.formats !== want) {
     ls.innerHTML = fmts.map(f => `<option value="${f.id}">${f.label}</option>`).join('');
     ls.dataset.formats = want;
   }
-  ls.value = s.view.labels[s.tuning.domain];
+  ls.value = s.view.labels[d];
+  $('rotationRow').hidden = three;
+  document.querySelectorAll('[data-3d]').forEach(el => { el.hidden = !three; });
   syncViewControls();
   setVal('edgesInput', s.view.showEdges);
   setVal('unisonInput', s.view.markUnison);
@@ -730,49 +724,38 @@ function syncControls() {
   setVal('baseHzInput', s.audio.baseHz);
   setVal('timbreSelect', s.audio.timbre);
 
-  // Chords
-  syncSegmented('mode', ui.mode);
-  // resolved chords come from the scene; render after the next frame too
-  renderChordList();
-  requestAnimationFrame(() => requestAnimationFrame(renderChordList));
-
-  // Scale
-  setVal('scaleSourceSelect', s.scale.source);
-  document.querySelectorAll('[data-scale-src]').forEach(el => { el.hidden = el.dataset.scaleSrc !== s.scale.source; });
+  // Scale popover
+  syncSeg('source', s.scale.source);
+  document.querySelector('[data-source="mos"]').disabled = d === 'ji';
+  document.querySelectorAll('[data-src]').forEach(el => { el.hidden = el.dataset.src !== s.scale.source; });
+  $('displaySeg').hidden = s.scale.source === 'none';
   setVal('scaleDegreesInput', s.scale.degrees);
+  $('scaleDegreesInput').placeholder = d === 'ji' ? '1/1 9/8 5/4 4/3 3/2 5/3 15/8' : d === 'edo' ? '0 2 4 5 7 9 11' : '1/1 9/8 5/4 4/3 3/2 5/3 15/8';
   setVal('mosGeneratorInput', s.scale.mosGenerator);
   $('mosGeneratorInput').placeholder = s.tuning.axes[0] || '3/2';
+  $('mosGeneratorRow').hidden = s.scale.source !== 'mos' || d === 'temperament';
   setVal('oddLimitInput', s.scale.oddLimit);
-  syncSegmented('display', s.scale.display);
-  const mosOpt = $('scaleSourceSelect').querySelector('option[value="mos"]');
-  if (mosOpt) mosOpt.disabled = isJi;
-  $('mosGeneratorField').hidden = isTemp;
-  if (s.scale.source === 'mos') {
+  syncSeg('display', s.scale.display);
+  if (s.scale.source === 'mos' && d !== 'ji') {
     const { options } = mosOptions(b.tuning, s.scale.mosGenerator || s.tuning.axes[0] || '3/2');
     $('mosSizeSelect').innerHTML = options.map(o => `<option value="${o.size}">${o.size} · ${o.label}</option>`).join('');
     const pick = options.find(o => o.size === s.scale.mosSize)
-      || (isTemp ? options.find(o => o.size >= 5 && o.size <= 9) : options.find(o => o.size === 7)) || options[0];
+      || (d === 'temperament' ? options.find(o => o.size >= 5 && o.size <= 9) : options.find(o => o.size === 7)) || options[0];
     if (pick) $('mosSizeSelect').value = String(pick.size);
     const modes = pick ? (pick.perPeriod ?? pick.size) : 1;
-    $('mosRotationSelect').innerHTML = pick ? Array.from({ length: modes }, (_, k) => `<option value="${k}">Mode ${k + 1}</option>`).join('') : '';
+    $('mosRotationSelect').innerHTML = Array.from({ length: modes }, (_, k) => `<option value="${k}">${k + 1}</option>`).join('');
     $('mosRotationSelect').value = String(s.scale.mosRotation % modes);
   }
-  const sc = view.getScene()?.scale;
-  requestAnimationFrame(() => {
-    const r = view.getScene()?.scale || sc;
-    if (r) setReadout($('scaleReadout'), r.error || r.summary || (s.scale.source === 'none' ? 'No scale selected.' : ''), !!r.error);
-  });
-  // JI searches a cents window; EDO and temperaments show the commas that vanish.
-  $('commaRange').hidden = !isJi;
-  $('commaEnabledLabel').textContent = isJi ? 'Find commas' : 'Show vanishing commas';
-  $('commaEdoHint').hidden = isJi;
+  $('commaEnabledLabel').textContent = d === 'ji' ? 'Find commas' : 'Vanishing commas';
+  $('commaRange').hidden = d !== 'ji';
+  $('commaInverseRow').hidden = d !== 'ji';
   setVal('commaEnabled', s.commas.enabled);
   setVal('commaMin', s.commas.min);
   setVal('commaMax', s.commas.max);
   setVal('commaInverse', s.commas.inverse);
   setVal('commaHide', s.commas.hideOthers);
 
-  // Share
+  // Export popover
   setVal('paperSelect', s.export.paper);
   setVal('orientationSelect', s.export.orientation);
   $('orientationSelect').disabled = s.export.paper === 'Screen' || s.export.paper === 'Square';
@@ -780,15 +763,20 @@ function syncControls() {
   setVal('exportLight', s.export.light);
   setVal('exportTransparent', s.export.transparent);
   setVal('exportCaption', s.export.caption);
+
+  if (ui.pop === 'scalePop') renderScaleResult();
+  if (ui.pop === 'chordPop') renderChordPop();
+  renderDock();
+  updateReadout();
 }
 
 // ── theme ──
 const themeBtn = $('themeToggle');
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-function effectiveTheme() {
+const effectiveTheme = () => {
   const t = document.documentElement.getAttribute('data-theme');
   return t === 'light' || t === 'dark' ? t : (darkQuery.matches ? 'dark' : 'light');
-}
+};
 function syncThemeButton() {
   const dark = effectiveTheme() === 'dark';
   themeBtn.classList.toggle('is-dark', dark);
@@ -821,11 +809,8 @@ if (embed) {
 }
 
 // ── start ──
-setTab(ui.tab, ui.panelOpen);
 syncThemeButton();
-syncControls();
-updateStatus();
-updateInspector();
+syncAll();
 document.fonts?.ready.then(() => view.refreshPalette());
 window.addEventListener('hashchange', async () => {
   const decoded = await decodeStateFromHash(location.hash);
