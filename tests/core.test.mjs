@@ -1,0 +1,283 @@
+// Unit tests for the pure core. Run: npm test  (node --test)
+// Expected values come from the xen-core reference tables (exact arithmetic)
+// or are derived by hand in the comments.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  parseInterval, parseRatio, centsOf, reduceToEquave, formatMonzo, oddLimitOf,
+  patentVal, mapRatioToSteps, nearestJi, jiSetWithinOddLimit, powRatio,
+} from '../src/math/xen.js';
+import { findMOSSizes, getMOSScale, rotateScale } from '../src/math/mos.js';
+import { createTuning } from '../src/tuning/tuning.js';
+import { createProjector } from '../src/lattice/geometry.js';
+import {
+  resolveChordTypes, splitChordPitches, togglePlacement, defaultChordTypes, expandPlacements,
+} from '../src/overlays/chords.js';
+import { resolveScale, commaTest } from '../src/overlays/scale.js';
+import { buildScene } from '../src/lattice/scene.js';
+import { defaultState, sanitizeState, migrateLegacyTonnetz } from '../src/state/schema.js';
+import { encodeStateToHash, decodeStateFromHash, parsePresetDocument, createPresetDocument } from '../src/state/share.js';
+
+const near = (a, b, tol = 0.001) => assert.ok(Math.abs(a - b) <= tol, `${a} ≉ ${b}`);
+
+// ── math ──
+test('cents of reference intervals (xen-core check values)', () => {
+  near(centsOf(parseRatio('3/2')), 701.955);
+  near(centsOf(parseRatio('5/4')), 386.3137);
+  near(centsOf(parseRatio('7/4')), 968.8259);
+  near(centsOf(parseRatio('81/80')), 21.5063);
+  near(centsOf(parseRatio('32805/32768')), 1.9537);
+});
+
+test('parseInterval accepts ratios, steps, ed-steps and cents', () => {
+  assert.equal(parseInterval('3/2').ratio.toFractionString(), '3/2');
+  assert.equal(parseInterval('3:2').ratio.toFractionString(), '3/2');
+  assert.deepEqual(parseInterval('7', { domain: 'edo' }), { kind: 'steps', steps: 7 });
+  assert.equal(parseInterval('3', { domain: 'ji' }).ratio.toFractionString(), '3/1');
+  assert.deepEqual(parseInterval('18\\31'), { kind: 'edstep', steps: 18, divisions: 31 });
+  assert.deepEqual(parseInterval('701.96¢'), { kind: 'cents', cents: 701.96 });
+  assert.deepEqual(parseInterval('386c'), { kind: 'cents', cents: 386 });
+  assert.throws(() => parseInterval('banana'));
+});
+
+test('exact reduction into the equave', () => {
+  assert.equal(reduceToEquave(powRatio(parseRatio('3/2'), 4)).toFractionString(), '81/64');
+  assert.equal(reduceToEquave(powRatio(parseRatio('3/2'), -1)).toFractionString(), '4/3');
+  assert.equal(reduceToEquave(parseRatio('9/1'), parseRatio('3/1')).toFractionString(), '1/1');
+  assert.equal(reduceToEquave(powRatio(parseRatio('3/2'), 12)).toFractionString(), '531441/524288');
+});
+
+test('monzo and odd limit', () => {
+  assert.equal(formatMonzo(parseRatio('81/80')), '[-4 4 -1⟩');
+  assert.equal(oddLimitOf(parseRatio('81/80')), 81);
+  assert.equal(oddLimitOf(parseRatio('7/4')), 7);
+});
+
+test('patent vals match the xen-core table', () => {
+  assert.deepEqual(patentVal(12), [12, 19, 28, 34, 42, 44]);
+  assert.deepEqual(patentVal(22), [22, 35, 51, 62, 76, 81]);
+  assert.deepEqual(patentVal(31), [31, 49, 72, 87, 107, 115]);
+  assert.deepEqual(patentVal(53), [53, 84, 123, 149, 183, 196]);
+});
+
+test('ratios map to steps through the patent val', () => {
+  assert.equal(mapRatioToSteps(parseRatio('3/2'), 12), 7);
+  assert.equal(mapRatioToSteps(parseRatio('5/4'), 12), 4);
+  assert.equal(mapRatioToSteps(parseRatio('3/2'), 31), 18);
+  assert.equal(mapRatioToSteps(parseRatio('5/4'), 31), 10);
+  assert.equal(mapRatioToSteps(parseRatio('81/80'), 12), 0); // 12-EDO tempers out the syntonic comma
+  assert.equal(mapRatioToSteps(parseRatio('81/80'), 53), 1);
+});
+
+test('odd-limit sets match the xen-core counts', () => {
+  const count = n => jiSetWithinOddLimit(n).filter(x => x.ratio.toFractionString() !== '1/1' && x.ratio.toFractionString() !== '2/1').length;
+  assert.equal(count(3), 2);
+  assert.equal(count(5), 6);
+  assert.equal(count(7), 12);
+  assert.equal(count(9), 18);
+  assert.equal(count(11), 28);
+  assert.equal(count(13), 40);
+  assert.equal(count(15), 48);
+});
+
+test('nearest JI to an EDO step', () => {
+  const r = nearestJi(700);
+  assert.equal(r.ratio.toFractionString(), '3/2');
+  near(r.errorCents, -1.955);
+});
+
+test('MOS sizes and names', () => {
+  assert.deepEqual(findMOSSizes(7, 12), [2, 3, 5, 7, 11]); // 11 notes: 1L 10s
+  assert.deepEqual(findMOSSizes(7, 12).includes(8), false); // two step sizes but not a MOS
+  assert.equal(getMOSScale(7, 12, 7).label, '5L 2s');
+  assert.equal(getMOSScale(7, 12, 5).label, '2L 3s');
+  assert.deepEqual(getMOSScale(7, 12, 7).pitchClasses, [0, 2, 4, 6, 7, 9, 11]);
+  assert.deepEqual(rotateScale([0, 2, 4, 6, 7, 9, 11], 1, 12), [0, 2, 4, 5, 7, 9, 10]);
+  // 18\31 is a meantone fifth: 5: 2L 3s, 7: 5L 2s, 12: 7L 5s, 19: 12L 7s (xen-core MOS table)
+  const sizes = findMOSSizes(18, 31);
+  for (const s of [5, 7, 12, 19]) assert.ok(sizes.includes(s));
+  assert.equal(getMOSScale(18, 31, 12).label, '7L 5s');
+});
+
+// ── tunings ──
+test('EDO tuning resolves axes and pitches', () => {
+  const { tuning, gens, axes } = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4'] });
+  assert.deepEqual(gens, [7, 4]);
+  assert.equal(axes[0].error, null);
+  assert.equal(tuning.pitchAt([1, 1], gens), 11);
+  assert.equal(tuning.pitchAt([1, -1], gens), 3); // ↘ = 6/5 → 3\12
+  assert.equal(tuning.label(7, 'edo'), '7\\12');
+  assert.equal(tuning.label(7, 'ji'), '3/2');
+  assert.match(tuning.describe(18 % 12), /6\\12/);
+  const t31 = createTuning({ domain: 'edo', edo: 31, axes: ['18', '10\\31'] });
+  assert.deepEqual(t31.gens, [18, 10]);
+  assert.equal(t31.tuning.describe(18), '18\\31 · 696.77¢ · ≈ 3/2 (−5.18¢)');
+});
+
+test('EDO tuning reports a bad axis and falls back', () => {
+  const { gens, axes } = createTuning({ domain: 'edo', edo: 12, axes: ['nonsense', '4'] });
+  assert.ok(axes[0].error);
+  assert.deepEqual(gens, [7, 4]);
+});
+
+test('JI tuning is exact', () => {
+  const { tuning, gens } = createTuning({ domain: 'ji', axes: ['3/2', '5/4'] });
+  assert.equal(tuning.label(tuning.pitchAt([4, -1], gens), 'ratio'), '81/80');
+  assert.equal(tuning.label(tuning.pitchAt([-1, 0], gens), 'ratio'), '4/3');
+  assert.equal(tuning.label(tuning.pitchAt([1, 1], gens), 'ratio'), '15/8');
+  assert.equal(tuning.label(tuning.pitchAt([4, -1], gens), 'monzo'), '[-4 4 -1⟩');
+  assert.equal(tuning.label(tuning.pitchAt([1, 0], gens), 'cents'), '702.0');
+  const bad = createTuning({ domain: 'ji', axes: ['700c', '5/4'] });
+  assert.ok(bad.axes[0].error);
+});
+
+test('JI tuning with a tritave equave', () => {
+  const { tuning, gens } = createTuning({ domain: 'ji', equave: '3/1', axes: ['5/3', '7/3'] });
+  assert.equal(tuning.label(tuning.pitchAt([2, 0], gens), 'ratio'), '25/9');
+  assert.equal(tuning.label(tuning.pitchAt([1, 1], gens), 'ratio'), '35/27');
+});
+
+// ── chords ──
+test('chord pitch lists', () => {
+  assert.deepEqual(splitChordPitches('4:5:6'), ['4/4', '5/4', '6/4']);
+  assert.deepEqual(splitChordPitches('0, 4 7'), ['0', '4', '7']);
+});
+
+test('custom chords resolve to the same shapes as the built-in triangles', () => {
+  const geo = createProjector('triangular', { width: 100, height: 100, spacing: 10, cx: 0, cy: 0 });
+  const sortK = a => a.map(o => o.join(',')).sort();
+  for (const [cfg, major, minor] of [
+    [{ domain: 'edo', edo: 12, axes: ['7', '4'] }, '0 4 7', '0 3 7'],
+    [{ domain: 'ji', axes: ['3/2', '5/4'] }, '4:5:6', '10:12:15'],
+  ]) {
+    const { tuning, gens } = createTuning(cfg);
+    const types = [...defaultChordTypes(),
+      { id: 'maj', name: 'Major', shape: '', pitches: major, color: '#000000', repeat: false },
+      { id: 'min', name: 'Minor', shape: '', pitches: minor, color: '#000000', repeat: false }];
+    const res = resolveChordTypes(types, tuning, gens, geo.toLayout);
+    assert.deepEqual(sortK(res.get('maj').offsets), sortK(res.get('up').offsets));
+    assert.deepEqual(sortK(res.get('min').offsets), sortK(res.get('down').offsets));
+  }
+});
+
+test('a JI pitch outside the lattice is reported', () => {
+  const geo = createProjector('triangular', { width: 100, height: 100, spacing: 10, cx: 0, cy: 0 });
+  const { tuning, gens } = createTuning({ domain: 'ji', axes: ['3/2', '5/4'] });
+  const res = resolveChordTypes([{ id: 'h7', name: 'H7', shape: '', pitches: '4:5:6:7' }], tuning, gens, geo.toLayout);
+  assert.match(res.get('h7').error, /7\/4 is not on this lattice/);
+});
+
+test('toggling a repeated chord removes it from any equivalent position', () => {
+  const { tuning, gens } = createTuning({ domain: 'edo', edo: 12, axes: ['7', '4'] });
+  const type = { id: 'up', repeat: true };
+  let { placements } = togglePlacement([], type, [0, 0], tuning, gens);
+  assert.equal(placements.length, 1);
+  // (0,3) has pitch 12 ≡ 0 in 12-EDO: the same pitch class, so it removes the placement
+  ({ placements } = togglePlacement(placements, type, [0, 3], tuning, gens));
+  assert.equal(placements.length, 0);
+});
+
+test('repeat expands to every visible node of the same pitch class', () => {
+  const { tuning, gens } = createTuning({ domain: 'edo', edo: 12, axes: ['7', '4'] });
+  const types = defaultChordTypes().map(t => ({ ...t, repeat: t.id === 'up' }));
+  const byKey = new Map([[0, [{ i: 0, j: 0 }, { i: 0, j: 3 }, { i: 4, j: -1 }]]]);
+  const res = new Map([['up', { offsets: [[0, 0], [1, 0], [0, 1]], error: null }]]);
+  const inst = expandPlacements([{ typeId: 'up', root: [0, 0] }], types, res, tuning, gens, byKey);
+  assert.equal(inst.length, 3);
+});
+
+// ── scale and commas ──
+test('scales from degrees, MOS and odd limit', () => {
+  const { tuning } = createTuning({ domain: 'edo', edo: 12, axes: ['7', '4'] });
+  assert.deepEqual([...resolveScale({ source: 'degrees', degrees: '0 2 4 5 7 9 11' }, tuning, []).keys], [0, 2, 4, 5, 7, 9, 11]);
+  const mos = resolveScale({ source: 'mos', mosGenerator: '7', mosSize: 7, mosRotation: 0 }, tuning, []);
+  assert.match(mos.summary, /^5L 2s/);
+  const odd = resolveScale({ source: 'odd', oddLimit: 5 }, tuning, []);
+  assert.deepEqual([...odd.keys].sort((a, b) => a - b), [0, 3, 4, 5, 7, 8, 9]);
+});
+
+test('comma finder flags 81/80 and its inverse', () => {
+  const { tuning, gens } = createTuning({ domain: 'ji', axes: ['3/2', '5/4'] });
+  const isComma = commaTest({ enabled: true, min: 0, max: 25, inverse: true }, tuning);
+  assert.equal(isComma(tuning.pitchAt([4, -1], gens)), true);  // 81/80
+  assert.equal(isComma(tuning.pitchAt([-4, 1], gens)), true);  // 160/81
+  assert.equal(isComma(tuning.pitchAt([1, 0], gens)), false);
+  assert.equal(isComma(tuning.unison), false);
+});
+
+// ── scene ──
+test('scene builds nodes, edges and chord shapes', () => {
+  const state = defaultState();
+  state.chords.placements = [{ typeId: 'up', root: [0, 0] }];
+  const bundle = createTuning(state.tuning);
+  const scene = buildScene(state, bundle, { width: 600, height: 400, spacing: 60, cx: 0, cy: 0, rotation: 0 });
+  assert.ok(scene.nodes.length > 50);
+  assert.ok(scene.edges.length > scene.nodes.length);
+  assert.equal(scene.chordShapes.length, 1);
+  const origin = scene.nodeIndex.get('0,0');
+  assert.equal(origin.x, 300);
+  assert.equal(origin.y, 200);
+  assert.equal(origin.isUnison, true);
+});
+
+// ── state ──
+test('sanitizeState repairs bad input', () => {
+  const s = sanitizeState({ tuning: { domain: 'x', edo: 'abc', axes: [5] }, view: { spacing: 9999 }, chords: { placements: [{ typeId: 'up', root: [1.5, 0] }] } });
+  assert.equal(s.tuning.domain, 'edo');
+  assert.equal(s.tuning.edo, 12);
+  assert.deepEqual(s.tuning.axes, ['5', '5/4']);
+  assert.equal(s.view.spacing, 400);
+  assert.equal(s.chords.placements.length, 0);
+});
+
+test('old Generalized Tonnetz states migrate with the same pitches', () => {
+  const legacy = {
+    version: 7, edo: 12, axisRight: 7, axisUpRight: 4, axisDownRight: 3, triangleSize: 75,
+    canvasWidth: 1000, canvasHeight: 800,
+    overlayAnchors: { up: [{ q: 2, r: 3 }], down: [{ q: 0, r: 1 }] },
+    overlayColors: { up: 'rgb(255 0 0)', down: 'rgb(0 0 255)' },
+    overlayRepeatAll: { up: true, down: false },
+    scaleDegrees: '0,2,4,5,7,9,11', highlightZero: true,
+  };
+  const s = migrateLegacyTonnetz(legacy);
+  assert.deepEqual(s.tuning.axes, ['7', '4']);
+  assert.deepEqual(s.chords.placements, [{ typeId: 'up', root: [5, -3] }, { typeId: 'down', root: [1, -1] }]);
+  const { tuning, gens } = createTuning(s.tuning);
+  // GT pitch was X·q + Z·r = 7·2 + 3·3 = 23 ≡ 11
+  assert.equal(tuning.pitchAt([5, -3], gens), 11);
+  assert.equal(s.chords.types[0].color, '#ff0000');
+  assert.equal(s.chords.types[0].repeat, true);
+  assert.equal(s.scale.source, 'degrees');
+  // Version 1 links stored → and ↘ only
+  const v1 = migrateLegacyTonnetz({ version: 1, edo: 12, intervalX: 7, intervalZ: 3 });
+  assert.deepEqual(v1.tuning.axes, ['7', '4']);
+});
+
+test('share links round-trip and old links still load', async () => {
+  const s = defaultState();
+  s.tuning = { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '7/4'] };
+  const hash = await encodeStateToHash(s);
+  assert.match(hash, /^#[sj]=/);
+  const back = await decodeStateFromHash(hash);
+  assert.deepEqual(back.state, sanitizeState(s));
+  const old = `#${btoa(JSON.stringify({ version: 7, edo: 19, axisRight: 11, axisUpRight: 6, axisDownRight: 5 }))}`;
+  const migrated = await decodeStateFromHash(old);
+  assert.equal(migrated.legacy, true);
+  assert.equal(migrated.state.tuning.edo, 19);
+  assert.equal(await decodeStateFromHash('#garbage!!'), null);
+});
+
+test('preset documents round-trip, and edoLatticeWebapp presets import', () => {
+  const s = defaultState();
+  assert.deepEqual(parsePresetDocument(JSON.stringify(createPresetDocument(s, 'x'))), s);
+  const edo = parsePresetDocument(JSON.stringify({
+    schema: 'edo-lattice-preset', version: 1,
+    state: { edo: 31, gen1: 18, gen2: 10, chordTypes: [{ name: 'maj', steps: [0, 10, 18], color: 0x44aaff }], placedChords: [{ typeName: 'maj', rootNodeId: '1,2' }] },
+  }));
+  assert.equal(edo.tuning.edo, 31);
+  assert.deepEqual(edo.tuning.axes, ['18', '10']);
+  assert.equal(edo.chords.types[0].pitches, '0 10 18');
+  assert.deepEqual(edo.chords.placements, [{ typeId: 'c1', root: [1, 2] }]);
+});

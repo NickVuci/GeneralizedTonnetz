@@ -1,5 +1,10 @@
 {
+  "name": "generalized-tonnetz",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "test": "node tests/run_tests.js"
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.smoke.mjs",
+    "serve": "python3 -m http.server 8000"
   }
 }

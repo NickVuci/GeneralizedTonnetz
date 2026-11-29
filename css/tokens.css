@@ -1,0 +1,52 @@
+/* Nick Vuci design-system tokens (Ivory = light, Nocturne = dark).
+   Source: the Nick Vuci design system, project/tokens.css. Theme rules are written
+   for both routes: data-theme on <html> (or any element) and the device setting. */
+
+:root, [data-theme="light"] {
+  --ground-start: #f7f4ec; --ground-end: #f7f4ec; --surface: #f7f4ec;
+  --surface-raised: #fffdf8; --surface-sunk: #ece7db;
+  --ink: #121933; --ink-muted: #565c70; --hairline: #dcd5c6;
+  --blue: #1640c8; --on-blue: #fffdf8; --blue-soft: #dde4f7; --brand-blue: #1640c8;
+  --gold: #b8892b; --gold-ink: #7a5a1c; --gold-soft: #efe4cb; --on-gold: #121933;
+  --alert: #b42a12; --focus-ring: var(--blue);
+  --burgundy: #6b1d34; --burgundy-ink: #6b1d34; --burgundy-mid: #7a2c40;
+  --burgundy-soft: #f3e4e8; --burgundy-wash: #faf2f3;
+  --prime-3: #3d5ba9; --prime-5: #2f7d6b; --prime-7: #a2562e; --prime-11: #6b4f9e; --prime-13: #963c8c;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground-start: #1e1f26; --ground-end: #283c63; --surface: #232d44;
+    --surface-raised: #2a3550; --surface-sunk: #181920;
+    --ink: #efeae0; --ink-muted: #b4b8c9; --hairline: #3a4870;
+    --blue: #86a3ff; --on-blue: #0c1230; --blue-soft: #33457a; --brand-blue: #7393ff;
+    --gold: #d1a246; --gold-ink: #ddb867; --gold-soft: #45361a; --on-gold: #0c1230;
+    --alert: #fb6139;
+    --burgundy: #702b44; --burgundy-ink: #e8d5d0; --burgundy-mid: #c0a4a9;
+    --burgundy-soft: #3d1726; --burgundy-wash: #22101a;
+    --prime-3: #8aa2f0; --prime-5: #6cc0a8; --prime-7: #e0976a; --prime-11: #b49be6; --prime-13: #d98bd0;
+    color-scheme: dark;
+  }
+}
+
+[data-theme="dark"] {
+  --ground-start: #1e1f26; --ground-end: #283c63; --surface: #232d44;
+  --surface-raised: #2a3550; --surface-sunk: #181920;
+  --ink: #efeae0; --ink-muted: #b4b8c9; --hairline: #3a4870;
+  --blue: #86a3ff; --on-blue: #0c1230; --blue-soft: #33457a; --brand-blue: #7393ff;
+  --gold: #d1a246; --gold-ink: #ddb867; --gold-soft: #45361a; --on-gold: #0c1230;
+  --alert: #fb6139;
+  --burgundy: #702b44; --burgundy-ink: #e8d5d0; --burgundy-mid: #c0a4a9;
+  --burgundy-soft: #3d1726; --burgundy-wash: #22101a;
+  --prime-3: #8aa2f0; --prime-5: #6cc0a8; --prime-7: #e0976a; --prime-11: #b49be6; --prime-13: #d98bd0;
+  color-scheme: dark;
+}
+
+:root {
+  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px; --space-5: 40px; --space-6: 64px;
+  --radius-sm: 2px; --radius-md: 4px; --radius-pill: 999px;
+  --font-display: "Cormorant Garamond", "EB Garamond", Garamond, "Times New Roman", serif;
+  --font-sans: "Montserrat", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}

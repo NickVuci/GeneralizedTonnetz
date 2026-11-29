@@ -1,0 +1,223 @@
+// State schema: defaults, sanitising and legacy migration. Pure: no DOM.
+// Every stored or shared state passes through sanitizeState, so bad or old
+// input degrades to defaults field by field instead of failing.
+
+import { defaultChordTypes, CHORD_PALETTE } from '../overlays/chords.js';
+
+export const STATE_VERSION = 1;
+export const SCHEMA_ID = 'generalized-tonnetz';
+
+export const PAPER_SIZES = {
+  A4: { w: 210, h: 297, label: 'A4' },
+  A3: { w: 297, h: 420, label: 'A3' },
+  Letter: { w: 215.9, h: 279.4, label: 'Letter' },
+  Legal: { w: 215.9, h: 355.6, label: 'Legal' },
+  Square: { w: 250, h: 250, label: 'Square' },
+  Screen: { w: 0, h: 0, label: 'Screen' },
+};
+
+export function defaultState() {
+  return {
+    v: STATE_VERSION,
+    tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4'] },
+    view: {
+      geometry: 'triangular', rotation: 0, spacing: 72, cx: 0, cy: 0,
+      labels: { edo: 'steps', ji: 'ratio' },
+      nodeStyle: 'circles', nodeSize: 0.26, showEdges: true, markUnison: true,
+    },
+    chords: { types: defaultChordTypes(), placements: [], active: 'any' },
+    scale: { source: 'none', degrees: '', mosGenerator: '', mosSize: 7, mosRotation: 0, oddLimit: 5, display: 'highlight' },
+    commas: { enabled: false, min: 0, max: 30, inverse: true, hideOthers: false },
+    audio: { enabled: true, baseHz: 261.63, timbre: 'mellow' },
+    export: { paper: 'A4', orientation: 'portrait', dpi: 300, transparent: false, light: true, caption: true },
+  };
+}
+
+const str = (v, d, max = 200) => (typeof v === 'string' ? v.slice(0, max) : d);
+const bool = (v, d) => (typeof v === 'boolean' ? v : d);
+const numIn = (v, d, lo, hi) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
+};
+const intIn = (v, d, lo, hi) => Math.round(numIn(v, d, lo, hi));
+const oneOf = (v, list, d) => (list.includes(v) ? v : d);
+const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d);
+const safeId = v => (typeof v === 'string' && /^[a-z0-9_-]{1,32}$/i.test(v) ? v : null);
+
+export function sanitizeState(raw) {
+  const d = defaultState();
+  if (!raw || typeof raw !== 'object') return d;
+  const t = raw.tuning || {};
+  const v = raw.view || {};
+  const c = raw.chords || {};
+  const s = raw.scale || {};
+  const k = raw.commas || {};
+  const a = raw.audio || {};
+  const e = raw.export || {};
+
+  const axes = Array.isArray(t.axes) ? t.axes.slice(0, 2).map(x => str(String(x), '', 40)) : d.tuning.axes;
+  while (axes.length < 2) axes.push(d.tuning.axes[axes.length]);
+
+  const types = [];
+  const seen = new Set();
+  for (const ty of Array.isArray(c.types) ? c.types.slice(0, 24) : d.chords.types) {
+    const id = safeId(ty?.id);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    types.push({
+      id,
+      name: str(ty.name, 'Chord', 40),
+      shape: oneOf(ty.shape, ['up', 'down', ''], ''),
+      pitches: str(ty.pitches, '', 120),
+      color: hex(ty.color, CHORD_PALETTE[types.length % CHORD_PALETTE.length]),
+      repeat: bool(ty.repeat, false),
+    });
+  }
+  const placements = [];
+  for (const pl of Array.isArray(c.placements) ? c.placements.slice(0, 4000) : []) {
+    const id = safeId(pl?.typeId);
+    const r = pl?.root;
+    if (!id || !seen.has(id) || !Array.isArray(r) || r.length !== 2) continue;
+    const i = Number(r[0]), j = Number(r[1]);
+    if (!Number.isInteger(i) || !Number.isInteger(j) || Math.abs(i) > 1e6 || Math.abs(j) > 1e6) continue;
+    placements.push({ typeId: id, root: [i, j] });
+  }
+
+  const labels = v.labels && typeof v.labels === 'object' ? v.labels : {};
+  return {
+    v: STATE_VERSION,
+    tuning: {
+      domain: oneOf(t.domain, ['edo', 'ji'], d.tuning.domain),
+      edo: intIn(t.edo, d.tuning.edo, 1, 311),
+      equave: str(t.equave, d.tuning.equave, 20) || '2/1',
+      axes,
+    },
+    view: {
+      geometry: oneOf(v.geometry, ['triangular', 'square'], d.view.geometry),
+      rotation: numIn(v.rotation, 0, -360, 360),
+      spacing: numIn(v.spacing, d.view.spacing, 12, 400),
+      cx: numIn(v.cx, 0, -1e5, 1e5),
+      cy: numIn(v.cy, 0, -1e5, 1e5),
+      labels: {
+        edo: oneOf(labels.edo, ['steps', 'edo', 'cents', 'ji', 'none'], 'steps'),
+        ji: oneOf(labels.ji, ['ratio', 'cents', 'monzo', 'decimal', 'none'], 'ratio'),
+      },
+      nodeStyle: oneOf(v.nodeStyle, ['circles', 'labels'], 'circles'),
+      nodeSize: numIn(v.nodeSize, d.view.nodeSize, 0.08, 0.48),
+      showEdges: bool(v.showEdges, true),
+      markUnison: bool(v.markUnison, true),
+    },
+    chords: {
+      types,
+      placements,
+      active: c.active === 'any' || seen.has(c.active) ? c.active : 'any',
+    },
+    scale: {
+      source: oneOf(s.source, ['none', 'degrees', 'mos', 'odd'], 'none'),
+      degrees: str(s.degrees, '', 400),
+      mosGenerator: str(s.mosGenerator, '', 40),
+      mosSize: intIn(s.mosSize, 7, 2, 311),
+      mosRotation: intIn(s.mosRotation, 0, 0, 310),
+      oddLimit: intIn(s.oddLimit, 5, 1, 31),
+      display: oneOf(s.display, ['highlight', 'dim', 'hide'], 'highlight'),
+    },
+    commas: {
+      enabled: bool(k.enabled, false),
+      min: numIn(k.min, 0, 0, 600),
+      max: numIn(k.max, 30, 0, 600),
+      inverse: bool(k.inverse, true),
+      hideOthers: bool(k.hideOthers, false),
+    },
+    audio: {
+      enabled: bool(a.enabled, true),
+      baseHz: numIn(a.baseHz, 261.63, 20, 2000),
+      timbre: oneOf(a.timbre, ['mellow', 'bright', 'organ', 'sine'], 'mellow'),
+    },
+    export: {
+      paper: oneOf(e.paper, Object.keys(PAPER_SIZES), 'A4'),
+      orientation: oneOf(e.orientation, ['portrait', 'landscape'], 'portrait'),
+      dpi: oneOf(Number(e.dpi), [96, 150, 300], 300),
+      transparent: bool(e.transparent, false),
+      light: bool(e.light, true),
+      caption: bool(e.caption, true),
+    },
+  };
+}
+
+function rgbToHex(value, fallback) {
+  if (typeof value !== 'string') return fallback;
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+  const m = /rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(value);
+  if (!m) return fallback;
+  return `#${[m[1], m[2], m[3]].map(n => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Is this object a state saved by the previous Generalized Tonnetz (versions 1–7)? */
+export function isLegacyTonnetzState(raw) {
+  return !!raw && typeof raw === 'object' && !raw.tuning && Number.isFinite(Number(raw.edo));
+}
+
+/**
+ * Convert an old Generalized Tonnetz state (share link or localStorage) to this schema.
+ * GT used offset coordinates (q, r) with r growing downward and pitch = X·q + Z·r,
+ * where X is → and Z is ↘. Here pitch = g1·i + g2·j with g1 = → and g2 = ↗,
+ * so i = q + r and j = −r. Up/Down anchors map to the Up/Down triangle roots.
+ */
+export function migrateLegacyTonnetz(raw) {
+  const d = defaultState();
+  const edo = intIn(raw.edo, 12, 1, 311);
+  const mod = n => ((Math.round(Number(n)) % edo) + edo) % edo;
+  let right, upRight;
+  if (Number(raw.version) === 1 || raw.axisRight === undefined) {
+    right = mod(raw.intervalX ?? 7);
+    upRight = mod((raw.intervalX ?? 7) - (raw.intervalZ ?? 3));
+  } else {
+    right = mod(raw.axisRight);
+    upRight = raw.axisUpRight !== undefined ? mod(raw.axisUpRight) : mod(raw.axisRight - (raw.axisDownRight ?? 3));
+  }
+
+  const size = numIn(raw.triangleSize, 75, 10, 400);
+  const w = numIn(raw.canvasWidth, 1000, 100, 8000);
+  const h = numIn(raw.canvasHeight, 1000, 100, 8000);
+
+  const anchors = raw.overlayAnchors || {};
+  if (!raw.overlayAnchors && Array.isArray(raw.overlays)) {
+    // Older multi-overlay format: keep only anchors of up/down roles.
+    for (const o of raw.overlays) {
+      const role = o?.direction === 'down' ? 'down' : 'up';
+      anchors[role] = (anchors[role] || []).concat(o?.anchors || []);
+    }
+  }
+  const placements = [];
+  for (const role of ['up', 'down']) {
+    for (const an of Array.isArray(anchors[role]) ? anchors[role] : []) {
+      const q = Number(an?.q), r = Number(an?.r);
+      if (Number.isInteger(q) && Number.isInteger(r)) placements.push({ typeId: role, root: [q + r, -r] });
+    }
+  }
+  const types = defaultChordTypes();
+  const colors = raw.overlayColors || {};
+  const repeat = raw.overlayRepeatAll || {};
+  for (const t of types) {
+    t.color = rgbToHex(colors[t.id], t.color);
+    t.repeat = !!repeat[t.id];
+  }
+
+  const paper = Object.keys(PAPER_SIZES).includes(raw.canvasSize) ? raw.canvasSize : 'A4';
+  const degrees = typeof raw.scaleDegrees === 'string' ? raw.scaleDegrees : '';
+
+  return sanitizeState({
+    ...d,
+    tuning: { domain: 'edo', edo, equave: '2/1', axes: [String(right), String(upRight)] },
+    view: {
+      ...d.view,
+      spacing: size,
+      cx: (w / 2) / size,
+      cy: -(h / 2) / size,
+      markUnison: raw.highlightZero !== false,
+    },
+    chords: { types, placements, active: 'any' },
+    scale: { ...d.scale, source: degrees.trim() ? 'degrees' : 'none', degrees },
+    export: { ...d.export, paper, orientation: raw.orientation === 'landscape' ? 'landscape' : 'portrait' },
+  });
+}
