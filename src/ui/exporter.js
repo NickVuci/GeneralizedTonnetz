@@ -53,7 +53,7 @@ function exportView(state, frame, out, screen, dims) {
     // 3D pans in screen-plane units: move the pan so the frame centre becomes the image centre.
     const s = v.spacing3d;
     return {
-      width: out.w, height: out.h, spacing: s * k, yaw: v.yaw, pitch: v.pitch, radius: v.radius,
+      width: out.w, height: out.h, spacing: s * k, yaw: v.yaw, pitch: v.pitch, radius: v.radius, focus: v.focus,
       panX: v.panX - dxPx / s, panY: v.panY + dyPx / s,
     };
   }

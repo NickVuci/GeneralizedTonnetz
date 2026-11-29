@@ -24,12 +24,18 @@ See `CONSOLIDATION_PLAN.md` for the review and the plan behind it.
 - **Layouts.** Triangular (Tonnetz) or square, any rotation, with pan, zoom and pinch.
 - **3D.** A third axis (default 7/4) in two layouts: *prism* (Tonnetz planes
   stacked along the third axis) and *tetrahedral* (all three axes at 60°, so
-  4:5:6:7 is a regular tetrahedron). Drag to turn, Shift-drag, right-drag or two
-  fingers to move, scroll or pinch to zoom; size runs from 3³ to 13³ notes. The 3D
-  view is drawn by the app itself (perspective, back-to-front, depth fade), so it
-  needs no 3D library and exports to SVG and PDF like the 2D views.
-- **Labels.** EDO: steps, steps\EDO, cents, nearest 15-odd-limit ratio.
-  JI: ratio, cents, monzo, decimal.
+  4:5:6:7 is a regular tetrahedron). The view is built around a focus note and
+  can be walked through the whole lattice:
+  - the plane through the focus is drawn in full; the planes beside it are small,
+    faint and unlabelled, and clicks go to the focused plane first (View →
+    "Fade other planes" turns this off);
+  - double-click a note (or press F over it) to fly there;
+  - arrow keys walk the focused plane, Page Up/Down (or ▲/▼ on the right) change
+    plane, and the top-view button looks straight down on the plane;
+  - drag to turn, Shift-drag, right-drag or two fingers to move, scroll or pinch
+    to zoom; a small gizmo bottom-left shows where →, ↗ and ↑ point.
+  The 3D view is drawn by the app itself (perspective, back to front), so it needs
+  no 3D library and exports to SVG and PDF like the 2D views.
 - **One chord model.** The Up and Down triangles from the original Tonnetz, the
   otonal and utonal tetrads in 3D (root, →, ↗, ↑ and their mirror image), plus any
   chord you type as steps (`0 4 7`), an otonal ratio (`4:5:6`) or ratios

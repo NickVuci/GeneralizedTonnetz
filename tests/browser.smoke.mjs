@@ -184,6 +184,23 @@ try {
     await page.mouse.click(c3.x, c3.y);
     await page.waitForTimeout(400);
     check((await stored(page)).chords.placements.some(p => p.typeId === 'otonal'), `${name}: a tetrad can be placed in 3D`);
+
+    // Moving through the 3D lattice: plane stepper, top view, double-click to fly
+    await page.click('#layerUpBtn');
+    await page.waitForTimeout(350);
+    check(JSON.stringify((await stored(page)).view.focus) === '[0,0,1]', `${name}: the plane stepper moves the focus up`);
+    check((await page.textContent('#planeVal')) === '↑+1', `${name}: the plane readout follows`);
+    await page.click('#layerDownBtn');
+    await page.click('#topViewBtn');
+    await page.waitForTimeout(350);
+    check((await stored(page)).view.pitch >= 85, `${name}: top view looks down on the plane`);
+    const c4 = await centre();
+    await page.mouse.dblclick(c4.x + 84, c4.y);
+    await page.waitForTimeout(400);
+    check(JSON.stringify((await stored(page)).view.focus) === '[1,0,0]', `${name}: double-clicking a note flies to it (focus ${JSON.stringify((await stored(page)).view.focus)})`);
+    if (shots) await page.screenshot({ path: `${shots}/${name}-3d-top.png` });
+    await page.click('#topViewBtn');
+    await page.click('#resetViewBtn');
     if (shots) await page.screenshot({ path: `${shots}/${name}-3d.png` });
 
     // Export menu shows the page frame without errors

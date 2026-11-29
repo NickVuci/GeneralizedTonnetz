@@ -5,12 +5,12 @@
 // History: every change except camera moves (meta.source === 'view') is
 // undoable. Updates that share meta.group within 1.5 s (typing in one field,
 // dragging a colour) collapse into one step. Undo keeps the current camera
-// (pan, zoom, rotation, turn and tilt) so it never jumps the view.
+// (pan, zoom, rotation, turn, tilt and 3D focus) so it never jumps the view.
 
 import { sanitizeState } from '../state/schema.js';
 import { saveStoredState } from '../state/share.js';
 
-const CAMERA_KEYS = ['cx', 'cy', 'spacing', 'spacing3d', 'rotation', 'yaw', 'pitch', 'panX', 'panY'];
+const CAMERA_KEYS = ['cx', 'cy', 'spacing', 'spacing3d', 'rotation', 'yaw', 'pitch', 'panX', 'panY', 'focus'];
 const HISTORY_LIMIT = 100;
 const GROUP_MS = 1500;
 

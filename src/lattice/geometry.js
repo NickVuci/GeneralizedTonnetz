@@ -60,7 +60,8 @@ function layoutOf(basis, i, j, k = 0) {
 /**
  * A projector maps lattice coordinates to the screen.
  * 2D view: { width, height, spacing, cx, cy, rotation }
- * 3D view adds: { yaw, pitch, panX, panY, radius } and uses perspective.
+ * 3D view adds: { yaw, pitch, panX, panY, radius, focus: [i,j,k], centre? } and uses
+ * perspective. The camera turns about `centre` (layout space), by default the focus note.
  * project(c) → { x, y, depth, scale }: depth grows away from the viewer, scale is
  * the perspective factor for sizes (1 in 2D).
  */
@@ -119,8 +120,9 @@ function projector3D(g, view) {
   const s = view.spacing;
   const hw = view.width / 2, hh = view.height / 2;
   const R = Math.max(1, view.radius ?? 3);
-  // Centre the block on its centroid so it turns about its middle.
-  const centre = layoutOf(g.basis, 0, 0, 0);
+  const focus = view.focus || [0, 0, 0];
+  // Turn about the focus note (or an animated centre while flying to a new focus).
+  const centre = view.centre || layoutOf(g.basis, focus[0], focus[1], focus[2]);
   // Camera distance in layout units: far enough for a gentle perspective.
   const D = 4 * R + 8;
 
@@ -147,7 +149,16 @@ function projector3D(g, view) {
   function screenDelta(dxPx, dyPx) {
     return { x: dxPx / s, y: -dyPx / s };
   }
-  return { geometry: g, dims: 3, view, toLayout, toScreen, project, screenDelta, radius: Math.round(R) };
+  /** Unit screen directions of the three axes (for the orientation gizmo). */
+  function axisDirections() {
+    return [0, 1, 2].map(a => {
+      const e = [0, 0, 0]; e[a] = 1;
+      const q = camera({ x: centre.x + g.basis[a][0], y: centre.y + g.basis[a][1], z: centre.z + g.basis[a][2] });
+      const len = Math.hypot(q.x, q.up) || 1;
+      return { x: q.x / len, y: -q.up / len, depth: q.depth, flat: len };
+    });
+  }
+  return { geometry: g, dims: 3, view, toLayout, toScreen, project, screenDelta, axisDirections, focus, radius: Math.round(R) };
 }
 
 /** Barycentric point-in-triangle (from GT geometry.js). */

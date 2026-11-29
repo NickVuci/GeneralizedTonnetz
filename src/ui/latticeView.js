@@ -1,6 +1,8 @@
 // The interactive lattice canvas: sizing, drawing, pan/zoom/orbit, hover and click.
 //   2D: drag pans, wheel or pinch zooms about the pointer.
-//   3D: drag orbits, Shift-drag (or right-drag, or two fingers) pans, wheel or pinch zooms.
+//   3D: drag orbits, Shift-drag (or right-drag, or two fingers) pans, wheel or pinch zooms;
+//       double-click (or F) flies to a note; arrows walk the focused plane,
+//       Page Up/Down change plane, Shift+arrows orbit.
 
 import { buildScene } from '../lattice/scene.js';
 import { drawScene, paletteFromCss } from '../render/draw.js';
@@ -10,9 +12,9 @@ import { pointInPolygon, polygonArea, convexHull, coordId, getGeometry } from '.
 const DRAG_THRESHOLD = 5;
 const ORBIT_DEG_PER_PX = 0.4;
 
-export function viewFromState(v, width, height) {
+export function viewFromState(v, width, height, centre = null) {
   if (getGeometry(v.geometry).dims === 3) {
-    return { width, height, spacing: v.spacing3d, yaw: v.yaw, pitch: v.pitch, radius: v.radius, panX: v.panX, panY: v.panY };
+    return { width, height, spacing: v.spacing3d, yaw: v.yaw, pitch: v.pitch, radius: v.radius, panX: v.panX, panY: v.panY, focus: v.focus, centre };
   }
   return { width, height, spacing: v.spacing, cx: v.cx, cy: v.cy, rotation: v.rotation };
 }
@@ -26,6 +28,33 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
   let hoverId = null;
 
   const is3d = () => getGeometry(getState().view.geometry).dims === 3;
+
+  // Flying to a new focus: the block is rebuilt around the new focus at once,
+  // and the camera centre glides there over a quarter second.
+  let flight = null;
+  const layoutOfCoords = c => {
+    const b = getGeometry(getState().view.geometry).basis;
+    return { x: c[0] * b[0][0] + c[1] * b[1][0] + c[2] * b[2][0], y: c[0] * b[0][1] + c[1] * b[1][1] + c[2] * b[2][1], z: c[0] * b[0][2] + c[1] * b[1][2] + c[2] * b[2][2] };
+  };
+  function currentCentre() {
+    if (!flight) return null;
+    const t = Math.min(1, (performance.now() - flight.t0) / 250);
+    const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    if (t >= 1) { flight = null; return null; }
+    requestRender();
+    return { x: flight.from.x + (flight.to.x - flight.from.x) * e, y: flight.from.y + (flight.to.y - flight.from.y) * e, z: flight.from.z + (flight.to.z - flight.from.z) * e };
+  }
+  function focusOn(c, { keepPan = false } = {}) {
+    if (!is3d()) return;
+    const v = getState().view;
+    const from = currentCentre() || layoutOfCoords(v.focus);
+    flight = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { from, to: layoutOfCoords(c), t0: performance.now() };
+    onViewChange(keepPan ? { focus: [...c] } : { focus: [...c], panX: 0, panY: 0 });
+  }
+  function stepFocus(di, dj, dk) {
+    const f = getState().view.focus;
+    focusOn([f[0] + di, f[1] + dj, f[2] + dk], { keepPan: true });
+  }
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -47,14 +76,39 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
     if (!cssW || !cssH) return;
     if (!palette) palette = paletteFromCss(document.documentElement);
     const state = getState();
-    scene = buildScene(state, getBundle(), viewFromState(state.view, cssW, cssH));
+    scene = buildScene(state, getBundle(), viewFromState(state.view, cssW, cssH, currentCentre()));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const extra = getOverlayOptions ? getOverlayOptions(scene, { width: cssW, height: cssH }) : {};
     drawScene(canvasPainter(ctx, cssW, cssH), scene, palette, { viewStyle: state.view, ...extra });
+    if (scene.dims === 3) drawGizmo();
   }
 
   function requestRender() {
     if (!raf) raf = requestAnimationFrame(render);
+  }
+
+  // Orientation gizmo: where the three axes point, bottom-left, screen only.
+  function drawGizmo() {
+    const dirs = scene.projector.axisDirections();
+    const names = scene.projector.geometry.axisNames;
+    const ox = 34, oy = cssH - 96, L = 22;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.font = `500 12px ${palette.fontMono}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const order = [0, 1, 2].sort((a, b) => dirs[b].depth - dirs[a].depth);
+    for (const a of order) {
+      const d = dirs[a];
+      const len = L * Math.min(1, d.flat);
+      ctx.globalAlpha = d.depth > 0 ? 0.45 : 1;
+      ctx.strokeStyle = palette.axis[a];
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + d.x * len, oy + d.y * len); ctx.stroke();
+      ctx.fillStyle = palette.ink;
+      ctx.fillText(names[a], ox + d.x * (len + 9), oy + d.y * (len + 9));
+    }
+    ctx.restore();
   }
 
   // ── hit testing ──
@@ -62,12 +116,14 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
     if (!scene) return null;
     const base = scene.view.spacing * (getState().view.nodeSize ?? 0.26) * (scene.dims === 3 ? 0.75 : 1) * slack;
     if (scene.dims === 3) {
-      // front-most note under the pointer
+      // With layer focus, notes on the focused plane win; then the front-most.
+      const focus = scene.layerMode === 'focus';
+      const rank = n => (focus && n.layer !== 0 ? 1 : 0);
       let best = null;
       for (const n of scene.nodes) {
-        const d = Math.hypot(n.x - px, n.y - py);
-        if (d > Math.max(base * n.scale, 8)) continue;
-        if (!best || n.depth < best.depth) best = n;
+        const r = base * n.scale * (focus && n.layer !== 0 ? 0.55 : 1);
+        if (Math.hypot(n.x - px, n.y - py) > Math.max(r, 8)) continue;
+        if (!best || rank(n) < rank(best) || (rank(n) === rank(best) && n.depth < best.depth)) best = n;
       }
       return best;
     }
@@ -99,13 +155,16 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
       const area = polygonArea(hull);
       if (area < 1 || !pointInPolygon(px, py, hull)) return;
       const depth = projected.reduce((s, q) => s + q.depth, 0) / projected.length;
+      // with layer focus, shapes touching the focused plane win
+      const off = scene.dims === 3 && scene.layerMode === 'focus'
+        ? Math.min(...offsets.map(o => Math.abs(root[2] + (o[2] || 0) - scene.projector.focus[2]))) : 0;
       const cx = hull.reduce((s, q) => s + q.x, 0) / hull.length;
       const cy = hull.reduce((s, q) => s + q.y, 0) / hull.length;
       const d = Math.hypot(cx - px, cy - py);
-      const better = !best
-        || (scene.dims === 3 && depth < best.depth - 1e-6)
-        || ((scene.dims !== 3 || Math.abs(depth - best.depth) < 1e-6) && (area < best.area - 1e-6 || (Math.abs(area - best.area) < 1e-6 && d < best.d)));
-      if (better) best = { typeId: id, root: [...root], area, d, depth };
+      const better = !best || off < best.off || (off === best.off && (
+        (scene.dims === 3 && depth < best.depth - 1e-6)
+        || ((scene.dims !== 3 || Math.abs(depth - best.depth) < 1e-6) && (area < best.area - 1e-6 || (Math.abs(area - best.area) < 1e-6 && d < best.d)))));
+      if (better) best = { typeId: id, root: [...root], area, d, depth, off };
     };
     for (const id of typeIds) {
       const res = scene.resolvedChords.get(id);
@@ -259,17 +318,31 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
     if (arrows[e.key]) {
       e.preventDefault();
       const [x, y] = arrows[e.key];
-      if (is3d() && !e.shiftKey) orbitBy(-x * 15 / ORBIT_DEG_PER_PX, -y * 10 / ORBIT_DEG_PER_PX);
-      else if (is3d()) onViewChange({ panX: v.panX - x, panY: v.panY - y });
+      if (is3d() && e.shiftKey) orbitBy(-x * 15 / ORBIT_DEG_PER_PX, -y * 10 / ORBIT_DEG_PER_PX);
+      else if (is3d()) stepFocus(x, y, 0);
       else onViewChange({ cx: v.cx + x, cy: v.cy + y });
+    } else if (is3d() && (e.key === 'PageUp' || e.key === 'PageDown')) {
+      e.preventDefault();
+      stepFocus(0, 0, e.key === 'PageUp' ? 1 : -1);
     } else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomCentre(1.15); }
     else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomCentre(1 / 1.15); }
+  });
+
+  canvas.addEventListener('dblclick', e => {
+    const p = local(e);
+    const n = nodeAt(p.x, p.y, 2);
+    if (!n) return;
+    if (is3d()) focusOn(n.c);
+    else {
+      const b = getGeometry(getState().view.geometry).basis;
+      onViewChange({ cx: n.i * b[0][0] + n.j * b[1][0], cy: n.i * b[0][1] + n.j * b[1][1] });
+    }
   });
 
   new ResizeObserver(resize).observe(canvas);
 
   return {
-    requestRender, refreshPalette, nodeAt, chordAt, zoomCentre,
+    requestRender, refreshPalette, nodeAt, chordAt, zoomCentre, focusOn, stepFocus,
     getScene: () => scene,
     size: () => ({ width: cssW, height: cssH }),
   };

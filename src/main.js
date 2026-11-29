@@ -396,6 +396,17 @@ document.addEventListener('keydown', e => {
     if ((k === 'z' && e.shiftKey) || k === 'y') { if (store.redo()) e.preventDefault(); return; }
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if ((e.key === 'f' || e.key === 'F') && (ui.hover || ui.selected)) {
+    // F: fly to the hovered (or selected) note
+    const n = ui.hover || view.getScene()?.nodeIndex.get(ui.selected);
+    if (n && is3d()) { view.focusOn(n.c); e.preventDefault(); }
+    return;
+  }
+  if (is3d() && (e.key === 'PageUp' || e.key === 'PageDown')) {
+    view.stepFocus(0, 0, e.key === 'PageUp' ? 1 : -1);
+    e.preventDefault();
+    return;
+  }
   if (/^[0-9]$/.test(e.key)) {
     const chips = [...$('dock').querySelectorAll('[data-tool]')];
     const chip = chips[e.key === '0' ? 0 : Number(e.key)];
@@ -485,13 +496,22 @@ onInput('radiusInput', (s, el) => { s.view.radius = Number(el.value); }, { sourc
 onInput('yawInput', (s, el) => { s.view.yaw = Number(el.value); }, { source: 'view' });
 onInput('pitchInput', (s, el) => { s.view.pitch = Number(el.value); }, { source: 'view' });
 onChange('edgesInput', (s, el) => { s.view.showEdges = el.checked; });
+onChange('layersInput', (s, el) => { s.view.layers = el.checked ? 'focus' : 'all'; });
+$('layerUpBtn').addEventListener('click', () => view.stepFocus(0, 0, 1));
+$('layerDownBtn').addEventListener('click', () => view.stepFocus(0, 0, -1));
+$('topViewBtn').addEventListener('click', () => store.update(s => {
+  // Toggle between looking straight down on the focused plane (oriented like the
+  // 2D Tonnetz) and the default angled view.
+  if (s.view.pitch >= 85) Object.assign(s.view, { yaw: -30, pitch: 25 });
+  else Object.assign(s.view, { yaw: 0, pitch: 89 });
+}, { source: 'view' }));
 onChange('unisonInput', (s, el) => { s.view.markUnison = el.checked; });
 onChange('soundInput', (s, el) => { s.audio.enabled = el.checked; });
 onChange('baseHzInput', (s, el) => { s.audio.baseHz = Number(el.value); });
 onChange('timbreSelect', (s, el) => { s.audio.timbre = el.value; });
 
 $('resetViewBtn').addEventListener('click', () => store.update(s => {
-  if (is3d()) Object.assign(s.view, { yaw: -30, pitch: 25, panX: 0, panY: 0 });
+  if (is3d()) Object.assign(s.view, { yaw: -30, pitch: 25, panX: 0, panY: 0, focus: [0, 0, 0] });
   else Object.assign(s.view, { cx: 0, cy: 0, rotation: 0 });
 }, { source: 'view' }));
 $('undoBtn').addEventListener('click', () => store.undo());
@@ -795,6 +815,10 @@ function syncViewControls() {
   setVal('radiusInput', v.radius);
   setVal('yawInput', ((Math.round(v.yaw) + 540) % 360) - 180);
   setVal('pitchInput', Math.round(v.pitch));
+  $('planeTools').hidden = !three;
+  const k = v.focus[2];
+  $('planeVal').textContent = `${getGeometry(v.geometry).axisNames[2]}${k > 0 ? '+' : ''}${k}`;
+  $('topViewBtn').setAttribute('aria-pressed', String(v.pitch >= 85));
 }
 
 function axisSuffix(b, a) {
@@ -861,6 +885,7 @@ function syncAll() {
   document.querySelectorAll('[data-3d]').forEach(el => { el.hidden = !three; });
   syncViewControls();
   setVal('edgesInput', s.view.showEdges);
+  setVal('layersInput', s.view.layers === 'focus');
   setVal('unisonInput', s.view.markUnison);
   setVal('soundInput', s.audio.enabled);
   setVal('baseHzInput', s.audio.baseHz);

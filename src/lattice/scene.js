@@ -33,6 +33,7 @@ export function buildScene(state, bundle, view) {
     const key = tuning.key(pitch);
     const node = {
       c, id: coordId(c), i: c[0], j: c[1], k: c[2],
+      layer: dims === 3 ? c[2] - proj.focus[2] : 0,
       x: s.x, y: s.y, depth: s.depth, scale: s.scale,
       pitch, key,
       label: tuning.label(pitch, labelFormat),
@@ -48,8 +49,10 @@ export function buildScene(state, bundle, view) {
   }
 
   if (dims === 3) {
+    // A block of notes around the focus; it moves with the focus, so the whole lattice can be walked.
     const R = proj.radius;
-    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (let k = -R; k <= R; k++) addNode([i, j, k]);
+    const [fi, fj, fk] = proj.focus;
+    for (let i = fi - R; i <= fi + R; i++) for (let j = fj - R; j <= fj + R; j++) for (let k = fk - R; k <= fk + R; k++) addNode([i, j, k]);
   } else {
     let range = proj.visibleRange(margin);
     const count = (range.iMax - range.iMin + 1) * (range.jMax - range.jMin + 1);
@@ -88,6 +91,7 @@ export function buildScene(state, bundle, view) {
   const chordShapes = [];
   for (const inst of instances) {
     if (dims === 2 && inst.coords.some(c => c[2])) continue;
+    if (dims === 3 && !inst.coords.every(c => nodeIndex.has(coordId(c)))) continue;
     const projected = inst.coords.map(c => proj.project(c));
     const pts = projected.map(p => ({ x: p.x, y: p.y }));
     const minX = Math.min(...pts.map(p => p.x)), maxX = Math.max(...pts.map(p => p.x));
@@ -99,6 +103,7 @@ export function buildScene(state, bundle, view) {
   }
 
   return {
+    layerMode: dims === 3 ? (state.view.layers || 'focus') : 'all',
     projector: proj, dims, tuning, gens, axes, nodes, nodeIndex, byKey, edges,
     resolvedChords: resolved, chordShapes, scale, labelFormat, truncated,
     view, display: state.scale?.display || 'highlight', commas: state.commas,

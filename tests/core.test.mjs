@@ -444,3 +444,18 @@ test('undo and redo: grouped edits, camera kept, redo cleared by a new edit', ()
   assert.equal(store.undo(), true); // a reset can be undone
   assert.equal(store.get().view.geometry, 'square');
 });
+
+test('3D block follows the focus; planes are numbered from it', () => {
+  const state = defaultState();
+  state.view.geometry = 'prismatic';
+  const bundle = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] });
+  const scene = buildScene(state, bundle, { width: 800, height: 600, spacing: 50, yaw: -30, pitch: 25, radius: 1, panX: 0, panY: 0, focus: [5, -2, 3] });
+  assert.equal(scene.nodes.length, 27);
+  const f = scene.nodeIndex.get('5,-2,3');
+  assert.equal(f.x, 400); // the focus note is the centre of the view
+  assert.equal(f.y, 300);
+  assert.equal(f.layer, 0);
+  assert.equal(scene.nodeIndex.get('5,-2,4').layer, 1);
+  assert.equal(scene.nodeIndex.has('0,0,0'), false);
+  assert.equal(scene.layerMode, 'focus');
+});
