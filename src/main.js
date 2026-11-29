@@ -11,13 +11,13 @@ import {
 import { createTuning, LABEL_FORMATS } from './tuning/tuning.js';
 import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js';
 import {
-  encodeStateToHash, decodeStateFromHash, loadStoredState, clearStoredState,
+  encodeStateToHash, decodeStateFromHash, loadStoredState,
   createPresetDocument, parsePresetDocument,
 } from './state/share.js';
-import { CHORD_PALETTE, togglePlacement, rootsInScale } from './overlays/chords.js';
+import { CHORD_PALETTE, togglePlacement, rootsInScale, findPlacementIndex } from './overlays/chords.js';
 import { mosOptions, listCommas } from './overlays/scale.js';
 import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
-import { getGeometry, coordId } from './lattice/geometry.js';
+import { getGeometry, coordId, pointInPolygon, polygonArea } from './lattice/geometry.js';
 import { playFrequencies } from './audio/audio.js';
 import { mod } from './math/mos.js';
 
@@ -55,7 +55,8 @@ const PRESETS = [
 const params = new URLSearchParams(location.search);
 const embed = params.get('embed') === '1';
 const ui = {
-  tool: 'chord',      // 'play' or 'chord' (place the active chord type)
+  tool: 'chord',      // 'play', 'scale' (pick scale notes) or 'chord' (place the active chord type)
+  ghost: null,        // preview of what a click would do, under the mouse
   selected: null,     // node id
   hover: null,        // node
   sounding: new Set(),
@@ -110,10 +111,11 @@ const view = createLatticeView({
   getBundle,
   onViewChange: patch => store.update(s => { Object.assign(s.view, patch); }, { source: 'view' }),
   onHover: node => { ui.hover = node; updateReadout(); },
+  onPointer: (x, y) => { ui.pointer = x === null ? null : { x, y }; queueGhost(); },
   onClick: handleCanvasClick,
   getOverlayOptions: (scene, screen) => {
     afterRender(scene);
-    const opts = { selected: ui.selected, sounding: ui.sounding };
+    const opts = { selected: ui.selected, sounding: ui.sounding, ghost: ui.ghost };
     if (ui.pop === 'exportPop') opts.frame = exportFrame(store.get().export, screen);
     return opts;
   },
@@ -121,6 +123,8 @@ const view = createLatticeView({
 
 store.subscribe((state, meta) => {
   view.requestRender();
+  $('undoBtn').disabled = !store.canUndo();
+  $('redoBtn').disabled = !store.canRedo();
   if (meta.source === 'view') syncViewControls();
   else syncAll();
 });
@@ -138,35 +142,138 @@ function afterRender() {
 }
 
 // ── clicking the lattice ──
-function handleCanvasClick(px, py) {
-  const state = store.get();
+// One function decides what a click at a point would do; the click handler and
+// the hover preview both use it, so the preview always matches the click.
+function placedShapeAt(px, py) {
+  const scene = view.getScene();
+  let best = null;
+  for (const c of scene?.chordShapes || []) {
+    const hull = c.hull.length >= 3 ? c.hull : null;
+    if (!hull || !pointInPolygon(px, py, hull)) continue;
+    const area = polygonArea(hull);
+    if (!best || area < best.area) best = { shape: c, area };
+  }
+  return best?.shape || null;
+}
+
+function clickTarget(px, py) {
+  const s = store.get();
   const b = getBundle();
   const scene = view.getScene();
-  if (!scene) return;
-  if (ui.tool === 'chord') {
-    const usable = state.chords.types.filter(t => !scene.resolvedChords.get(t.id)?.error);
-    const ids = state.chords.active === 'any' ? usable.map(t => t.id) : [state.chords.active];
-    let hit = view.chordAt(px, py, ids);
-    if (!hit && state.chords.active !== 'any' && usable.some(t => t.id === state.chords.active)) {
-      const n = view.nodeAt(px, py, 2.2);
-      if (n) hit = { typeId: state.chords.active, root: n.c };
-    }
-    if (hit) {
-      const type = state.chords.types.find(t => t.id === hit.typeId);
-      const { placements, added } = togglePlacement(state.chords.placements, type, hit.root, b.tuning, b.gens);
-      store.update(s => { s.chords.placements = placements; });
-      if (added) {
-        const res = scene.resolvedChords.get(type.id);
-        playCoords(res.offsets.map(o => [hit.root[0] + o[0], hit.root[1] + o[1], hit.root[2] + (o[2] || 0)]));
-      }
-      return;
-    }
+  if (!scene) return null;
+  if (ui.tool === 'scale') {
+    const n = view.nodeAt(px, py, 1.8);
+    return n ? { kind: 'scale', node: n } : null;
   }
-  const node = view.nodeAt(px, py, 2.2);
-  ui.selected = node ? node.id : null;
-  if (node) playCoords([node.c]);
+  if (ui.tool === 'play') {
+    const n = view.nodeAt(px, py, 1.2);
+    if (n) return { kind: 'note', node: n };
+    const shape = placedShapeAt(px, py);
+    if (shape) return { kind: 'playChord', shape };
+    const n2 = view.nodeAt(px, py, 2.2);
+    return n2 ? { kind: 'note', node: n2 } : null;
+  }
+  const any = s.chords.active === 'any';
+  // With "Any", clicking right on a note plays it; the shapes are between the notes.
+  if (any) {
+    const n = view.nodeAt(px, py, 1);
+    if (n) return { kind: 'note', node: n };
+  }
+  const usable = s.chords.types.filter(t => !scene.resolvedChords.get(t.id)?.error).map(t => t.id);
+  const ids = any ? usable : usable.filter(id => id === s.chords.active);
+  let hit = view.chordAt(px, py, ids);
+  if (!hit && !any && ids.length) {
+    const n = view.nodeAt(px, py, 2.2);
+    if (n) hit = { typeId: ids[0], root: n.c };
+  }
+  if (hit) {
+    const type = s.chords.types.find(t => t.id === hit.typeId);
+    const removes = findPlacementIndex(s.chords.placements, type, hit.root, b.tuning, b.gens) >= 0;
+    return { kind: 'place', type, root: hit.root, removes };
+  }
+  const n = view.nodeAt(px, py, 2.2);
+  return n ? { kind: 'note', node: n } : null;
+}
+
+const addOffset = (root, o) => [root[0] + o[0], root[1] + o[1], (root[2] || 0) + (o[2] || 0)];
+
+function handleCanvasClick(px, py) {
+  const t = clickTarget(px, py);
+  const b = getBundle();
+  if (!t) {
+    ui.selected = null;
+  } else if (t.kind === 'note') {
+    ui.selected = t.node.id;
+    playCoords([t.node.c]);
+  } else if (t.kind === 'playChord') {
+    playCoords(t.shape.coords);
+  } else if (t.kind === 'scale') {
+    toggleScaleNote(t.node);
+  } else if (t.kind === 'place') {
+    const s = store.get();
+    const { placements, added } = togglePlacement(s.chords.placements, t.type, t.root, b.tuning, b.gens);
+    store.update(st => { st.chords.placements = placements; });
+    if (added) playCoords(view.getScene().resolvedChords.get(t.type.id).offsets.map(o => addOffset(t.root, o)));
+  }
+  updateGhost();
   updateReadout();
   view.requestRender();
+}
+
+let ghostRaf = 0;
+function queueGhost() {
+  if (!ghostRaf) ghostRaf = requestAnimationFrame(() => { ghostRaf = 0; updateGhost(); });
+}
+function updateGhost() {
+  const prev = ui.ghost;
+  ui.ghost = null;
+  const scene = view.getScene();
+  if (ui.pointer && scene) {
+    const t = clickTarget(ui.pointer.x, ui.pointer.y);
+    if (t?.kind === 'place') {
+      const res = scene.resolvedChords.get(t.type.id);
+      const coords = res.offsets.map(o => addOffset(t.root, o));
+      const pts = coords.map(c => scene.projector.project(c));
+      ui.ghost = { points: pts.length >= 3 ? convexHullPts(pts) : pts, color: t.type.color, removes: t.removes, type: t.type, coords };
+    } else if (t?.kind === 'playChord') {
+      ui.ghost = { points: t.shape.hull, color: t.shape.color, removes: false, type: store.get().chords.types.find(x => x.id === t.shape.typeId), coords: t.shape.coords };
+    }
+  }
+  const key = g => (g ? `${g.type?.id}|${g.coords.map(c => c.join(',')).join(';')}|${g.removes}` : '');
+  if (key(prev) !== key(ui.ghost)) { view.requestRender(); updateReadout(); }
+}
+function convexHullPts(pts) {
+  const sorted = pts.map(q => ({ x: q.x, y: q.y })).sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lo = [], up = [];
+  for (const q of sorted) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let k = sorted.length - 1; k >= 0; k--) { const q = sorted[k]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  up.pop(); lo.pop();
+  return lo.concat(up);
+}
+
+// ── picking scale notes on the lattice ──
+function scaleToken(p) {
+  const t = getBundle().tuning;
+  if (t.domain === 'edo') return String(p);
+  if (t.domain === 'ji') return p.toFractionString();
+  return p.m ? `${p.m}p${p.g < 0 ? '-' : '+'}${Math.abs(p.g)}g` : `${p.g}g`;
+}
+function toggleScaleNote(node) {
+  const b = getBundle();
+  const s = store.get();
+  const scene = view.getScene();
+  // Start from the scale on screen, so a MOS or odd-limit set can be edited note by note.
+  let tokens = s.scale.source === 'degrees'
+    ? s.scale.degrees.split(/[\s,;]+/).filter(Boolean)
+    : (scene?.scale.pitches || []).map(scaleToken);
+  const keyOf = tok => { try { return b.tuning.key(b.tuning.resolveInterval(tok)); } catch { return null; } };
+  const centsOf = tok => { try { return b.tuning.cents(b.tuning.resolveInterval(tok)); } catch { return Infinity; } };
+  const has = tokens.some(tok => keyOf(tok) === node.key);
+  tokens = has ? tokens.filter(tok => keyOf(tok) !== node.key) : [...tokens, scaleToken(node.pitch)];
+  tokens = [...new Set(tokens)].sort((x, y) => centsOf(x) - centsOf(y));
+  store.update(st => { st.scale.source = 'degrees'; st.scale.degrees = tokens.join(' '); }, { group: 'scalePick' });
+  if (!has) playCoords([node.c]);
 }
 
 function playCoords(coords) {
@@ -190,9 +297,18 @@ function playCoords(coords) {
 function updateReadout() {
   const el = $('readout');
   const scene = view.getScene();
-  const n = ui.hover || (ui.selected && scene?.nodeIndex.get(ui.selected)) || null;
+  // Read notes and their tuning from the same scene: after a tuning change the
+  // previous scene's notes must not be described with the new tuning.
+  if (!scene) { el.hidden = true; return; }
+  const b = { tuning: scene.tuning, gens: scene.gens };
+  const n = (ui.hover && scene.nodeIndex.get(ui.hover.id)) || (!ui.ghost && ui.selected && scene.nodeIndex.get(ui.selected)) || null;
+  if (!n && ui.ghost?.type) {
+    const labels = ui.ghost.coords.map(c => b.tuning.label(b.tuning.pitchAt(c, b.gens), b.tuning.defaultLabel));
+    el.textContent = `${ui.ghost.type.name} · ${labels.join(' ')}`;
+    el.hidden = false;
+    return;
+  }
   if (!n) { el.hidden = true; return; }
-  const b = getBundle();
   const hz = b.tuning.frequency(n.pitch, store.get().audio.baseHz);
   el.textContent = `${b.tuning.describe(n.pitch)} · ${hz.toFixed(2)} Hz`;
   el.hidden = false;
@@ -200,13 +316,22 @@ function updateReadout() {
 
 // ── toast ──
 let toastTimer = 0;
-function toast(text) {
+function toast(text, action = null) {
   const el = $('toast');
   el.textContent = text;
+  if (action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => { action.run(); el.classList.remove('is-visible', 'has-action'); });
+    el.append(btn);
+  }
+  el.classList.toggle('has-action', !!action);
   el.classList.add('is-visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2200);
+  toastTimer = setTimeout(() => el.classList.remove('is-visible', 'has-action'), action ? 5000 : 2200);
 }
+const undoToast = text => toast(text, { label: 'Undo', run: () => store.undo() });
 
 // ── popovers ──
 function openPop(id, anchor) {
@@ -258,9 +383,18 @@ document.addEventListener('pointerdown', e => {
   closePop();
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && ui.pop) { closePop(); return; }
+  if (e.key === 'Escape') {
+    if (ui.pop) closePop();
+    else if (ui.selected) { ui.selected = null; updateReadout(); view.requestRender(); }
+    return;
+  }
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { if (store.undo()) e.preventDefault(); return; }
+    if ((k === 'z' && e.shiftKey) || k === 'y') { if (store.redo()) e.preventDefault(); return; }
+  }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^[0-9]$/.test(e.key)) {
     const chips = [...$('dock').querySelectorAll('[data-tool]')];
@@ -282,7 +416,8 @@ function bindSeg(attr, apply) {
 function syncSeg(attr, value) {
   for (const btn of document.querySelectorAll(`[data-${attr}]`)) btn.setAttribute('aria-checked', String(btn.dataset[attr] === value));
 }
-const onInput = (id, fn, opts) => $(id).addEventListener('input', e => store.update(s => fn(s, e.target), opts));
+// Typing in one field collapses into one undo step.
+const onInput = (id, fn, opts) => $(id).addEventListener('input', e => store.update(s => fn(s, e.target), opts || { group: id }));
 const onChange = (id, fn, opts) => $(id).addEventListener('change', e => store.update(s => fn(s, e.target), opts));
 
 // ── tuning ──
@@ -301,7 +436,24 @@ $('edoInput').addEventListener('input', e => {
   if (Number.isInteger(n) && n >= 1 && n <= 311) store.update(s => { s.tuning.edo = n; });
 });
 $('edoInput').addEventListener('blur', e => { e.target.value = store.get().tuning.edo; });
-for (const k of [0, 1, 2]) onInput(`axis${k}`, (s, el) => { s.tuning.axes[k] = el.value; });
+for (const k of [0, 1, 2]) {
+  onInput(`axis${k}`, (s, el) => { s.tuning.axes[k] = el.value; });
+  // ↑/↓ step an axis by one step (EDO) or one generator (temperament).
+  $(`axis${k}`).addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    const b = getBundle();
+    const d = b.tuning.domain;
+    if (d === 'ji') return;
+    e.preventDefault();
+    const dir = e.key === 'ArrowUp' ? 1 : -1;
+    const v = b.axes[k].value;
+    let text;
+    if (d === 'edo') text = String(mod(v + dir, b.tuning.edo));
+    else { const g = v[1] + dir; text = v[0] ? `${v[0]}p${g < 0 ? '-' : '+'}${Math.abs(g)}g` : `${g}g`; }
+    e.target.value = text;
+    store.update(s => { s.tuning.axes[k] = text; }, { group: `axis${k}` });
+  });
+}
 $('temperamentSelect').innerHTML = TEMPERAMENTS.map(t => `<option value="${t.key}">${t.name}</option>`).join('');
 onChange('temperamentSelect', (s, el) => { s.tuning.temperament = el.value; s.tuning.generator = null; });
 onChange('generatorInput', (s, el) => { s.tuning.generator = el.value.trim() === '' ? null : Number(el.value); });
@@ -342,6 +494,8 @@ $('resetViewBtn').addEventListener('click', () => store.update(s => {
   if (is3d()) Object.assign(s.view, { yaw: -30, pitch: 25, panX: 0, panY: 0 });
   else Object.assign(s.view, { cx: 0, cy: 0, rotation: 0 });
 }, { source: 'view' }));
+$('undoBtn').addEventListener('click', () => store.undo());
+$('redoBtn').addEventListener('click', () => store.redo());
 $('zoomInBtn').addEventListener('click', () => view.zoomCentre(1.2));
 $('zoomOutBtn').addEventListener('click', () => view.zoomCentre(1 / 1.2));
 
@@ -349,25 +503,26 @@ $('zoomOutBtn').addEventListener('click', () => view.zoomCentre(1 / 1.2));
 const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
 const ANY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18L12 4z"/><path d="M7.5 12h9"/></svg>';
 const EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
+const SCALE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="7" r="2.2"/></svg>';
 const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
 
 let dockKey = '';
-let clearArmed = 0;
 function renderDock() {
   const s = store.get();
   const scene = view.getScene();
   const types = s.chords.types.filter(t => !scene?.resolvedChords.get(t.id)?.needs3d);
   const counts = new Map();
   for (const p of s.chords.placements) counts.set(p.typeId, (counts.get(p.typeId) || 0) + 1);
-  const key = JSON.stringify([ui.tool, s.chords.active, types.map(t => [t.id, t.name, t.color, scene?.resolvedChords.get(t.id)?.error || '']), [...counts], !!clearArmed]);
+  const key = JSON.stringify([ui.tool, s.chords.active, types.map(t => [t.id, t.name, t.color, scene?.resolvedChords.get(t.id)?.error || '']), [...counts]]);
   if (key === dockKey) return;
   dockKey = key;
   const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const chip = (tool, label, pressed, extra = '', title = '') =>
     `<button type="button" class="chip${extra}" data-tool="${tool}" aria-pressed="${pressed}"${title ? ` title="${esc(title)}"` : ''}>${label}</button>`;
-  let html = chip('play', `${PLAY_ICON}Play`, ui.tool === 'play', '', 'Click notes to hear them (0)');
+  let html = chip('play', `${PLAY_ICON}Play`, ui.tool === 'play', '', 'Hear notes and placed chords · 0');
+  html += chip('scale', `${SCALE_ICON}Scale`, ui.tool === 'scale', '', 'Click notes to add or remove them from the scale · 1');
   html += '<span class="sep"></span>';
-  html += chip('any', `${ANY_ICON}Any`, ui.tool === 'chord' && s.chords.active === 'any', '', 'Place whichever shape you click inside');
+  html += chip('any', `${ANY_ICON}Any`, ui.tool === 'chord' && s.chords.active === 'any', '', 'Place the shape you click inside · 2');
   for (const t of types) {
     const err = scene?.resolvedChords.get(t.id)?.error;
     const c = counts.get(t.id) || 0;
@@ -377,7 +532,7 @@ function renderDock() {
   }
   html += `<button type="button" class="chip" data-edit="new" title="New chord" aria-label="New chord">+</button>`;
   if (s.chords.placements.length) {
-    html += `<span class="sep"></span><button type="button" class="chip${clearArmed ? ' is-armed' : ''}" id="clearAllChip" title="Remove all placed chords">${clearArmed ? 'Clear all?' : TRASH_ICON}</button>`;
+    html += `<span class="sep"></span><button type="button" class="chip" id="clearAllChip" title="Remove all placed chords" aria-label="Remove all placed chords">${TRASH_ICON}</button>`;
   }
   $('dock').innerHTML = html;
 }
@@ -392,29 +547,23 @@ $('dock').addEventListener('click', e => {
     return;
   }
   if (e.target.closest('#clearAllChip')) {
-    if (!clearArmed) {
-      clearArmed = setTimeout(() => { clearArmed = 0; dockKey = ''; renderDock(); }, 3000);
-      dockKey = '';
-      renderDock();
-    } else {
-      clearTimeout(clearArmed);
-      clearArmed = 0;
-      store.update(s => { s.chords.placements = []; });
-    }
+    const n = store.get().chords.placements.length;
+    store.update(s => { s.chords.placements = []; });
+    undoToast(`Removed ${n} chord${n === 1 ? '' : 's'}`);
     return;
   }
   const chip = e.target.closest('[data-tool]');
   if (!chip) return;
   const tool = chip.dataset.tool;
   if (ui.pop === 'chordPop') closePop();
-  if (tool === 'play') { ui.tool = 'play'; dockKey = ''; renderDock(); return; }
+  if (tool === 'play' || tool === 'scale') { ui.tool = tool; dockKey = ''; renderDock(); updateGhost(); return; }
   ui.tool = 'chord';
   if (store.get().chords.active === tool) { dockKey = ''; renderDock(); return; }
   store.update(s => { s.chords.active = tool; });
 });
 $('dock').addEventListener('contextmenu', e => {
   const chip = e.target.closest('[data-tool]');
-  if (!chip || chip.dataset.tool === 'play' || chip.dataset.tool === 'any') return;
+  if (!chip || ['play', 'scale', 'any'].includes(chip.dataset.tool)) return;
   e.preventDefault();
   ui.tool = 'chord';
   store.update(s => { s.chords.active = chip.dataset.tool; });
@@ -453,8 +602,8 @@ function renderChordPop() {
   $('chordFillBtn').disabled = !scene?.scale.keys || !!res?.error;
   $('chordFillBtn').title = scene?.scale.keys ? 'Place this chord on every root where it fits the scale' : 'Choose a scale first';
 }
-const updateEdited = fn => { const id = ui.chordEdit; if (id && id !== 'new') store.update(s => { const t = s.chords.types.find(x => x.id === id); if (t) fn(t); }); };
-$('chordColor').addEventListener('input', e => { e.target.dataset.touched = '1'; updateEdited(t => { t.color = e.target.value; }); });
+const updateEdited = (fn, group) => { const id = ui.chordEdit; if (id && id !== 'new') store.update(s => { const t = s.chords.types.find(x => x.id === id); if (t) fn(t); }, { group }); };
+$('chordColor').addEventListener('input', e => { e.target.dataset.touched = '1'; updateEdited(t => { t.color = e.target.value; }, 'chordColor'); });
 $('chordName').addEventListener('change', e => updateEdited(t => { t.name = e.target.value.trim() || t.name; }));
 $('chordPitches').addEventListener('change', e => updateEdited(t => { t.pitches = e.target.value; }));
 $('chordRepeat').addEventListener('change', e => updateEdited(t => { t.repeat = e.target.checked; }));
@@ -464,7 +613,9 @@ $('chordClearBtn').addEventListener('click', () => {
 });
 $('chordDeleteBtn').addEventListener('click', () => {
   const id = ui.chordEdit;
+  const name = editedType()?.name || 'Chord';
   closePop();
+  undoToast(`Deleted ${name}`);
   store.update(s => {
     s.chords.types = s.chords.types.filter(t => t.id !== id);
     s.chords.placements = s.chords.placements.filter(p => p.typeId !== id);
@@ -620,27 +771,18 @@ $('openJsonInput').addEventListener('change', async e => {
   try {
     store.replace(parsePresetDocument(await file.text()));
     closePop();
+    undoToast(`Opened ${file.name}`);
   } catch (err) {
     toast(err.message);
   }
 });
-let resetArmed = 0;
 $('resetAllBtn').addEventListener('click', () => {
-  const btn = $('resetAllBtn');
-  if (!resetArmed) {
-    btn.textContent = 'Click again to reset';
-    resetArmed = setTimeout(() => { resetArmed = 0; btn.textContent = 'Reset everything'; }, 3000);
-    return;
-  }
-  clearTimeout(resetArmed);
-  resetArmed = 0;
-  btn.textContent = 'Reset everything';
-  clearStoredState();
   try { history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed */ }
   ui.selected = null;
   ui.tool = 'chord';
   closePop();
   store.replace(defaultState());
+  undoToast('Reset');
 });
 
 // ── syncing controls from state ──

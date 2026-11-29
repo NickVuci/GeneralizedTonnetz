@@ -17,7 +17,7 @@ export function viewFromState(v, width, height) {
   return { width, height, spacing: v.spacing, cx: v.cx, cy: v.cy, rotation: v.rotation };
 }
 
-export function createLatticeView({ canvas, getState, getBundle, onViewChange, onClick, onHover, getOverlayOptions }) {
+export function createLatticeView({ canvas, getState, getBundle, onViewChange, onClick, onHover, onPointer, getOverlayOptions }) {
   const ctx = canvas.getContext('2d');
   let cssW = 0, cssH = 0, dpr = 1;
   let scene = null;
@@ -183,6 +183,7 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
       const n = nodeAt(p.x, p.y);
       const id = n ? n.id : null;
       if (id !== hoverId) { hoverId = id; onHover(n); }
+      onPointer?.(p.x, p.y);
     }
   });
 
@@ -200,7 +201,9 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
   canvas.addEventListener('pointerleave', e => {
-    if (e.pointerType === 'mouse' && !pointers.size && hoverId) { hoverId = null; onHover(null); }
+    if (e.pointerType !== 'mouse' || pointers.size) return;
+    if (hoverId) { hoverId = null; onHover(null); }
+    onPointer?.(null);
   });
 
   canvas.addEventListener('wheel', e => {

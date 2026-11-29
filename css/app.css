@@ -226,3 +226,8 @@ select.field { cursor: pointer; padding-right: 4px; }
 
 .is-embed .home, .is-embed .theme-toggle { display: none; }
 .chip.is-armed { color: var(--alert); border-color: var(--alert); }
+
+.view-tools .tools-gap { height: 6px; }
+.view-tools .btn:disabled { opacity: .35; cursor: default; background: var(--surface-raised); }
+.toast.has-action { pointer-events: auto; display: inline-flex; align-items: center; gap: 12px; padding-right: 6px; }
+.toast button { appearance: none; border: 0; background: none; color: var(--blue-soft); font: 600 13px/1 var(--font-sans); cursor: pointer; padding: 4px 6px; }

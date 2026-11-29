@@ -64,6 +64,19 @@ export function drawScene(p, scene, palette, opts = {}) {
     }
   };
 
+  // Dashed preview of the chord a click would place (or remove).
+  const drawGhost = g => {
+    if (!g || g.points.length < 2) return;
+    const pts = g.points;
+    const cx = pts.reduce((sum, q) => sum + q.x, 0) / pts.length;
+    const cy = pts.reduce((sum, q) => sum + q.y, 0) / pts.length;
+    const inset = pts.map(q => ({ x: cx + (q.x - cx) * 0.86, y: cy + (q.y - cy) * 0.86 }));
+    p.polygon(inset, {
+      fill: g.color, fillAlpha: g.removes ? 0 : 0.12,
+      stroke: g.removes ? palette.ink : g.color, width: Math.max(1.5, spacing / 30), dash: [6, 4], alpha: 0.9,
+    });
+  };
+
   const mono = palette.fontMono;
   const drawNode = n => {
     if (hidden(n)) return;
@@ -102,9 +115,11 @@ export function drawScene(p, scene, palette, opts = {}) {
     // Chords go on top as a translucent layer (far ones first), so a placed
     // tetrad is never lost behind the notes in front of it.
     for (const c of [...chordShapes].sort((a, b) => b.depth - a.depth)) drawChord(c);
+    drawGhost(opts.ghost);
   } else {
     for (const e of edges) drawEdge(e);
     for (const c of chordShapes) drawChord(c);
+    drawGhost(opts.ghost);
     for (const n of nodes) drawNode(n);
   }
 

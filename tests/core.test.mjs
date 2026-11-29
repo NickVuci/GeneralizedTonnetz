@@ -416,3 +416,31 @@ test('tempering view: vanishing commas in an EDO and a temperament', () => {
     if (cfg.domain === 'edo') assert.ok(commas.some(c => c.ratio.toFractionString() === '81/80'));
   }
 });
+
+// ── undo / redo ──
+import { createStore } from '../src/ui/store.js';
+
+test('undo and redo: grouped edits, camera kept, redo cleared by a new edit', () => {
+  const store = createStore(defaultState(), { persist: false });
+  store.update(s => { s.chords.placements.push({ typeId: 'up', root: [0, 0, 0] }); });
+  store.update(s => { s.tuning.axes[0] = '7'; }, { group: 'axis0' });
+  store.update(s => { s.tuning.axes[0] = '7/'; }, { group: 'axis0' });
+  store.update(s => { s.tuning.axes[0] = '7/4'; }, { group: 'axis0' });
+  store.update(s => { s.view.cx = 5; s.view.spacing = 100; }, { source: 'view' }); // camera: not undoable
+  assert.equal(store.get().tuning.axes[0], '7/4');
+  assert.equal(store.undo(), true); // the three keystrokes are one step
+  assert.equal(store.get().tuning.axes[0], '3/2');
+  assert.equal(store.get().view.cx, 5); // the camera stays where it is
+  assert.equal(store.get().view.spacing, 100);
+  assert.equal(store.undo(), true);
+  assert.equal(store.get().chords.placements.length, 0);
+  assert.equal(store.undo(), false);
+  assert.equal(store.redo(), true);
+  assert.equal(store.get().chords.placements.length, 1);
+  store.update(s => { s.view.geometry = 'square'; });
+  assert.equal(store.canRedo(), false);
+  store.replace(defaultState());
+  assert.equal(store.get().chords.placements.length, 0);
+  assert.equal(store.undo(), true); // a reset can be undone
+  assert.equal(store.get().view.geometry, 'square');
+});

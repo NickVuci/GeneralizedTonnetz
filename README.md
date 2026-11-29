@@ -51,10 +51,20 @@ See `CONSOLIDATION_PLAN.md` for the review and the plan behind it.
 - **Old links still work.** Share links and saved state from the previous
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
 - **Layout.** One top bar holds the tuning, the axes and the layout picker; Scale,
-  View and Export open as popovers (bottom sheets on phones). The chord dock at
-  the bottom of the lattice picks what a click does: play notes, place any shape,
-  or place one chord type (keys 0–9 too). `⋯` on the active chord edits it, `+`
-  adds one, right-click a chord to edit it.
+  View and Export open as popovers (bottom sheets on phones).
+- **Clicking.** The dock at the bottom of the lattice picks what a click does
+  (keys 0–9 too):
+  - *Play*: hear notes, or a whole placed chord by clicking inside it.
+  - *Scale*: click notes to add or remove them from the scale (starting from the
+    current MOS or odd-limit set if one is shown).
+  - *Any*: click inside a shape to place or remove it, click a note to hear it.
+  - *a chord*: place that chord; `⋯` (or right-click) edits it, `+` adds one.
+  Hovering shows a dashed preview of the chord a click would place or remove.
+- **Undo.** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or the buttons on the right) undo
+  and redo every change except panning and zooming; clearing, deleting and
+  resetting also offer Undo in a toast.
+- **Axis stepping.** ↑/↓ in an axis field steps it by one step (EDO) or one
+  generator (temperament).
 - Light and dark themes, a two-row phone layout, and a lesson-embed mode
   (`?embed=1&domain=edo&edo=31&axes=3/2,5/4,7/4&geometry=tetrahedral&radius=2`).
 

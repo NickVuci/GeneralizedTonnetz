@@ -41,7 +41,7 @@ try {
   for (const [name, opts] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
     const page = await browser.newPage(opts);
     const errors = [];
-    page.on('pageerror', e => errors.push(String(e)));
+    page.on('pageerror', e => errors.push(String(e) + ' @ ' + (e.stack || '').split('\n').slice(1, 4).join(' | ')));
     page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push(m.text()); });
     const open = async id => { if (await page.isHidden(`#${id}`)) await page.click(`[data-pop="${id}"]`); };
     const close = async () => { await page.keyboard.press('Escape'); };
@@ -56,12 +56,58 @@ try {
     check(await page.isHidden('#readout'), `${name}: no readout until a note is hovered or chosen`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-start.png` });
 
-    // Place an Up triangle with the default "Any" tool
+    // With "Any", clicking a note plays it; clicking inside a triangle places a chord
     const c = await centre();
+    await page.mouse.click(c.x, c.y);
+    await page.waitForTimeout(300);
+    check(!((await stored(page)).chords?.placements?.length), `${name}: clicking a note does not place a chord`);
+    check(await page.isVisible('#readout'), `${name}: clicking a note shows its readout`);
+    if (name === 'desktop') {
+      await page.mouse.move(c.x + 36, c.y - 21);
+      await page.waitForTimeout(200);
+      check((await page.textContent('#readout')).startsWith('Up · 0 7 4'), `${name}: hovering a triangle previews the chord`);
+    }
     await page.mouse.click(c.x + 72 * 0.5, c.y - 72 * 0.29);
     await page.waitForTimeout(400);
     check((await stored(page)).chords?.placements?.length === 1, `${name}: clicking inside a triangle places a chord`);
     check((await page.textContent('#dock')).includes('Up1'), `${name}: the dock counts the placed chord`);
+
+    // Undo and redo
+    await page.click('#undoBtn');
+    await page.waitForTimeout(300);
+    check((await stored(page)).chords.placements.length === 0, `${name}: undo removes the chord`);
+    if (name === 'desktop') await page.keyboard.press('Control+Shift+Z');
+    else await page.click('#redoBtn');
+    await page.waitForTimeout(300);
+    check((await stored(page)).chords.placements.length === 1, `${name}: redo brings it back`);
+
+    // Clear all, then undo from the toast
+    await page.click('#clearAllChip');
+    await page.waitForTimeout(300);
+    check((await stored(page)).chords.placements.length === 0, `${name}: the bin clears all chords`);
+    await page.click('#toast button');
+    await page.waitForTimeout(300);
+    check((await stored(page)).chords.placements.length === 1, `${name}: the toast's Undo restores them`);
+
+    // Scale tool: click notes to build a scale
+    await page.click('[data-tool="scale"]');
+    await page.mouse.click(c.x, c.y);
+    await page.mouse.click(c.x + 72, c.y);
+    await page.waitForTimeout(300);
+    check((await stored(page)).scale.degrees === '0 7', `${name}: the scale tool picks notes (got "${(await stored(page)).scale.degrees}")`);
+    await page.mouse.click(c.x + 72, c.y);
+    await page.waitForTimeout(300);
+    check((await stored(page)).scale.degrees === '0', `${name}: clicking a scale note again removes it`);
+    await page.click('[data-tool="any"]');
+
+    // Arrow keys step an EDO axis
+    await page.click('#axis0');
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(150);
+    check((await page.inputValue('#axis0')) === '8', `${name}: ↑ steps the axis`);
+    await page.keyboard.press('ArrowDown');
+    await page.fill('#axis0', '3/2');
+    await page.click('#lattice', { position: { x: 5, y: 5 } }).catch(() => {});
 
     // Every popover opens and Escape closes it
     for (const id of ['tuningPop', 'scalePop', 'viewPop', 'exportPop']) {
@@ -153,13 +199,14 @@ try {
 
     check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), `${name}: no horizontal scroll`);
 
-    // Reset asks twice
+    // Reset, then undo it
     await open('exportPop');
     await page.click('#resetAllBtn');
-    check((await stored(page)).chords.placements.length > 0, `${name}: one click does not reset`);
-    await page.click('#resetAllBtn');
     await page.waitForTimeout(400);
-    check((await stored(page)).chords.placements.length === 0, `${name}: a second click resets`);
+    check((await stored(page)).chords.placements.length === 0, `${name}: reset clears the lattice`);
+    await page.click('#toast button');
+    await page.waitForTimeout(300);
+    check((await stored(page)).chords.placements.length > 0, `${name}: reset can be undone`);
 
     // An old Generalized Tonnetz link still opens
     const legacy = Buffer.from(JSON.stringify({ version: 7, edo: 19, axisRight: 11, axisUpRight: 6, axisDownRight: 5, overlayAnchors: { up: [{ q: 1, r: 1 }], down: [] } })).toString('base64');
