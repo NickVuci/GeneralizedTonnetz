@@ -83,6 +83,35 @@ try {
     check((await page.locator('#commaList li').count()) > 0, `${name}: the comma finder lists commas`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-ji-commas.png` });
 
+    // 3D: tetrahedral layout, orbit by dragging, place an otonal tetrad on 1/1
+    await page.click('#tab-view');
+    if (!(await page.isVisible('#panel-view'))) await page.click('#tab-view');
+    await page.click('[data-geometry="tetrahedral"]');
+    await page.waitForFunction(() => document.getElementById('statusLine').textContent.includes('↑ 7/4'));
+    check(await page.isVisible('#view3dGroup'), `${name}: 3D controls appear`);
+    if (name === 'phone') await page.click('#tab-view');
+    const yaw0 = await page.evaluate(() => JSON.parse(localStorage.getItem('nv:tonnetz:state')).view.yaw);
+    const b3 = await page.locator('#lattice').boundingBox();
+    await page.mouse.move(b3.x + b3.width * 0.3, b3.y + b3.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(b3.x + b3.width * 0.3 + 80, b3.y + b3.height * 0.3, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    const yaw1 = await page.evaluate(() => JSON.parse(localStorage.getItem('nv:tonnetz:state')).view.yaw);
+    check(Math.abs(yaw1 - yaw0) > 10, `${name}: dragging turns the 3D lattice`);
+    await page.click('#tab-chords');
+    if (!(await page.isVisible('#panel-chords'))) await page.click('#tab-chords');
+    await page.selectOption('#activeChordSelect', 'otonal');
+    if (name === 'phone') await page.click('#tab-chords');
+    await page.click('#resetViewBtn');
+    await page.waitForTimeout(150);
+    const b4 = await page.locator('#lattice').boundingBox();
+    await page.mouse.click(b4.x + b4.width / 2, b4.y + b4.height / 2);
+    await page.waitForTimeout(400);
+    const pl = await page.evaluate(() => JSON.parse(localStorage.getItem('nv:tonnetz:state')).chords.placements);
+    check(pl.some(p => p.typeId === 'otonal'), `${name}: a tetrad can be placed in 3D`);
+    if (shots) await page.screenshot({ path: `${shots}/${name}-3d.png` });
+
     await page.click('#themeToggle');
     check((await page.getAttribute('html', 'data-theme')) === 'dark', `${name}: theme toggle switches to dark`);
     await page.waitForTimeout(100);

@@ -228,5 +228,13 @@ step sizes. Inside an EDO that is not enough. For example, the 8-note chain of
 7\12 has steps of 1 and 2, but its thirds come in three sizes. The port checks
 Myhill's property.
 
-Still to do: phase 4 (3D renderer), phase 7 (temperament domain, tempering view),
-and archiving edoLatticeWebapp and JI-Lattice once the branch is live.
+Phase 4 (3D) is done too. It does not use Three.js. A small projector
+(`src/lattice/geometry.js`) does perspective, and the shared painters draw
+back to front with depth fade. That keeps the no-build rule, needs nothing from
+a CDN, and lets 3D views export to SVG/PDF like 2D. Prism and tetrahedral layouts
+come from edoLatticeWebapp's layout3d.js. The otonal and utonal tetrads replace its
+dom7/min7 templates, typed chords search the 3D block for the nearest voicing, and
+edoLatticeWebapp 3D presets import.
+
+Still to do: phase 7 (temperament domain, tempering view), and archiving
+edoLatticeWebapp and JI-Lattice once the branch is live.

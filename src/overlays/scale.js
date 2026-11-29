@@ -88,8 +88,8 @@ export function listCommas(nodes, tuning, limit = 12) {
     const c = tuning.cents(n.pitch);
     const size = Math.min(c, tuning.equaveCents - c);
     const existing = seen.get(n.key);
-    const dist = Math.abs(n.i) + Math.abs(n.j);
-    if (!existing || dist < existing.dist) seen.set(n.key, { key: n.key, pitch: n.pitch, size, coords: [n.i, n.j], dist });
+    const dist = Math.abs(n.i) + Math.abs(n.j) + Math.abs(n.k || 0);
+    if (!existing || dist < existing.dist) seen.set(n.key, { key: n.key, pitch: n.pitch, size, coords: n.c, dist });
   }
   return [...seen.values()].sort((a, b) => a.size - b.size || a.dist - b.dist).slice(0, limit)
     .map(x => ({ ...x, sizeLabel: formatCents(x.size) }));

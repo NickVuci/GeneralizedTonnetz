@@ -75,7 +75,7 @@ export function parsePresetDocument(text) {
   throw new Error('This file is not a lattice preset');
 }
 
-/** Import an edoLatticeWebapp preset (2D parts only). */
+/** Import an edoLatticeWebapp preset (2D or 3D). */
 export function fromEdoLatticePreset(s) {
   const types = [];
   const placements = [];
@@ -87,11 +87,16 @@ export function fromEdoLatticePreset(s) {
   for (const pc of Array.isArray(s.placedChords) ? s.placedChords : []) {
     const idx = types.findIndex(t => t.name === pc.typeName);
     const root = String(pc.rootNodeId || '').split(',').map(Number);
-    if (idx >= 0 && root.length >= 2 && root.every(Number.isInteger)) placements.push({ typeId: types[idx].id, root: [root[0], root[1]] });
+    if (idx >= 0 && root.length >= 2 && root.every(Number.isInteger)) placements.push({ typeId: types[idx].id, root: [root[0], root[1], root[2] || 0] });
   }
+  const is3d = s.mode === '3d';
   return sanitizeState({
-    tuning: { domain: 'edo', edo: s.edo, equave: '2/1', axes: [String(s.gen1 ?? 7), String(s.gen2 ?? 4)] },
-    view: { geometry: 'triangular', showEdges: s.showEdges !== false },
+    tuning: { domain: 'edo', edo: s.edo, equave: '2/1', axes: [String(s.gen1 ?? 7), String(s.gen2 ?? 4), String(s.gen3 ?? '7/4')] },
+    view: {
+      geometry: is3d ? (s.layout3d === 'tetrahedral' ? 'tetrahedral' : 'prismatic') : 'triangular',
+      showEdges: s.showEdges !== false,
+      radius: is3d ? Math.min(6, s.radius || 3) : undefined,
+    },
     chords: { types: types.length ? types : undefined, placements },
     scale: s.mosSize && s.mosGenerator
       ? { source: 'mos', mosGenerator: String(s.mosGenerator), mosSize: s.mosSize, mosRotation: s.mosRotation || 0, display: 'dim' }

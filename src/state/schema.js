@@ -2,7 +2,7 @@
 // Every stored or shared state passes through sanitizeState, so bad or old
 // input degrades to defaults field by field instead of failing.
 
-import { defaultChordTypes, CHORD_PALETTE } from '../overlays/chords.js';
+import { defaultChordTypes, CHORD_PALETTE, BUILTIN_SHAPES } from '../overlays/chords.js';
 
 export const STATE_VERSION = 1;
 export const SCHEMA_ID = 'generalized-tonnetz';
@@ -19,9 +19,10 @@ export const PAPER_SIZES = {
 export function defaultState() {
   return {
     v: STATE_VERSION,
-    tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4'] },
+    tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] },
     view: {
       geometry: 'triangular', rotation: 0, spacing: 72, cx: 0, cy: 0,
+      yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0, spacing3d: 84,
       labels: { edo: 'steps', ji: 'ratio' },
       nodeStyle: 'circles', nodeSize: 0.26, showEdges: true, markUnison: true,
     },
@@ -55,8 +56,8 @@ export function sanitizeState(raw) {
   const a = raw.audio || {};
   const e = raw.export || {};
 
-  const axes = Array.isArray(t.axes) ? t.axes.slice(0, 2).map(x => str(String(x), '', 40)) : d.tuning.axes;
-  while (axes.length < 2) axes.push(d.tuning.axes[axes.length]);
+  const axes = Array.isArray(t.axes) ? t.axes.slice(0, 3).map(x => str(String(x), '', 40)) : [...d.tuning.axes];
+  while (axes.length < 3) axes.push(d.tuning.axes[axes.length]);
 
   const types = [];
   const seen = new Set();
@@ -67,20 +68,28 @@ export function sanitizeState(raw) {
     types.push({
       id,
       name: str(ty.name, 'Chord', 40),
-      shape: oneOf(ty.shape, ['up', 'down', ''], ''),
+      shape: oneOf(ty.shape, [...Object.keys(BUILTIN_SHAPES), ''], ''),
       pitches: str(ty.pitches, '', 120),
       color: hex(ty.color, CHORD_PALETTE[types.length % CHORD_PALETTE.length]),
       repeat: bool(ty.repeat, false),
     });
   }
+  // The built-in shapes are always available (they cannot be removed).
+  for (const def of defaultChordTypes()) {
+    if (!types.some(ty => ty.shape === def.shape)) {
+      if (seen.has(def.id)) continue;
+      seen.add(def.id);
+      types.splice(Math.min(types.length, Object.keys(BUILTIN_SHAPES).indexOf(def.shape)), 0, def);
+    }
+  }
   const placements = [];
   for (const pl of Array.isArray(c.placements) ? c.placements.slice(0, 4000) : []) {
     const id = safeId(pl?.typeId);
     const r = pl?.root;
-    if (!id || !seen.has(id) || !Array.isArray(r) || r.length !== 2) continue;
-    const i = Number(r[0]), j = Number(r[1]);
-    if (!Number.isInteger(i) || !Number.isInteger(j) || Math.abs(i) > 1e6 || Math.abs(j) > 1e6) continue;
-    placements.push({ typeId: id, root: [i, j] });
+    if (!id || !seen.has(id) || !Array.isArray(r) || (r.length !== 2 && r.length !== 3)) continue;
+    const root = [Number(r[0]), Number(r[1]), Number(r[2] ?? 0)];
+    if (!root.every(x => Number.isInteger(x) && Math.abs(x) <= 1e6)) continue;
+    placements.push({ typeId: id, root });
   }
 
   const labels = v.labels && typeof v.labels === 'object' ? v.labels : {};
@@ -93,11 +102,17 @@ export function sanitizeState(raw) {
       axes,
     },
     view: {
-      geometry: oneOf(v.geometry, ['triangular', 'square'], d.view.geometry),
+      geometry: oneOf(v.geometry, ['triangular', 'square', 'prismatic', 'tetrahedral'], d.view.geometry),
       rotation: numIn(v.rotation, 0, -360, 360),
       spacing: numIn(v.spacing, d.view.spacing, 12, 400),
       cx: numIn(v.cx, 0, -1e5, 1e5),
       cy: numIn(v.cy, 0, -1e5, 1e5),
+      yaw: numIn(v.yaw, d.view.yaw, -720, 720),
+      pitch: numIn(v.pitch, d.view.pitch, -89, 89),
+      radius: intIn(v.radius, d.view.radius, 1, 6),
+      panX: numIn(v.panX, 0, -1e4, 1e4),
+      panY: numIn(v.panY, 0, -1e4, 1e4),
+      spacing3d: numIn(v.spacing3d, d.view.spacing3d, 12, 400),
       labels: {
         edo: oneOf(labels.edo, ['steps', 'edo', 'cents', 'ji', 'none'], 'steps'),
         ji: oneOf(labels.ji, ['ratio', 'cents', 'monzo', 'decimal', 'none'], 'ratio'),
@@ -192,7 +207,7 @@ export function migrateLegacyTonnetz(raw) {
   for (const role of ['up', 'down']) {
     for (const an of Array.isArray(anchors[role]) ? anchors[role] : []) {
       const q = Number(an?.q), r = Number(an?.r);
-      if (Number.isInteger(q) && Number.isInteger(r)) placements.push({ typeId: role, root: [q + r, -r] });
+      if (Number.isInteger(q) && Number.isInteger(r)) placements.push({ typeId: role, root: [q + r, -r, 0] });
     }
   }
   const types = defaultChordTypes();
@@ -208,7 +223,7 @@ export function migrateLegacyTonnetz(raw) {
 
   return sanitizeState({
     ...d,
-    tuning: { domain: 'edo', edo, equave: '2/1', axes: [String(right), String(upRight)] },
+    tuning: { domain: 'edo', edo, equave: '2/1', axes: [String(right), String(upRight), d.tuning.axes[2]] },
     view: {
       ...d.view,
       spacing: size,

@@ -13,27 +13,32 @@ import {
 } from './state/share.js';
 import { CHORD_PALETTE, togglePlacement, rootsInScale, BUILTIN_SHAPES } from './overlays/chords.js';
 import { SCALE_SOURCES, mosOptions, listCommas } from './overlays/scale.js';
-import { getGeometry } from './lattice/geometry.js';
+import { getGeometry, coordId } from './lattice/geometry.js';
 import { playFrequencies } from './audio/audio.js';
 import { mod } from './math/mos.js';
 
 const $ = id => document.getElementById(id);
 
 const PRESETS = [
-  { group: 'EDO', label: '12-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4'] } },
-  { group: 'EDO', label: '15-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 15, equave: '2/1', axes: ['3/2', '5/4'] } },
-  { group: 'EDO', label: '19-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 19, equave: '2/1', axes: ['3/2', '5/4'] } },
-  { group: 'EDO', label: '22-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 22, equave: '2/1', axes: ['3/2', '5/4'] } },
-  { group: 'EDO', label: '31-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 31, equave: '2/1', axes: ['3/2', '5/4'] } },
-  { group: 'EDO', label: '31-EDO · 3/2 × 7/4', tuning: { domain: 'edo', edo: 31, equave: '2/1', axes: ['3/2', '7/4'] } },
-  { group: 'EDO', label: '41-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 41, equave: '2/1', axes: ['3/2', '5/4'] } },
-  { group: 'EDO', label: '53-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 53, equave: '2/1', axes: ['3/2', '5/4'] } },
-  { group: 'EDO', label: '72-EDO · 3/2 × 7/4', tuning: { domain: 'edo', edo: 72, equave: '2/1', axes: ['3/2', '7/4'] } },
-  { group: 'Just intonation', label: '5-limit · 3/2 × 5/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '5/4'] } },
-  { group: 'Just intonation', label: '2.3.7 · 3/2 × 7/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '7/4'] } },
-  { group: 'Just intonation', label: '2.5.7 · 5/4 × 7/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['5/4', '7/4'] } },
-  { group: 'Just intonation', label: '2.3.11 · 3/2 × 11/8', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '11/8'] } },
-  { group: 'Just intonation', label: '3.5.7 · 5/3 × 7/3 in the tritave', tuning: { domain: 'ji', edo: 13, equave: '3/1', axes: ['5/3', '7/3'] } },
+  { group: 'EDO', label: '12-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'EDO', label: '15-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 15, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'EDO', label: '19-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 19, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'EDO', label: '22-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 22, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'EDO', label: '31-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 31, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'EDO', label: '31-EDO · 3/2 × 7/4', tuning: { domain: 'edo', edo: 31, equave: '2/1', axes: ['3/2', '7/4', '5/4'] } },
+  { group: 'EDO', label: '41-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 41, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'EDO', label: '53-EDO · 3/2 × 5/4', tuning: { domain: 'edo', edo: 53, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'EDO', label: '72-EDO · 3/2 × 7/4', tuning: { domain: 'edo', edo: 72, equave: '2/1', axes: ['3/2', '7/4', '5/4'] } },
+  { group: '3D', label: '12-EDO · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
+  { group: '3D', label: '31-EDO · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'edo', edo: 31, equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
+  { group: '3D', label: '7-limit JI · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
+  { group: '3D', label: '7-limit JI · 3/2 × 5/4 × 7/4, prism', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, geometry: 'prismatic' },
+  { group: '3D', label: '11-limit JI · 3/2 × 7/4 × 11/8, tetrahedral', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '7/4', '11/8'] }, geometry: 'tetrahedral' },
+  { group: 'Just intonation', label: '5-limit · 3/2 × 5/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'Just intonation', label: '2.3.7 · 3/2 × 7/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '7/4', '5/4'] } },
+  { group: 'Just intonation', label: '2.5.7 · 5/4 × 7/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['5/4', '7/4', '3/2'] } },
+  { group: 'Just intonation', label: '2.3.11 · 3/2 × 11/8', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '11/8', '7/4'] } },
+  { group: 'Just intonation', label: '3.5.7 · 5/3 × 7/3 in the tritave', tuning: { domain: 'ji', edo: 13, equave: '3/1', axes: ['5/3', '7/3', '9/1'] } },
 ];
 
 // ── state ──
@@ -73,7 +78,8 @@ function applyUrlParams(state) {
   if (params.has('domain')) s.tuning.domain = params.get('domain');
   if (params.has('edo')) s.tuning.edo = Number(params.get('edo'));
   if (params.has('equave')) s.tuning.equave = params.get('equave');
-  if (params.has('axes')) s.tuning.axes = params.get('axes').split(',').slice(0, 2);
+  if (params.has('axes')) params.get('axes').split(',').slice(0, 3).forEach((a, k) => { s.tuning.axes[k] = a; });
+  if (params.has('radius')) s.view.radius = Number(params.get('radius'));
   if (params.has('geometry')) s.view.geometry = params.get('geometry');
   if (params.has('labels')) s.view.labels[s.tuning.domain === 'ji' ? 'ji' : 'edo'] = params.get('labels');
   if (params.has('scale')) { s.scale.source = 'degrees'; s.scale.degrees = params.get('scale').replace(/,/g, ' '); }
@@ -125,7 +131,7 @@ function handleCanvasClick(px, py) {
     let hit = view.chordAt(px, py, ids);
     if (!hit && state.chords.active !== 'any') {
       const n = view.nodeAt(px, py, 2.2);
-      if (n) hit = { typeId: state.chords.active, root: [n.i, n.j] };
+      if (n) hit = { typeId: state.chords.active, root: n.c };
     }
     if (hit) {
       const type = state.chords.types.find(t => t.id === hit.typeId);
@@ -133,7 +139,7 @@ function handleCanvasClick(px, py) {
       store.update(s => { s.chords.placements = placements; });
       if (added) {
         const res = scene.resolvedChords.get(type.id);
-        playCoords(res.offsets.map(o => [hit.root[0] + o[0], hit.root[1] + o[1]]));
+        playCoords(res.offsets.map(o => [hit.root[0] + o[0], hit.root[1] + o[1], hit.root[2] + (o[2] || 0)]));
       }
       toast(`${type.name}${added ? '' : ' removed'}`);
       return;
@@ -141,8 +147,8 @@ function handleCanvasClick(px, py) {
   }
   const node = view.nodeAt(px, py, 2.2);
   if (node) {
-    ui.selected = { i: node.i, j: node.j };
-    playCoords([[node.i, node.j]]);
+    ui.selected = node.id;
+    playCoords([node.c]);
     updateInspector();
     view.requestRender();
   }
@@ -151,7 +157,7 @@ function handleCanvasClick(px, py) {
 function playCoords(coords) {
   const state = store.get();
   const b = getBundle();
-  ui.sounding = new Set(coords.map(c => c.join(',')));
+  ui.sounding = new Set(coords.map(coordId));
   clearTimeout(ui.soundTimer);
   ui.soundTimer = setTimeout(() => { ui.sounding = new Set(); view.requestRender(); }, 900);
   view.requestRender();
@@ -173,7 +179,7 @@ function playCoords(coords) {
 function updateStatus() {
   const b = getBundle();
   const geo = getGeometry(store.get().view.geometry);
-  let text = captionFor(b, geo.axisNames);
+  let text = captionFor(b, geo.axisNames, geo.dims);
   if (geo.id === 'triangular') {
     const d = b.tuning.domain === 'edo'
       ? `${mod(b.gens[0] - b.gens[1], b.tuning.edo)}\\${b.tuning.edo}`
@@ -186,18 +192,18 @@ function updateStatus() {
 function updateInspector() {
   const b = getBundle();
   const scene = view.getScene();
-  const target = ui.hover || (ui.selected && scene?.nodeIndex.get(`${ui.selected.i},${ui.selected.j}`)) || null;
+  const target = ui.hover || (ui.selected && scene?.nodeIndex.get(ui.selected)) || null;
   const main = $('inspectorMain'), sub = $('inspectorSub');
   if (!target) {
     main.textContent = b.tuning.domain === 'edo' ? `${b.tuning.name}` : 'Just intonation';
     sub.textContent = ui.mode === 'place'
-      ? 'Click inside a triangle to place a chord. Drag to move, scroll to zoom.'
-      : 'Click a note to hear it. Drag to move, scroll to zoom.';
+      ? `Click inside a shape to place a chord. ${scene?.dims === 3 ? 'Drag to turn, Shift-drag to move' : 'Drag to move'}, scroll to zoom.`
+      : `Click a note to hear it. ${scene?.dims === 3 ? 'Drag to turn, Shift-drag to move' : 'Drag to move'}, scroll to zoom.`;
     return;
   }
   main.textContent = b.tuning.describe(target.pitch);
   const hz = b.tuning.frequency(target.pitch, store.get().audio.baseHz);
-  const parts = [`(${target.i}, ${target.j})`, `${hz.toFixed(2)} Hz`];
+  const parts = [scene?.dims === 3 ? `(${target.i}, ${target.j}, ${target.k})` : `(${target.i}, ${target.j})`, `${hz.toFixed(2)} Hz`];
   if (target.inScale) parts.push('in the scale');
   if (target.isComma) parts.push('comma');
   sub.textContent = parts.join(' · ');
@@ -277,19 +283,23 @@ $('edoInput').addEventListener('input', e => {
   const n = Number(e.target.value);
   if (Number.isInteger(n) && n >= 1 && n <= 311) store.update(s => { s.tuning.edo = n; });
 });
-for (const k of [0, 1]) {
+for (const k of [0, 1, 2]) {
   $(`axis${k}`).addEventListener('input', e => store.update(s => { s.tuning.axes[k] = e.target.value; }));
 }
 $('equaveInput').addEventListener('change', e => store.update(s => { s.tuning.equave = e.target.value.trim() || '2/1'; }));
 
 const presetSelect = $('presetSelect');
 presetSelect.innerHTML = '<option value="">Choose a preset…</option>' +
-  ['EDO', 'Just intonation'].map(g => `<optgroup label="${g}">${PRESETS.map((p, k) => (p.group === g ? `<option value="${k}">${p.label}</option>` : '')).join('')}</optgroup>`).join('');
+  ['EDO', 'Just intonation', '3D'].map(g => `<optgroup label="${g}">${PRESETS.map((p, k) => (p.group === g ? `<option value="${k}">${p.label}</option>` : '')).join('')}</optgroup>`).join('');
 presetSelect.addEventListener('change', () => {
   const p = PRESETS[Number(presetSelect.value)];
   presetSelect.value = '';
   if (!p) return;
-  store.update(s => { s.tuning = structuredClone(p.tuning); });
+  store.update(s => {
+    s.tuning = structuredClone(p.tuning);
+    if (p.geometry) s.view.geometry = p.geometry;
+    else if (getGeometry(s.view.geometry).dims === 3) s.view.geometry = 'triangular';
+  });
   toast(p.label);
 });
 
@@ -297,7 +307,13 @@ presetSelect.addEventListener('change', () => {
 bindSegmented('geometry', g => store.update(s => { s.view.geometry = g; }));
 bindSegmented('nodestyle', v => store.update(s => { s.view.nodeStyle = v; }));
 $('labelSelect').addEventListener('change', e => store.update(s => { s.view.labels[s.tuning.domain] = e.target.value; }));
-$('spacingInput').addEventListener('input', e => store.update(s => { s.view.spacing = Number(e.target.value); }, { source: 'view' }));
+$('spacingInput').addEventListener('input', e => store.update(s => {
+  if (getGeometry(s.view.geometry).dims === 3) s.view.spacing3d = Number(e.target.value);
+  else s.view.spacing = Number(e.target.value);
+}, { source: 'view' }));
+$('radiusInput').addEventListener('input', e => store.update(s => { s.view.radius = Number(e.target.value); }, { source: 'view' }));
+$('yawInput').addEventListener('input', e => store.update(s => { s.view.yaw = Number(e.target.value); }, { source: 'view' }));
+$('pitchInput').addEventListener('input', e => store.update(s => { s.view.pitch = Number(e.target.value); }, { source: 'view' }));
 $('nodeSizeInput').addEventListener('input', e => store.update(s => { s.view.nodeSize = Number(e.target.value); }, { source: 'view' }));
 $('rotationInput').addEventListener('input', e => store.update(s => { s.view.rotation = Number(e.target.value); }, { source: 'view' }));
 $('edgesInput').addEventListener('change', e => store.update(s => { s.view.showEdges = e.target.checked; }));
@@ -375,7 +391,8 @@ function renderChordList() {
   const counts = new Map();
   for (const p of s.chords.placements) counts.set(p.typeId, (counts.get(p.typeId) || 0) + 1);
   list.innerHTML = '';
-  for (const t of s.chords.types) {
+  const visible = s.chords.types.filter(t => !scene?.resolvedChords.get(t.id)?.needs3d);
+  for (const t of visible) {
     const res = scene?.resolvedChords.get(t.id);
     const row = document.createElement('div');
     row.className = `chord-row${s.chords.active === t.id ? ' is-active' : ''}`;
@@ -416,8 +433,8 @@ function renderChordList() {
     list.append(row);
   }
   const sel = $('activeChordSelect');
-  sel.innerHTML = `<option value="any">Whichever shape I click inside</option>${s.chords.types.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('')}`;
-  sel.value = s.chords.active;
+  sel.innerHTML = `<option value="any">Whichever shape I click inside</option>${visible.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('')}`;
+  sel.value = visible.some(t => t.id === s.chords.active) ? s.chords.active : 'any';
 }
 
 // ── Scale panel ──
@@ -460,9 +477,9 @@ $('commaHide').addEventListener('change', e => store.update(s => { s.commas.hide
 $('commaList').addEventListener('click', e => {
   const btn = e.target.closest('[data-coords]');
   if (!btn) return;
-  const [i, j] = btn.dataset.coords.split(',').map(Number);
-  ui.selected = { i, j };
-  playCoords([[0, 0], [i, j]]);
+  const c = btn.dataset.coords.split(',').map(Number);
+  ui.selected = coordId(c);
+  playCoords([[0, 0, 0], c]);
   updateInspector();
 });
 
@@ -537,7 +554,8 @@ $('copyLinkBtn2').addEventListener('click', copyLink);
 
 $('saveJsonBtn').addEventListener('click', () => {
   const b = getBundle();
-  const doc = createPresetDocument(store.get(), captionFor(b, getGeometry(store.get().view.geometry).axisNames));
+  const g = getGeometry(store.get().view.geometry);
+  const doc = createPresetDocument(store.get(), captionFor(b, g.axisNames, g.dims));
   download(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }), `${fileStem(b)}.json`);
 });
 $('openJsonBtn').addEventListener('click', () => $('openJsonInput').click());
@@ -563,7 +581,10 @@ $('resetAllBtn').addEventListener('click', () => {
 });
 
 // ── control bar and zoom buttons ──
-$('resetViewBtn').addEventListener('click', () => store.update(s => { s.view.cx = 0; s.view.cy = 0; }, { source: 'view' }));
+$('resetViewBtn').addEventListener('click', () => store.update(s => {
+  if (getGeometry(s.view.geometry).dims === 3) Object.assign(s.view, { yaw: -30, pitch: 25, panX: 0, panY: 0 });
+  else Object.assign(s.view, { cx: 0, cy: 0 });
+}, { source: 'view' }));
 $('zoomInBtn').addEventListener('click', () => view.zoomCentre(1.2));
 $('zoomOutBtn').addEventListener('click', () => view.zoomCentre(1 / 1.2));
 
@@ -584,8 +605,17 @@ function escapeHtml(s) {
 
 function syncViewControls() {
   const v = store.get().view;
-  setVal('spacingInput', Math.round(v.spacing));
-  $('spacingValue').textContent = `${Math.round(v.spacing)} px`;
+  const is3d = getGeometry(v.geometry).dims === 3;
+  const spacing = Math.round(is3d ? v.spacing3d : v.spacing);
+  setVal('spacingInput', spacing);
+  $('spacingValue').textContent = `${spacing} px`;
+  const yaw = ((Math.round(v.yaw) + 540) % 360) - 180;
+  setVal('radiusInput', v.radius);
+  $('radiusValue').textContent = `${2 * v.radius + 1}³`;
+  setVal('yawInput', yaw);
+  $('yawValue').textContent = `${yaw}°`;
+  setVal('pitchInput', Math.round(v.pitch));
+  $('pitchValue').textContent = `${Math.round(v.pitch)}°`;
   setVal('nodeSizeInput', v.nodeSize);
   $('nodeSizeValue').textContent = v.nodeSize.toFixed(2);
   setVal('rotationInput', v.rotation);
@@ -603,7 +633,9 @@ function syncControls() {
   $('edoField').hidden = !isEdo;
   setVal('edoInput', s.tuning.edo);
   setVal('equaveInput', s.tuning.equave);
-  for (const k of [0, 1]) {
+  const is3d = geo.dims === 3;
+  $('axis2Field').hidden = !is3d;
+  for (const k of [0, 1, 2]) {
     setVal(`axis${k}`, s.tuning.axes[k]);
     const a = b.axes[k];
     const input = $(`axis${k}`);
@@ -620,11 +652,14 @@ function syncControls() {
       const r = b.axes[0].ratio.div(b.axes[1].ratio);
       text += ` · from ${r.toFractionString()} = ${b.axes[0].ratio.toFractionString()} ÷ ${b.axes[1].ratio.toFractionString()}`;
     }
-    setReadout($('axis2Readout'), text, false);
+    setReadout($('derivedReadout'), text, false);
   }
 
   // View
   syncSegmented('geometry', s.view.geometry);
+  $('view3dGroup').hidden = !is3d;
+  $('resetViewBtn').textContent = is3d ? 'Reset camera' : 'Centre 1/1';
+  $('rotationField').hidden = is3d;
   syncSegmented('nodestyle', s.view.nodeStyle);
   const fmts = LABEL_FORMATS[s.tuning.domain];
   const ls = $('labelSelect');

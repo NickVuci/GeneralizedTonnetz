@@ -98,7 +98,7 @@ function createEdoTuning(cfg) {
     pitchFromSteps: s => mod(s, edo),
     pitchAt(coords, gens) {
       let s = 0;
-      for (let i = 0; i < coords.length; i++) s += coords[i] * gens[i];
+      for (let i = 0; i < coords.length; i++) if (coords[i]) s += coords[i] * gens[i];
       return mod(s, edo);
     },
     add: (a, b) => mod(a + b, edo),
@@ -219,7 +219,7 @@ export function createTuning(cfg) {
       return { text, value: r.value, via: r.via, ratio: null, error: err.message };
     }
   });
-  while (axes.length < 2) {
+  while (axes.length < 3) {
     const r = tuning.resolveAxis(fallback[axes.length]);
     axes.push({ text: fallback[axes.length], value: r.value, via: r.via, ratio: r.ratio || null, error: null });
   }

@@ -6,6 +6,7 @@ import { buildScene } from '../lattice/scene.js';
 import { drawScene, paletteFromCss } from '../render/draw.js';
 import { canvasPainter, svgPainter } from '../render/painter.js';
 import { PAPER_SIZES } from '../state/schema.js';
+import { getGeometry } from '../lattice/geometry.js';
 
 const JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
 const JSPDF_SRI = 'sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==';
@@ -42,13 +43,21 @@ function outputPixels(exp, frame) {
   return { w: Math.round(w * k), h: Math.round(h * k) };
 }
 
-/** View for the export: same centre point, spacing scaled from frame to output. */
-function exportView(state, frame, out, screen) {
+/** View for the export: same picture as inside the frame, scaled to the output size. */
+function exportView(state, frame, out, screen, dims) {
   const v = state.view;
   const k = out.w / frame.w;
-  // The frame centre may sit above the screen centre; shift the layout centre to match.
   const fcx = frame.x + frame.w / 2, fcy = frame.y + frame.h / 2;
   const dxPx = fcx - screen.width / 2, dyPx = fcy - screen.height / 2;
+  if (dims === 3) {
+    // 3D pans in screen-plane units: move the pan so the frame centre becomes the image centre.
+    const s = v.spacing3d;
+    return {
+      width: out.w, height: out.h, spacing: s * k, yaw: v.yaw, pitch: v.pitch, radius: v.radius,
+      panX: v.panX - dxPx / s, panY: v.panY + dyPx / s,
+    };
+  }
+  // The frame centre may sit above the screen centre; shift the layout centre to match.
   const th = (v.rotation || 0) * Math.PI / 180;
   const rx = dxPx / v.spacing, ry = -dyPx / v.spacing;
   const cx = v.cx + rx * Math.cos(th) + ry * Math.sin(th);
@@ -56,9 +65,9 @@ function exportView(state, frame, out, screen) {
   return { width: out.w, height: out.h, spacing: v.spacing * k, cx, cy, rotation: v.rotation };
 }
 
-export function captionFor(bundle, geometryNames) {
+export function captionFor(bundle, geometryNames, dims = 2) {
   const { tuning, axes } = bundle;
-  const parts = axes.slice(0, 2).map((a, i) => {
+  const parts = axes.slice(0, dims).map((a, i) => {
     if (tuning.domain === 'edo') {
       const v = ((a.value % tuning.edo) + tuning.edo) % tuning.edo;
       const src = /\//.test(a.text) ? ` (${a.text})` : '';
@@ -77,7 +86,7 @@ function paletteFor(exp) {
 function sceneFor(state, bundle, screen) {
   const frame = exportFrame(state.export, screen);
   const out = outputPixels(state.export, frame);
-  const view = exportView(state, frame, out, screen);
+  const view = exportView(state, frame, out, screen, getGeometry(state.view.geometry).dims);
   const scene = buildScene(state, bundle, view);
   return { scene, out, frame };
 }
@@ -86,7 +95,7 @@ function drawOpts(state, bundle, scene) {
   return {
     viewStyle: state.view,
     transparent: state.export.transparent,
-    caption: state.export.caption ? captionFor(bundle, scene.projector.geometry.axisNames) : '',
+    caption: state.export.caption ? captionFor(bundle, scene.projector.geometry.axisNames, scene.dims) : '',
   };
 }
 

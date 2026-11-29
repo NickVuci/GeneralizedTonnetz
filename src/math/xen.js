@@ -65,7 +65,7 @@ export function monzoOf(ratio) {
 /** Format a monzo as `[a b c⟩` (2.3.5… basis). */
 export function formatMonzo(ratio) {
   const { exponents } = monzoOf(ratio);
-  return `[${exponents.join(' ')}⟩`;
+  return `[${exponents.length ? exponents.join(' ') : '0'}⟩`;
 }
 
 export function oddLimitOf(ratio) {

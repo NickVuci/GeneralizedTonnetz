@@ -1,24 +1,45 @@
-// Lattice geometry: lattice coordinates (i, j) ↔ layout space ↔ screen pixels.
-// Layout space has y pointing up and one unit = one node spacing.
+// Lattice geometry: lattice coordinates (i, j[, k]) ↔ layout space ↔ screen pixels.
+// Layout space has y pointing up (and z out of the Tonnetz plane in 3D);
+// one unit = one node spacing. Coordinates are always [i, j, k]; in 2D k = 0.
 // Pure: no DOM.
 
 export const SQRT3_2 = Math.sqrt(3) / 2;
 
+// Edge colours are palette indices: 0–2 = the three generator axes, 3 = derived edges.
 export const GEOMETRIES = {
   triangular: {
-    id: 'triangular',
-    label: 'Triangular (Tonnetz)',
-    // → , ↗ ; the third direction ↘ is (1, -1)
-    basis: [[1, 0], [0.5, SQRT3_2]],
-    edges: [[1, 0], [0, 1], [1, -1]],
-    axisNames: ['→', '↗', '↘'],
+    id: 'triangular', label: 'Tonnetz', dims: 2,
+    basis: [[1, 0, 0], [0.5, SQRT3_2, 0], [0, 0, 1]],
+    edges: [[1, 0, 0], [0, 1, 0], [1, -1, 0]],
+    edgeColors: [0, 1, 2],
+    axisNames: ['→', '↗', '↑'],
+    derived: { name: '↘', from: [1, -1, 0] },
   },
   square: {
-    id: 'square',
-    label: 'Square',
-    basis: [[1, 0], [0, 1]],
-    edges: [[1, 0], [0, 1]],
-    axisNames: ['→', '↑'],
+    id: 'square', label: 'Square', dims: 2,
+    basis: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    edges: [[1, 0, 0], [0, 1, 0]],
+    edgeColors: [0, 1],
+    axisNames: ['→', '↑', '⊙'],
+    derived: null,
+  },
+  prismatic: {
+    id: 'prismatic', label: '3D prism', dims: 3,
+    // Tonnetz planes stacked along the third axis
+    basis: [[1, 0, 0], [0.5, SQRT3_2, 0], [0, 0, 1]],
+    edges: [[1, 0, 0], [0, 1, 0], [1, -1, 0], [0, 0, 1]],
+    edgeColors: [0, 1, 3, 2],
+    axisNames: ['→', '↗', '↑'],
+    derived: null,
+  },
+  tetrahedral: {
+    id: 'tetrahedral', label: '3D tetrahedral', dims: 3,
+    // all three generators at 60° to each other (from edoLatticeWebapp layout3d.js)
+    basis: [[1, 0, 0], [0.5, SQRT3_2, 0], [0.5, Math.sqrt(3) / 6, Math.sqrt(2 / 3)]],
+    edges: [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, -1, 0], [1, 0, -1], [0, 1, -1]],
+    edgeColors: [0, 1, 2, 3, 3, 3],
+    axisNames: ['→', '↗', '↑'],
+    derived: null,
   },
 };
 
@@ -26,12 +47,29 @@ export function getGeometry(id) {
   return GEOMETRIES[id] || GEOMETRIES.triangular;
 }
 
+export const coordId = c => `${c[0]},${c[1]},${c[2] || 0}`;
+
+function layoutOf(basis, i, j, k = 0) {
+  return {
+    x: i * basis[0][0] + j * basis[1][0] + k * basis[2][0],
+    y: i * basis[0][1] + j * basis[1][1] + k * basis[2][1],
+    z: i * basis[0][2] + j * basis[1][2] + k * basis[2][2],
+  };
+}
+
 /**
- * A view maps layout space to screen pixels.
- * view = { width, height, spacing (px per unit), cx, cy (layout point at screen centre), rotation (deg) }
+ * A projector maps lattice coordinates to the screen.
+ * 2D view: { width, height, spacing, cx, cy, rotation }
+ * 3D view adds: { yaw, pitch, panX, panY, radius } and uses perspective.
+ * project(c) → { x, y, depth, scale }: depth grows away from the viewer, scale is
+ * the perspective factor for sizes (1 in 2D).
  */
 export function createProjector(geometryId, view) {
   const g = getGeometry(geometryId);
+  return g.dims === 3 ? projector3D(g, view) : projector2D(g, view);
+}
+
+function projector2D(g, view) {
   const [[ax, ay], [bx, by]] = g.basis;
   const th = (view.rotation || 0) * Math.PI / 180;
   const cos = Math.cos(th), sin = Math.sin(th);
@@ -39,23 +77,20 @@ export function createProjector(geometryId, view) {
   const hw = view.width / 2, hh = view.height / 2;
   const det = ax * by - ay * bx;
 
-  function toLayout(i, j) {
-    return { x: i * ax + j * bx, y: i * ay + j * by };
-  }
+  const toLayout = (i, j, k = 0) => layoutOf(g.basis, i, j, k);
   function toScreen(i, j) {
-    const p = toLayout(i, j);
+    const p = layoutOf(g.basis, i, j, 0);
     const dx = p.x - view.cx, dy = p.y - view.cy;
     const rx = dx * cos - dy * sin, ry = dx * sin + dy * cos;
     return { x: hw + rx * s, y: hh - ry * s };
   }
-  /** Fractional lattice coordinates under a screen point. */
+  const project = c => ({ ...toScreen(c[0], c[1]), depth: 0, scale: 1 });
   function fromScreen(sx, sy) {
     const rx = (sx - hw) / s, ry = -(sy - hh) / s;
     const dx = rx * cos + ry * sin, dy = -rx * sin + ry * cos;
     const x = dx + view.cx, y = dy + view.cy;
     return { i: (x * by - y * bx) / det, j: (ax * y - ay * x) / det };
   }
-  /** Layout point under a screen point (for panning / zooming about the cursor). */
   function layoutFromScreen(sx, sy) {
     const rx = (sx - hw) / s, ry = -(sy - hh) / s;
     return { x: rx * cos + ry * sin + view.cx, y: -rx * sin + ry * cos + view.cy };
@@ -64,7 +99,6 @@ export function createProjector(geometryId, view) {
     const rx = dxPx / s, ry = -dyPx / s;
     return { x: rx * cos + ry * sin, y: -rx * sin + ry * cos };
   }
-  /** Integer coordinate range covering the screen plus a margin in px. */
   function visibleRange(marginPx = 0) {
     const pts = [
       fromScreen(-marginPx, -marginPx), fromScreen(view.width + marginPx, -marginPx),
@@ -75,7 +109,45 @@ export function createProjector(geometryId, view) {
       jMin: Math.floor(Math.min(...pts.map(p => p.j))), jMax: Math.ceil(Math.max(...pts.map(p => p.j))),
     };
   }
-  return { geometry: g, view, toLayout, toScreen, fromScreen, layoutFromScreen, screenDelta, visibleRange };
+  return { geometry: g, dims: 2, view, toLayout, toScreen, project, fromScreen, layoutFromScreen, screenDelta, visibleRange };
+}
+
+function projector3D(g, view) {
+  const yaw = (view.yaw ?? -30) * Math.PI / 180;
+  const pitch = (view.pitch ?? 25) * Math.PI / 180;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const s = view.spacing;
+  const hw = view.width / 2, hh = view.height / 2;
+  const R = Math.max(1, view.radius ?? 3);
+  // Centre the block on its centroid so it turns about its middle.
+  const centre = layoutOf(g.basis, 0, 0, 0);
+  // Camera distance in layout units: far enough for a gentle perspective.
+  const D = 4 * R + 8;
+
+  const toLayout = (i, j, k = 0) => layoutOf(g.basis, i, j, k);
+  function camera(p) {
+    const x = p.x - centre.x, y = p.y - centre.y, z = p.z - centre.z;
+    const x1 = x * cy - y * sy, y1 = x * sy + y * cy;
+    // camera looks along +y1 and down by `pitch` (view direction (0, cos p, −sin p)); z is up
+    const depth = y1 * cp - z * sp;
+    const up = z * cp + y1 * sp;
+    return { x: x1, up, depth };
+  }
+  function project(c) {
+    const q = camera(layoutOf(g.basis, c[0], c[1], c[2] || 0));
+    const f = D / (D + q.depth);
+    return {
+      x: hw + (q.x * f + (view.panX || 0)) * s,
+      y: hh - (q.up * f + (view.panY || 0)) * s,
+      depth: q.depth,
+      scale: f,
+    };
+  }
+  const toScreen = (i, j, k = 0) => project([i, j, k]);
+  function screenDelta(dxPx, dyPx) {
+    return { x: dxPx / s, y: -dyPx / s };
+  }
+  return { geometry: g, dims: 3, view, toLayout, toScreen, project, screenDelta, radius: Math.round(R) };
 }
 
 /** Barycentric point-in-triangle (from GT geometry.js). */
@@ -102,7 +174,7 @@ export function pointInPolygon(px, py, pts) {
   return inside;
 }
 
-/** Convex hull (monotone chain) of screen points, counter-clockwise. */
+/** Convex hull (monotone chain) of screen points. */
 export function convexHull(points) {
   const pts = [...points].sort((p, q) => p.x - q.x || p.y - q.y);
   if (pts.length <= 2) return pts;

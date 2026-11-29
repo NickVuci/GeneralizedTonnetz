@@ -51,6 +51,7 @@ test('exact reduction into the equave', () => {
 
 test('monzo and odd limit', () => {
   assert.equal(formatMonzo(parseRatio('81/80')), '[-4 4 -1⟩');
+  assert.equal(formatMonzo(parseRatio('1/1')), '[0⟩');
   assert.equal(oddLimitOf(parseRatio('81/80')), 81);
   assert.equal(oddLimitOf(parseRatio('7/4')), 7);
 });
@@ -104,7 +105,7 @@ test('MOS sizes and names', () => {
 // ── tunings ──
 test('EDO tuning resolves axes and pitches', () => {
   const { tuning, gens, axes } = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4'] });
-  assert.deepEqual(gens, [7, 4]);
+  assert.deepEqual(gens, [7, 4, 10]); // a missing third axis defaults to 7/4
   assert.equal(axes[0].error, null);
   assert.equal(tuning.pitchAt([1, 1], gens), 11);
   assert.equal(tuning.pitchAt([1, -1], gens), 3); // ↘ = 6/5 → 3\12
@@ -112,14 +113,14 @@ test('EDO tuning resolves axes and pitches', () => {
   assert.equal(tuning.label(7, 'ji'), '3/2');
   assert.match(tuning.describe(18 % 12), /6\\12/);
   const t31 = createTuning({ domain: 'edo', edo: 31, axes: ['18', '10\\31'] });
-  assert.deepEqual(t31.gens, [18, 10]);
+  assert.deepEqual(t31.gens.slice(0, 2), [18, 10]);
   assert.equal(t31.tuning.describe(18), '18\\31 · 696.77¢ · ≈ 3/2 (−5.18¢)');
 });
 
 test('EDO tuning reports a bad axis and falls back', () => {
   const { gens, axes } = createTuning({ domain: 'edo', edo: 12, axes: ['nonsense', '4'] });
   assert.ok(axes[0].error);
-  assert.deepEqual(gens, [7, 4]);
+  assert.deepEqual(gens.slice(0, 2), [7, 4]);
 });
 
 test('JI tuning is exact', () => {
@@ -182,9 +183,9 @@ test('toggling a repeated chord removes it from any equivalent position', () => 
 test('repeat expands to every visible node of the same pitch class', () => {
   const { tuning, gens } = createTuning({ domain: 'edo', edo: 12, axes: ['7', '4'] });
   const types = defaultChordTypes().map(t => ({ ...t, repeat: t.id === 'up' }));
-  const byKey = new Map([[0, [{ i: 0, j: 0 }, { i: 0, j: 3 }, { i: 4, j: -1 }]]]);
-  const res = new Map([['up', { offsets: [[0, 0], [1, 0], [0, 1]], error: null }]]);
-  const inst = expandPlacements([{ typeId: 'up', root: [0, 0] }], types, res, tuning, gens, byKey);
+  const byKey = new Map([[0, [{ c: [0, 0, 0] }, { c: [0, 3, 0] }, { c: [4, -1, 0] }]]]);
+  const res = new Map([['up', { offsets: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], error: null }]]);
+  const inst = expandPlacements([{ typeId: 'up', root: [0, 0, 0] }], types, res, tuning, gens, byKey);
   assert.equal(inst.length, 3);
 });
 
@@ -210,13 +211,13 @@ test('comma finder flags 81/80 and its inverse', () => {
 // ── scene ──
 test('scene builds nodes, edges and chord shapes', () => {
   const state = defaultState();
-  state.chords.placements = [{ typeId: 'up', root: [0, 0] }];
+  state.chords.placements = [{ typeId: 'up', root: [0, 0, 0] }];
   const bundle = createTuning(state.tuning);
   const scene = buildScene(state, bundle, { width: 600, height: 400, spacing: 60, cx: 0, cy: 0, rotation: 0 });
   assert.ok(scene.nodes.length > 50);
   assert.ok(scene.edges.length > scene.nodes.length);
   assert.equal(scene.chordShapes.length, 1);
-  const origin = scene.nodeIndex.get('0,0');
+  const origin = scene.nodeIndex.get('0,0,0');
   assert.equal(origin.x, 300);
   assert.equal(origin.y, 200);
   assert.equal(origin.isUnison, true);
@@ -227,7 +228,7 @@ test('sanitizeState repairs bad input', () => {
   const s = sanitizeState({ tuning: { domain: 'x', edo: 'abc', axes: [5] }, view: { spacing: 9999 }, chords: { placements: [{ typeId: 'up', root: [1.5, 0] }] } });
   assert.equal(s.tuning.domain, 'edo');
   assert.equal(s.tuning.edo, 12);
-  assert.deepEqual(s.tuning.axes, ['5', '5/4']);
+  assert.deepEqual(s.tuning.axes, ['5', '5/4', '7/4']);
   assert.equal(s.view.spacing, 400);
   assert.equal(s.chords.placements.length, 0);
 });
@@ -242,8 +243,8 @@ test('old Generalized Tonnetz states migrate with the same pitches', () => {
     scaleDegrees: '0,2,4,5,7,9,11', highlightZero: true,
   };
   const s = migrateLegacyTonnetz(legacy);
-  assert.deepEqual(s.tuning.axes, ['7', '4']);
-  assert.deepEqual(s.chords.placements, [{ typeId: 'up', root: [5, -3] }, { typeId: 'down', root: [1, -1] }]);
+  assert.deepEqual(s.tuning.axes, ['7', '4', '7/4']);
+  assert.deepEqual(s.chords.placements, [{ typeId: 'up', root: [5, -3, 0] }, { typeId: 'down', root: [1, -1, 0] }]);
   const { tuning, gens } = createTuning(s.tuning);
   // GT pitch was X·q + Z·r = 7·2 + 3·3 = 23 ≡ 11
   assert.equal(tuning.pitchAt([5, -3], gens), 11);
@@ -252,7 +253,7 @@ test('old Generalized Tonnetz states migrate with the same pitches', () => {
   assert.equal(s.scale.source, 'degrees');
   // Version 1 links stored → and ↘ only
   const v1 = migrateLegacyTonnetz({ version: 1, edo: 12, intervalX: 7, intervalZ: 3 });
-  assert.deepEqual(v1.tuning.axes, ['7', '4']);
+  assert.deepEqual(v1.tuning.axes.slice(0, 2), ['7', '4']);
 });
 
 test('share links round-trip and old links still load', async () => {
@@ -277,7 +278,62 @@ test('preset documents round-trip, and edoLatticeWebapp presets import', () => {
     state: { edo: 31, gen1: 18, gen2: 10, chordTypes: [{ name: 'maj', steps: [0, 10, 18], color: 0x44aaff }], placedChords: [{ typeName: 'maj', rootNodeId: '1,2' }] },
   }));
   assert.equal(edo.tuning.edo, 31);
-  assert.deepEqual(edo.tuning.axes, ['18', '10']);
-  assert.equal(edo.chords.types[0].pitches, '0 10 18');
-  assert.deepEqual(edo.chords.placements, [{ typeId: 'c1', root: [1, 2] }]);
+  assert.deepEqual(edo.tuning.axes, ['18', '10', '7/4']);
+  assert.equal(edo.chords.types.find(t => t.id === 'c1').pitches, '0 10 18');
+  assert.deepEqual(edo.chords.placements, [{ typeId: 'c1', root: [1, 2, 0] }]);
+});
+
+// ── 3D ──
+test('3D block: node count, centre and perspective', () => {
+  const state = defaultState();
+  state.view.geometry = 'tetrahedral';
+  state.view.radius = 2;
+  const bundle = createTuning({ domain: 'ji', axes: ['3/2', '5/4', '7/4'] });
+  const view = { width: 800, height: 600, spacing: 50, yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0 };
+  const scene = buildScene(state, bundle, view);
+  assert.equal(scene.dims, 3);
+  assert.equal(scene.nodes.length, 125);
+  const o = scene.nodeIndex.get('0,0,0');
+  assert.equal(o.x, 400);
+  assert.equal(o.y, 300);
+  assert.equal(o.scale, 1);
+  assert.equal(scene.nodeIndex.get('0,0,1').label, '7/4');
+  // tetrahedral: six edge directions, all of unit length in layout space
+  const geo = createProjector('tetrahedral', view);
+  for (const d of geo.geometry.edges) {
+    const l = geo.toLayout(...d);
+    near(Math.hypot(l.x, l.y, l.z), 1, 1e-9);
+  }
+  // looking down from above (pitch > 0), a note higher up is nearer the viewer
+  assert.ok(scene.nodeIndex.get('0,0,1').depth < o.depth);
+});
+
+test('3D tetrads: built-in shapes and typed chords agree', () => {
+  const geo = createProjector('prismatic', { width: 100, height: 100, spacing: 10, radius: 3 });
+  const sortK = a => a.map(o => o.join(',')).sort();
+  const { tuning, gens } = createTuning({ domain: 'ji', axes: ['3/2', '5/4', '7/4'] });
+  const types = [...defaultChordTypes(), { id: 'h', name: 'H', shape: '', pitches: '4:5:6:7' }];
+  const res3 = resolveChordTypes(types, tuning, gens, geo.toLayout, 3);
+  assert.deepEqual(sortK(res3.get('h').offsets), sortK(res3.get('otonal').offsets));
+  assert.deepEqual(res3.get('otonal').pitchLabels, ['1/1', '3/2', '5/4', '7/4']);
+  // utonal tetrad: 1/1, 4/3, 8/5, 8/7
+  assert.deepEqual(res3.get('utonal').pitchLabels, ['1/1', '4/3', '8/5', '8/7']);
+  // In 2D the tetrads are unavailable and 7/4 is off the plane.
+  const res2 = resolveChordTypes(types, tuning, gens, geo.toLayout, 2);
+  assert.equal(res2.get('otonal').needs3d, true);
+  assert.match(res2.get('h').error, /7\/4 is not on this lattice/);
+});
+
+test('3D in an EDO: the third axis maps through the patent val', () => {
+  const { gens } = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] });
+  assert.deepEqual(gens, [7, 4, 10]);
+  const t31 = createTuning({ domain: 'edo', edo: 31, axes: ['3/2', '5/4', '7/4'] });
+  assert.deepEqual(t31.gens, [18, 10, 25]);
+});
+
+test('3D placements survive sanitising; 2D roots gain k = 0', () => {
+  const s = sanitizeState({ chords: { types: defaultChordTypes(), placements: [{ typeId: 'otonal', root: [1, 2, 3] }, { typeId: 'up', root: [4, 5] }] } });
+  assert.deepEqual(s.chords.placements, [{ typeId: 'otonal', root: [1, 2, 3] }, { typeId: 'up', root: [4, 5, 0] }]);
+  const old = sanitizeState({ chords: { types: [{ id: 'up', name: 'Up', shape: 'up' }], placements: [] } });
+  assert.deepEqual(old.chords.types.map(t => t.shape), ['up', 'down', 'otonal', 'utonal']);
 });

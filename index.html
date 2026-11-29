@@ -68,9 +68,14 @@
           <input class="input mono" id="axis1" autocomplete="off" spellcheck="false">
           <div class="readout mono" id="axis1Readout"></div>
         </div>
+        <div class="field" id="axis2Field">
+          <label class="label" for="axis2"><span class="axis-name" data-axis-name="2">↑</span> axis <span class="muted">(3D)</span></label>
+          <input class="input mono" id="axis2" autocomplete="off" spellcheck="false">
+          <div class="readout mono" id="axis2Readout"></div>
+        </div>
         <div class="field" id="derivedField">
           <span class="label">↘ axis <span class="muted">(derived: → minus ↗)</span></span>
-          <div class="readout mono" id="axis2Readout"></div>
+          <div class="readout mono" id="derivedReadout"></div>
         </div>
         <p class="hint">Type <span class="mono">7</span>, <span class="mono">7\12</span>, <span class="mono">3/2</span> or <span class="mono">701.96¢</span>. In an EDO, ratios map to steps through the patent val.</p>
         <details class="advanced">
@@ -90,6 +95,25 @@
           <div class="segmented" role="radiogroup" aria-label="Layout">
             <button type="button" role="radio" data-geometry="triangular">Tonnetz</button>
             <button type="button" role="radio" data-geometry="square">Square</button>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="3D layout">
+            <button type="button" role="radio" data-geometry="prismatic">3D prism</button>
+            <button type="button" role="radio" data-geometry="tetrahedral">3D tetrahedral</button>
+          </div>
+        </div>
+        <div id="view3dGroup">
+          <p class="hint">Drag to turn the lattice. Shift-drag, right-drag or two fingers move it.</p>
+          <div class="field">
+            <label class="label" for="radiusInput">Size <span class="value mono" id="radiusValue"></span></label>
+            <input type="range" id="radiusInput" min="1" max="6" step="1">
+          </div>
+          <div class="field">
+            <label class="label" for="yawInput">Turn <span class="value mono" id="yawValue"></span></label>
+            <input type="range" id="yawInput" min="-180" max="180" step="1">
+          </div>
+          <div class="field">
+            <label class="label" for="pitchInput">Tilt <span class="value mono" id="pitchValue"></span></label>
+            <input type="range" id="pitchInput" min="-89" max="89" step="1">
           </div>
         </div>
         <div class="field">
@@ -111,7 +135,7 @@
           <label class="label" for="nodeSizeInput">Note size <span class="value mono" id="nodeSizeValue"></span></label>
           <input type="range" id="nodeSizeInput" min="0.08" max="0.48" step="0.01">
         </div>
-        <div class="field">
+        <div class="field" id="rotationField">
           <label class="label" for="rotationInput">Rotation <span class="value mono" id="rotationValue"></span></label>
           <input type="range" id="rotationInput" min="-180" max="180" step="1">
         </div>
