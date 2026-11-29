@@ -19,7 +19,7 @@ export function buildScene(state, bundle, view) {
 
   const scale = resolveScale(state.scale, tuning, axes.map(a => a.text));
   const isComma = commaTest(state.commas, tuning);
-  const labelFormat = state.view.labels?.[tuning.domain] || (tuning.domain === 'ji' ? 'ratio' : 'steps');
+  const labelFormat = state.view.labels?.[tuning.domain] || tuning.defaultLabel;
 
   const nodes = [];
   const nodeIndex = new Map();
@@ -38,7 +38,7 @@ export function buildScene(state, bundle, view) {
       label: tuning.label(pitch, labelFormat),
       isUnison: tuning.isUnison(pitch),
       inScale: scale.keys ? scale.keys.has(key) : null,
-      isComma: isComma ? isComma(pitch) : false,
+      isComma: isComma ? isComma(pitch, c) : false,
     };
     nodes.push(node);
     nodeIndex.set(node.id, node);

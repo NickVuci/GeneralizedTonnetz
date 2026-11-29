@@ -337,3 +337,82 @@ test('3D placements survive sanitising; 2D roots gain k = 0', () => {
   const old = sanitizeState({ chords: { types: [{ id: 'up', name: 'Up', shape: 'up' }], placements: [] } });
   assert.deepEqual(old.chords.types.map(t => t.shape), ['up', 'down', 'otonal', 'utonal']);
 });
+
+// ── temperaments ──
+import { TEMPERAMENTS, mapMonzo } from '../src/tuning/temperaments.js';
+import { monzoOf } from '../src/math/xen.js';
+import { findMOSCents } from '../src/math/mos.js';
+import { listCommas } from '../src/overlays/scale.js';
+
+test('every listed comma maps to the zero vector (xen-core verification rule)', () => {
+  for (const t of TEMPERAMENTS) {
+    for (const c of t.commas) assert.deepEqual(mapMonzo(t, monzoOf(parseRatio(c))).map(Math.abs), [0, 0], `${t.key} ${c}`);
+    // and the octave is a whole number of periods, no generators
+    assert.deepEqual(mapMonzo(t, monzoOf(parseRatio('2/1'))), [t.mapping[0][0], 0], t.key);
+  }
+});
+
+test('temperament mapping and tuned cents', () => {
+  const b = createTuning({ domain: 'temperament', temperament: 'meantone', axes: ['3/2', '5/4', '7/4'] });
+  const t = b.tuning;
+  assert.deepEqual(b.gens.slice(0, 2), [[0, 1], [-2, 4]]);
+  assert.ok(b.axes[2].error); // 7/4 is outside 2.3.5
+  near(t.cents(t.pitchAt([1, 0, 0], b.gens)), 696.6512);
+  near(t.cents(t.pitchAt([0, 1, 0], b.gens)), 4 * 696.6512 - 2400);
+  assert.equal(t.isUnison(t.pitchAt([4, -1, 0], b.gens)), true); // 81/80 vanishes
+  assert.equal(t.label(t.pitchAt([0, 1, 0], b.gens), 'gen'), '+4g');
+  assert.equal(t.label(t.pitchAt([0, 1, 0], b.gens), 'ji'), '5/4');
+  assert.equal(t.label(t.pitchAt([1, 1, 0], b.gens), 'ji'), '15/8');
+  assert.deepEqual(t.resolveAxis('4g').value, [0, 4]);
+  assert.deepEqual(t.resolveAxis('1p-2g').value, [1, -2]);
+  assert.throws(() => t.resolveAxis('700c'));
+  // custom generator
+  const b12 = createTuning({ domain: 'temperament', temperament: 'meantone', generator: 700, axes: ['3/2', '5/4'] });
+  near(b12.tuning.cents(b12.tuning.pitchAt([0, 1, 0], b12.gens)), 400);
+});
+
+test('pajara has a half-octave period', () => {
+  const b = createTuning({ domain: 'temperament', temperament: 'pajara7', axes: ['3/2', '7/4'] });
+  const t = b.tuning;
+  assert.equal(t.periods, 2);
+  near(t.cents(t.resolveInterval('7/5')), 600);
+  near(t.cents(t.resolveInterval('10/7')), 600);
+  assert.equal(t.key(t.resolveInterval('7/5')), t.key(t.resolveInterval('10/7'))); // 50/49 vanishes
+  near(t.cents(t.resolveInterval('3/2')), 600 + 107.3438);
+});
+
+test('MOS sizes from a generator in cents (xen-core MOS table, 4–22 notes)', () => {
+  const sizes = (g, p = 1) => findMOSCents(g, p, 22).filter(o => o.size >= 4).map(o => `${o.size}:${o.label}`);
+  assert.deepEqual(sizes(696.5784), ['5:2L 3s', '7:5L 2s', '12:7L 5s', '19:12L 7s']);
+  assert.deepEqual(sizes(380.6188), ['4:3L 1s', '7:3L 4s', '10:3L 7s', '13:3L 10s', '16:3L 13s', '19:3L 16s', '22:19L 3s']);
+  assert.deepEqual(sizes(271.5097), ['4:1L 3s', '5:4L 1s', '9:4L 5s', '13:9L 4s', '22:9L 13s']);
+  assert.deepEqual(sizes(163.6049), ['4:1L 3s', '5:1L 4s', '6:1L 5s', '7:1L 6s', '8:7L 1s', '15:7L 8s', '22:15L 7s']);
+  // 700¢ closes at 12 notes and never accepts the non-MOS 8-note chain
+  assert.ok(!findMOSCents(700, 1, 36).some(o => o.size === 8 || o.size > 12));
+});
+
+test('temperament MOS scale and its modes', () => {
+  const { tuning } = createTuning({ domain: 'temperament', temperament: 'meantone', axes: ['3/2', '5/4'] });
+  const r = resolveScale({ source: 'mos', mosSize: 7, mosRotation: 1 }, tuning, []);
+  assert.match(r.summary, /^5L 2s · generator 696\.65¢ · mode 2 of 7/);
+  assert.deepEqual(r.pitches.map(p => p.g), [-1, 0, 1, 2, 3, 4, 5]);
+});
+
+test('tempering view: vanishing commas in an EDO and a temperament', () => {
+  for (const [cfg, expect] of [
+    // 12-EDO also tempers out the schisma, which is smaller
+    [{ domain: 'edo', edo: 12, axes: ['3/2', '5/4'] }, '32805/32768'],
+    [{ domain: 'temperament', temperament: 'meantone', axes: ['3/2', '5/4'] }, '81/80'],
+    [{ domain: 'temperament', temperament: 'magic', axes: ['3/2', '5/4'] }, '3125/3072'],
+  ]) {
+    const state = defaultState();
+    state.tuning = { ...state.tuning, ...cfg };
+    state.commas.enabled = true;
+    const bundle = createTuning(state.tuning);
+    const scene = buildScene(state, bundle, { width: 1400, height: 1400, spacing: 40, cx: 0, cy: 0, rotation: 0 });
+    const commas = listCommas(scene.nodes, bundle.tuning, bundle.axes);
+    assert.ok(commas.length > 0, cfg.domain);
+    assert.equal(commas[0].ratio.toFractionString(), expect);
+    if (cfg.domain === 'edo') assert.ok(commas.some(c => c.ratio.toFractionString() === '81/80'));
+  }
+});

@@ -3,6 +3,7 @@
 // input degrades to defaults field by field instead of failing.
 
 import { defaultChordTypes, CHORD_PALETTE, BUILTIN_SHAPES } from '../overlays/chords.js';
+import { TEMPERAMENTS } from '../tuning/temperaments.js';
 
 export const STATE_VERSION = 1;
 export const SCHEMA_ID = 'generalized-tonnetz';
@@ -19,11 +20,11 @@ export const PAPER_SIZES = {
 export function defaultState() {
   return {
     v: STATE_VERSION,
-    tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] },
+    tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'], temperament: 'meantone', generator: null },
     view: {
       geometry: 'triangular', rotation: 0, spacing: 72, cx: 0, cy: 0,
       yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0, spacing3d: 84,
-      labels: { edo: 'steps', ji: 'ratio' },
+      labels: { edo: 'steps', ji: 'ratio', temperament: 'gen' },
       nodeStyle: 'circles', nodeSize: 0.26, showEdges: true, markUnison: true,
     },
     chords: { types: defaultChordTypes(), placements: [], active: 'any' },
@@ -96,10 +97,14 @@ export function sanitizeState(raw) {
   return {
     v: STATE_VERSION,
     tuning: {
-      domain: oneOf(t.domain, ['edo', 'ji'], d.tuning.domain),
+      domain: oneOf(t.domain, ['edo', 'ji', 'temperament'], d.tuning.domain),
       edo: intIn(t.edo, d.tuning.edo, 1, 311),
       equave: str(t.equave, d.tuning.equave, 20) || '2/1',
       axes,
+      temperament: oneOf(t.temperament, TEMPERAMENTS.map(x => x.key), 'meantone'),
+      // generator in cents; null means the catalog tuning
+      generator: t.generator === null || t.generator === undefined || t.generator === '' || !Number.isFinite(Number(t.generator))
+        ? null : numIn(t.generator, null, 0.001, 1199.999),
     },
     view: {
       geometry: oneOf(v.geometry, ['triangular', 'square', 'prismatic', 'tetrahedral'], d.view.geometry),
@@ -116,6 +121,7 @@ export function sanitizeState(raw) {
       labels: {
         edo: oneOf(labels.edo, ['steps', 'edo', 'cents', 'ji', 'none'], 'steps'),
         ji: oneOf(labels.ji, ['ratio', 'cents', 'monzo', 'decimal', 'none'], 'ratio'),
+        temperament: oneOf(labels.temperament, ['gen', 'ji', 'cents', 'none'], 'gen'),
       },
       nodeStyle: oneOf(v.nodeStyle, ['circles', 'labels'], 'circles'),
       nodeSize: numIn(v.nodeSize, d.view.nodeSize, 0.08, 0.48),

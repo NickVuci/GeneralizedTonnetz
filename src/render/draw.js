@@ -76,7 +76,8 @@ export function drawScene(p, scene, palette, opts = {}) {
     let dash = null;
     if (n.inScale) { fill = palette.blueSoft; stroke = palette.blue; }
     if (n.isComma) { fill = palette.burgundyWash; stroke = palette.burgundy; dash = [3, 3]; text = palette.burgundyInk; }
-    if (n.isUnison && vs.markUnison !== false) { fill = palette.gold; stroke = palette.gold; text = palette.onGold; dash = null; }
+    // a vanishing comma also sounds the unison: its comma styling wins
+    if (n.isUnison && !n.isComma && vs.markUnison !== false) { fill = palette.gold; stroke = palette.gold; text = palette.onGold; dash = null; }
     if (isSounding) { fill = palette.blue; stroke = palette.blue; text = palette.onBlue; dash = null; }
     // In 3D, fog fades the outline and label but the fill stays opaque so near notes hide far ones.
     const f = is3d ? fog(n.depth) : 1;

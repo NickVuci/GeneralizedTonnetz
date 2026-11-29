@@ -88,3 +88,47 @@ export function rotateScale(sortedPCs, rotation, edo) {
 export function getAllMOS(generator, edo) {
   return findMOSSizes(generator, edo).map(size => ({ size, ...getMOSScale(generator, edo, size) }));
 }
+
+/**
+ * MOS sizes of a generator given in cents, with `periods` periods per octave.
+ * Within one period the chain 0, g, 2g, … k−1 (reduced mod the period) is a MOS
+ * when it has exactly two step sizes (three-gap theorem); the octave scale is
+ * that pattern repeated `periods` times. Returns [{ size, perPeriod, label }].
+ * Step sizes closer than `tol` cents count as equal.
+ */
+export function findMOSCents(generatorCents, periods = 1, maxSize = 36, tol = 1e-6) {
+  const P = 1200 / periods;
+  const out = [];
+  for (let k = 2; k * periods <= maxSize; k++) {
+    const pts = [];
+    for (let j = 0; j < k; j++) pts.push(((j * generatorCents) % P + P) % P);
+    pts.sort((a, b) => a - b);
+    const steps = pts.map((x, i) => (i + 1 < k ? pts[i + 1] : pts[0] + P) - x);
+    if (steps.some(s => s < tol)) break; // the chain has closed: the generator divides the period
+    const sizes = [];
+    for (const s of steps) if (!sizes.some(z => Math.abs(z - s) < tol)) sizes.push(s);
+    if (sizes.length !== 2) continue;
+    // Two step sizes is not enough when the generator nearly closes (e.g. 700¢):
+    // also require every interval class to come in at most two sizes.
+    if (!myhillCents(pts, P, tol)) continue;
+    sizes.sort((a, b) => b - a);
+    const L = steps.filter(s => Math.abs(s - sizes[0]) < tol).length * periods;
+    const sm = steps.filter(s => Math.abs(s - sizes[1]) < tol).length * periods;
+    out.push({ size: k * periods, perPeriod: k, label: `${L}L ${sm}s` });
+  }
+  return out;
+}
+
+function myhillCents(pts, P, tol) {
+  const n = pts.length;
+  for (let d = 1; d < n; d++) {
+    const sizes = [];
+    for (let k = 0; k < n; k++) {
+      const e = k + d;
+      const v = e < n ? pts[e] - pts[k] : pts[e - n] + P - pts[k];
+      if (!sizes.some(z => Math.abs(z - v) < tol)) sizes.push(v);
+      if (sizes.length > 2) return false;
+    }
+  }
+  return true;
+}

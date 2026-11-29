@@ -67,15 +67,8 @@ function exportView(state, frame, out, screen, dims) {
 
 export function captionFor(bundle, geometryNames, dims = 2) {
   const { tuning, axes } = bundle;
-  const parts = axes.slice(0, dims).map((a, i) => {
-    if (tuning.domain === 'edo') {
-      const v = ((a.value % tuning.edo) + tuning.edo) % tuning.edo;
-      const src = /\//.test(a.text) ? ` (${a.text})` : '';
-      return `${geometryNames[i]} ${v}\\${tuning.edo}${src}`;
-    }
-    return `${geometryNames[i]} ${a.value.toFractionString()}`;
-  });
-  return `${tuning.domain === 'edo' ? tuning.name : 'Just intonation'} · ${parts.join(' · ')}`;
+  const parts = axes.slice(0, dims).map((a, i) => `${geometryNames[i]} ${tuning.axisCaption(a)}`);
+  return `${tuning.shortName} · ${parts.join(' · ')}`;
 }
 
 function paletteFor(exp) {
@@ -148,6 +141,7 @@ export function download(blob, filename) {
 
 export function fileStem(bundle) {
   const t = bundle.tuning;
-  const axes = bundle.axes.slice(0, 2).map(a => (t.domain === 'edo' ? String(((a.value % t.edo) + t.edo) % t.edo) : a.value.toFractionString().replace('/', '-'))).join('_');
-  return `tonnetz-${t.domain === 'edo' ? `${t.edo}edo` : 'ji'}-${axes}`;
+  const axes = bundle.axes.slice(0, 2).map(a => t.axisSlug(a)).join('_');
+  const name = t.domain === 'edo' ? `${t.edo}edo` : t.domain === 'ji' ? 'ji' : t.temperament.key;
+  return `tonnetz-${name}-${axes}`;
 }

@@ -1,15 +1,18 @@
 // Tuning domains. A tuning turns lattice coordinates into pitches and pitches
-// into labels. Two domains share one interface:
-//   EDO  – a pitch is an integer step class 0 … edo-1 (exact)
-//   JI   – a pitch is an exact ratio reduced into [1/1, equave)
+// into labels. Three domains share one interface:
+//   EDO          – a pitch is an integer step class 0 … edo-1 (exact)
+//   JI           – a pitch is an exact ratio reduced into [1/1, equave)
+//   temperament  – a rank-2 temperament: a pitch class is a generator count g
+//                  plus a period index m (0 … periods per octave − 1)
 // Pure: no DOM.
 
 import {
   parseInterval, parseRatio, centsOf, powRatio, reduceToEquave, mapRatioToSteps,
   formatMonzo, oddLimitOf, primeLimitOf, nearestJi, decimalOf, formatCents,
-  formatSignedCents, ONE, OCTAVE,
+  formatSignedCents, ONE, OCTAVE, monzoOf, jiSetWithinOddLimit,
 } from '../math/xen.js';
 import { mod } from '../math/mos.js';
+import { getTemperament, periodsPerOctave, mapMonzo, formatVal } from './temperaments.js';
 
 export const LABEL_FORMATS = {
   edo: [
@@ -26,9 +29,15 @@ export const LABEL_FORMATS = {
     { id: 'decimal', label: 'Decimal' },
     { id: 'none', label: 'None' },
   ],
+  temperament: [
+    { id: 'gen', label: 'Generators' },
+    { id: 'ji', label: 'JI it stands for' },
+    { id: 'cents', label: 'Cents' },
+    { id: 'none', label: 'None' },
+  ],
 };
 
-export const DEFAULT_LABEL_FORMAT = { edo: 'steps', ji: 'ratio' };
+export const DEFAULT_LABEL_FORMAT = { edo: 'steps', ji: 'ratio', temperament: 'gen' };
 
 function parseEquave(text) {
   try {
@@ -129,6 +138,12 @@ function createEdoTuning(cfg) {
     isUnison: p => p === 0,
     /** Every pitch class, for scale pickers. */
     allPitches: () => Array.from({ length: edo }, (_, i) => i),
+    defaultLabel: 'steps',
+    shortName: name,
+    subAxis: (a, b) => a - b,
+    axisCaption: a => `${mod(a.value, edo)}\\${edo}${/\//.test(a.text || '') ? ` (${a.text})` : ''}`,
+    axisSlug: a => String(mod(a.value, edo)),
+    ratioTextOfAxis: v => nearestJiOfStep(mod(v, edo))?.ratio.toFractionString() || '',
   };
 }
 
@@ -199,6 +214,117 @@ function createJiTuning(cfg) {
     frequency: (p, baseHz) => baseHz * 2 ** (centsOf(p) / 1200),
     isUnison: p => p.cmp(ONE) === 0,
     allPitches: () => null,
+    defaultLabel: 'ratio',
+    shortName: 'Just intonation',
+    subAxis: (a, b) => a.div(b),
+    axisCaption: a => a.value.toFractionString(),
+    axisSlug: a => a.value.toFractionString().replace('/', '-'),
+    ratioTextOfAxis: v => v.toFractionString(),
+  };
+}
+
+// ── Temperament ────────────────────────────────────────────────────────────
+
+const GEN_TOKENS = /^\s*(?:[+-]?\s*\d+\s*[pg]\s*)+$/i;
+
+function createTemperamentTuning(cfg) {
+  const t = getTemperament(cfg.temperament);
+  const n = periodsPerOctave(t);
+  const P = 1200 / n;
+  const custom = cfg.generator === null || cfg.generator === undefined || cfg.generator === '' ? NaN : Number(cfg.generator);
+  const G = Number.isFinite(custom) && custom > 0 && custom < 1200 ? custom : t.generator;
+  const fromVec = v => ({ g: v[1], m: mod(v[0], n) });
+  const centsOfClass = pc => mod(pc.m * P + pc.g * G, 1200);
+  const key = pc => `${pc.g}:${pc.m}`;
+
+  // The simplest 15-odd-limit ratio each pitch class stands for (lowest odd limit,
+  // then the smallest tempering error). Ratios outside the subgroup are skipped.
+  const jiByKey = new Map();
+  for (const item of jiSetWithinOddLimit(15)) {
+    if (item.ratio.cmp(OCTAVE) >= 0) continue;
+    let pc;
+    try { pc = fromVec(mapMonzo(t, monzoOf(item.ratio))); } catch { continue; }
+    const k = key(pc);
+    const ol = oddLimitOf(item.ratio);
+    const err = Math.abs(centsOfClass(pc) - item.cents);
+    const prev = jiByKey.get(k);
+    if (!prev || ol < prev.ol || (ol === prev.ol && err < prev.err)) jiByKey.set(k, { ratio: item.ratio, ol, err, just: item.cents });
+  }
+
+  function genLabel(pc) {
+    const g = pc.g === 0 ? '0' : `${pc.g > 0 ? '+' : '−'}${Math.abs(pc.g)}g`;
+    return n > 1 && pc.m ? `${g}+${pc.m}P` : g;
+  }
+
+  /** Text → [periods, generators]: a ratio, or generator/period counts like "4g", "1p-2g". */
+  function resolveVec(text) {
+    const tt = String(text ?? '').trim();
+    if (GEN_TOKENS.test(tt)) {
+      let p = 0, g = 0;
+      for (const m of tt.replace(/\s+/g, '').matchAll(/([+-]?\d+)([pg])/gi)) {
+        if (m[2].toLowerCase() === 'p') p += Number(m[1]); else g += Number(m[1]);
+      }
+      return { vec: [p, g], ratio: null };
+    }
+    const parsed = parseInterval(tt, { domain: 'ji' });
+    if (parsed.kind !== 'ratio') throw new Error(`${t.name} takes ratios or generator counts, such as 5/4 or 4g`);
+    return { vec: mapMonzo(t, monzoOf(parsed.ratio)), ratio: parsed.ratio };
+  }
+
+  function describe(pc) {
+    const ji = jiByKey.get(key(pc));
+    const c = centsOfClass(pc);
+    const jiPart = ji ? ` · ${ji.ratio.toFractionString()} (${formatSignedCents(c - ji.just)})` : '';
+    return `${genLabel(pc)} · ${formatCents(c)}${jiPart}`;
+  }
+
+  return {
+    domain: 'temperament',
+    name: t.name,
+    edo: null,
+    equave: OCTAVE,
+    equaveCents: 1200,
+    unison: { g: 0, m: 0 },
+    temperament: t,
+    periods: n,
+    periodCents: P,
+    generatorCents: G,
+    info: `${t.basis.join('.')} · ${t.mapping.map(formatVal).join(' ')} · tempers out ${t.commas.join(', ')}`,
+    pitchAt(coords, gens) {
+      let p = 0, g = 0;
+      for (let i = 0; i < coords.length; i++) if (coords[i]) { p += coords[i] * gens[i][0]; g += coords[i] * gens[i][1]; }
+      return fromVec([p, g]);
+    },
+    add: (a, b) => ({ g: a.g + b.g, m: mod(a.m + b.m, n) }),
+    sub: (a, b) => ({ g: a.g - b.g, m: mod(a.m - b.m, n) }),
+    key,
+    cents: centsOfClass,
+    resolveAxis(text) {
+      const r = resolveVec(text);
+      return { value: r.vec, via: r.ratio ? `${r.ratio.toFractionString()} by the mapping` : 'generator count', ratio: r.ratio };
+    },
+    resolveInterval(text) {
+      return fromVec(resolveVec(text).vec);
+    },
+    label(pc, format) {
+      switch (format) {
+        case 'none': return '';
+        case 'cents': return centsOfClass(pc).toFixed(0);
+        case 'ji': return jiByKey.get(key(pc))?.ratio.toFractionString() ?? '';
+        default: return genLabel(pc);
+      }
+    },
+    describe,
+    describeAxis: v => describe(fromVec(v)),
+    frequency: (pc, baseHz) => baseHz * 2 ** (centsOfClass(pc) / 1200),
+    isUnison: pc => pc.g === 0 && pc.m === 0,
+    allPitches: () => null,
+    defaultLabel: 'gen',
+    shortName: t.name,
+    subAxis: (a, b) => [a[0] - b[0], a[1] - b[1]],
+    axisCaption: a => (a.ratio ? `${a.ratio.toFractionString()} (${genLabel(fromVec(a.value))})` : genLabel(fromVec(a.value))),
+    axisSlug: a => `${a.value[0]}p${a.value[1]}g`.replace(/-/g, 'm'),
+    ratioTextOfAxis: v => jiByKey.get(key(fromVec(v)))?.ratio.toFractionString() || '',
   };
 }
 
@@ -208,19 +334,25 @@ function createJiTuning(cfg) {
  * parse fall back to a safe default and carry an error message for the UI.
  */
 export function createTuning(cfg) {
-  const tuning = cfg.domain === 'ji' ? createJiTuning(cfg) : createEdoTuning(cfg);
-  const fallback = tuning.domain === 'ji' ? ['3/2', '5/4', '7/4'] : ['3/2', '5/4', '7/4'];
+  const tuning = cfg.domain === 'ji' ? createJiTuning(cfg)
+    : cfg.domain === 'temperament' ? createTemperamentTuning(cfg)
+      : createEdoTuning(cfg);
+  const fallback = ['3/2', '5/4', '7/4'];
+  // A fallback can itself fail (7/4 in a 5-limit temperament); the last resort is one generator.
+  const resolveFallback = i => {
+    try { return tuning.resolveAxis(fallback[i]); } catch { return tuning.resolveAxis(tuning.domain === 'temperament' ? '1g' : '3/2'); }
+  };
   const axes = (cfg.axes || []).slice(0, 3).map((text, i) => {
     try {
       const r = tuning.resolveAxis(text);
       return { text, value: r.value, via: r.via, ratio: r.ratio || null, error: null };
     } catch (err) {
-      const r = tuning.resolveAxis(fallback[i]);
+      const r = resolveFallback(i);
       return { text, value: r.value, via: r.via, ratio: null, error: err.message };
     }
   });
   while (axes.length < 3) {
-    const r = tuning.resolveAxis(fallback[axes.length]);
+    const r = resolveFallback(axes.length);
     axes.push({ text: fallback[axes.length], value: r.value, via: r.via, ratio: r.ratio || null, error: null });
   }
   return { tuning, gens: axes.map(a => a.value), axes };

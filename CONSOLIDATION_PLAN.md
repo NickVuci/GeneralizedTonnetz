@@ -236,5 +236,14 @@ come from edoLatticeWebapp's layout3d.js. The otonal and utonal tetrads replace 
 dom7/min7 templates, typed chords search the 3D block for the nearest voicing, and
 edoLatticeWebapp 3D presets import.
 
-Still to do: phase 7 (temperament domain, tempering view), and archiving
-edoLatticeWebapp and JI-Lattice once the branch is live.
+Phase 7 is done too. The temperament domain covers the core rank-2 set, with
+values from the xen-core table. xen-tune-core's `temperament/*` modules are
+still stubs, so the catalog lives in `src/tuning/temperaments.js` until they are
+ported, and it should move into the library then. Pitch classes are (generator
+count, period index), so pajara's half-octave period works. MOS scales come from
+the generator in cents, checked against the xen-core MOS table. The tempering
+view marks the notes that vanish to the unison in EDOs and temperaments, and
+lists them as JI commas.
+
+Still to do: archiving edoLatticeWebapp and JI-Lattice once the branch is live,
+and moving the temperament catalog into xen-tune-core.

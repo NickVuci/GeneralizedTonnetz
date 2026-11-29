@@ -10,6 +10,13 @@ See `CONSOLIDATION_PLAN.md` for the review and the plan behind it.
 - **Two tuning domains, one lattice.** EDO (any divisions of any equave) or just
   intonation (exact ratios). Switching keeps the axes, so a 3/2 × 5/4 JI lattice
   becomes the same lattice tempered into 12, 19 or 31 equal steps.
+- **Temperaments.** The core rank-2 set: meantone, septimal meantone, superpyth,
+  mavila, porcupine (5- and 7-limit), magic (5- and 7-limit), pajara, orwell and
+  miracle. Axes are ratios mapped through the temperament (or counts such as `4g`
+  or `1p`). Notes are labelled by generator count, by the simplest
+  15-odd-limit ratio they stand for, or in cents. The generator can be retuned
+  from its catalog value. Mappings, commas and tunings come from the xen-core
+  reference table, and a test checks that every listed comma maps to zero.
 - **Axes that take any interval.** Type `7`, `7\12`, `3/2` or `701.96¢`. In an EDO,
   ratios map to steps through the patent val, and each axis shows
   `7\12 · 700.00¢ · ≈ 3/2 (−1.96¢)`. On the Tonnetz the third direction (↘) is
@@ -28,11 +35,15 @@ See `CONSOLIDATION_PLAN.md` for the review and the plan behind it.
   chord you type as steps (`0 4 7`), an otonal ratio (`4:5:6`) or ratios
   (`1/1 6/5 3/2`). Click inside a chord's shape to place or remove it. *Repeat*
   draws it at every position with the same pitch.
-- **Scales.** Typed degrees, MOS (named `xL ys`, with modes) or an odd-limit set;
+- **Scales.** Typed degrees, MOS (named `xL ys`, with modes; in a temperament
+  from its generator in cents, up to 36 notes) or an odd-limit set;
   highlight, dim or hide the rest. *Place the chord on every root in the scale*
   fills in every chord that fits the scale.
 - **Commas.** In JI, find every ratio within a cents window (and its inversion),
-  listed smallest first and drawn in burgundy dashed rings.
+  listed smallest first and drawn in burgundy dashed rings. In an EDO or a
+  temperament the same switch shows the *tempering view*: every note that sounds
+  the unison is marked, and listed as the JI comma it stands for (81/80 in
+  meantone, 3125/3072 in magic; the schisma and 81/80 in 12-EDO).
 - **Sound.** Click a note or place a chord to hear it, from a configurable 1/1.
 - **Share and export.** Copy a link (compressed state in the URL), save or open a
   JSON preset, and export PNG, vector SVG or PDF at A4/A3/Letter/Legal/Square
@@ -74,7 +85,8 @@ vendor/               xen-tune-core browser bundle (see xen-tune-core.VERSION)
 src/math/xen.js       adapter over xen-tune-core: parsing, exact ratios, monzos,
                       patent vals, odd-limit sets, nearest JI
 src/math/mos.js       MOS in an EDO on integer steps
-src/tuning/           EDO and JI domains behind one interface
+src/tuning/           EDO, JI and temperament domains behind one interface;
+                      temperaments.js is the rank-2 catalog
 src/lattice/          geometry (coordinates ↔ screen, hit tests) and the scene model
 src/overlays/         chords, scales and the comma finder
 src/render/           drawing code and two painters (canvas, SVG)
@@ -95,7 +107,9 @@ time it is used. PNG and SVG need nothing from the network.
 
 ## Not yet included
 
-- A temperament domain (meantone, magic, porcupine and so on).
+- Temperaments outside the core set (the xen-core catalog has 46). Each needs
+  only one line in `src/tuning/temperaments.js`.
+- Higher-rank temperaments (rank 3 and up).
 
 ## License
 

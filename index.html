@@ -47,12 +47,24 @@
           <span class="label">Domain</span>
           <div class="segmented" role="radiogroup" aria-label="Domain">
             <button type="button" role="radio" data-domain="edo">EDO</button>
-            <button type="button" role="radio" data-domain="ji">Just intonation</button>
+            <button type="button" role="radio" data-domain="ji">JI</button>
+            <button type="button" role="radio" data-domain="temperament">Temperament</button>
           </div>
         </div>
         <div class="field" id="edoField">
           <label class="label" for="edoInput">Divisions of the equave</label>
           <input class="input mono" type="number" id="edoInput" min="1" max="311" step="1" inputmode="numeric">
+        </div>
+        <div id="temperamentField">
+          <div class="field">
+            <label class="label" for="temperamentSelect">Temperament</label>
+            <select class="input" id="temperamentSelect"></select>
+          </div>
+          <div class="field">
+            <label class="label" for="generatorInput">Generator (¢) <button type="button" class="link-btn value" id="generatorResetBtn">Catalog tuning</button></label>
+            <input class="input mono" type="number" id="generatorInput" min="0.001" max="1199.999" step="0.0001">
+            <div class="readout mono" id="temperamentReadout"></div>
+          </div>
         </div>
         <div class="field">
           <label class="label" for="presetSelect">Preset</label>
@@ -77,8 +89,8 @@
           <span class="label">↘ axis <span class="muted">(derived: → minus ↗)</span></span>
           <div class="readout mono" id="derivedReadout"></div>
         </div>
-        <p class="hint">Type <span class="mono">7</span>, <span class="mono">7\12</span>, <span class="mono">3/2</span> or <span class="mono">701.96¢</span>. In an EDO, ratios map to steps through the patent val.</p>
-        <details class="advanced">
+        <p class="hint" id="axisHint"></p>
+        <details class="advanced" id="equaveDetails">
           <summary>Equave</summary>
           <div class="field">
             <label class="label" for="equaveInput">Equave ratio</label>
@@ -193,7 +205,7 @@
           <textarea class="input mono" id="scaleDegreesInput" rows="2" spellcheck="false" placeholder="0 2 4 5 7 9 11  or  1/1 9/8 5/4 4/3 3/2 5/3 15/8"></textarea>
         </div>
         <div data-scale-src="mos">
-          <div class="field">
+          <div class="field" id="mosGeneratorField">
             <label class="label" for="mosGeneratorInput">Generator</label>
             <input class="input mono" id="mosGeneratorInput" spellcheck="false" autocomplete="off">
           </div>
@@ -223,16 +235,18 @@
 
         <h3 class="panel-subtitle">Commas</h3>
         <div id="commaSection">
-          <label class="check"><input type="checkbox" id="commaEnabled"> Find commas</label>
+          <label class="check"><input type="checkbox" id="commaEnabled"> <span id="commaEnabledLabel">Find commas</span></label>
+          <div id="commaRange">
           <div class="row2">
             <div class="field"><label class="label" for="commaMin">From (¢)</label><input class="input mono" type="number" id="commaMin" min="0" max="600" step="0.1"></div>
             <div class="field"><label class="label" for="commaMax">To (¢)</label><input class="input mono" type="number" id="commaMax" min="0" max="600" step="0.1"></div>
           </div>
           <label class="check"><input type="checkbox" id="commaInverse"> Include inversions (just below the equave)</label>
+          </div>
           <label class="check"><input type="checkbox" id="commaHide"> Hide other notes</label>
           <ol class="comma-list mono" id="commaList"></ol>
         </div>
-        <p class="hint" id="commaEdoHint">Commas are found in just intonation. Switch the domain to JI to search the lattice.</p>
+        <p class="hint" id="commaEdoHint">Marks every note that sounds the same as 1/1: the commas this tuning tempers out along these axes.</p>
       </section>
 
       <!-- Share -->

@@ -13,6 +13,7 @@ import {
 } from './state/share.js';
 import { CHORD_PALETTE, togglePlacement, rootsInScale, BUILTIN_SHAPES } from './overlays/chords.js';
 import { SCALE_SOURCES, mosOptions, listCommas } from './overlays/scale.js';
+import { TEMPERAMENTS, getTemperament, periodCents } from './tuning/temperaments.js';
 import { getGeometry, coordId } from './lattice/geometry.js';
 import { playFrequencies } from './audio/audio.js';
 import { mod } from './math/mos.js';
@@ -34,6 +35,15 @@ const PRESETS = [
   { group: '3D', label: '7-limit JI · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
   { group: '3D', label: '7-limit JI · 3/2 × 5/4 × 7/4, prism', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, geometry: 'prismatic' },
   { group: '3D', label: '11-limit JI · 3/2 × 7/4 × 11/8, tetrahedral', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '7/4', '11/8'] }, geometry: 'tetrahedral' },
+  { group: 'Temperament', label: 'Meantone · 3/2 × 5/4', tuning: { domain: 'temperament', temperament: 'meantone', generator: null, axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'Temperament', label: 'Septimal meantone · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'temperament', temperament: 'septimal', generator: null, axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
+  { group: 'Temperament', label: 'Superpyth · 3/2 × 7/4', tuning: { domain: 'temperament', temperament: 'superpyth', generator: null, axes: ['3/2', '7/4', '5/4'] } },
+  { group: 'Temperament', label: 'Mavila · 3/2 × 5/4', tuning: { domain: 'temperament', temperament: 'mavila', generator: null, axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'Temperament', label: 'Porcupine · 3/2 × 5/4', tuning: { domain: 'temperament', temperament: 'porcupine', generator: null, axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'Temperament', label: 'Magic · 3/2 × 5/4', tuning: { domain: 'temperament', temperament: 'magic', generator: null, axes: ['3/2', '5/4', '7/4'] } },
+  { group: 'Temperament', label: 'Pajara · 3/2 × 7/4', tuning: { domain: 'temperament', temperament: 'pajara7', generator: null, axes: ['3/2', '7/4', '5/4'] } },
+  { group: 'Temperament', label: 'Orwell · 3/2 × 7/4', tuning: { domain: 'temperament', temperament: 'orwell', generator: null, axes: ['3/2', '7/4', '5/4'] } },
+  { group: 'Temperament', label: 'Miracle · 3/2 × 5/4 × 7/4, tetrahedral', tuning: { domain: 'temperament', temperament: 'miracle7', generator: null, axes: ['3/2', '5/4', '7/4'] }, geometry: 'tetrahedral' },
   { group: 'Just intonation', label: '5-limit · 3/2 × 5/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'] } },
   { group: 'Just intonation', label: '2.3.7 · 3/2 × 7/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['3/2', '7/4', '5/4'] } },
   { group: 'Just intonation', label: '2.5.7 · 5/4 × 7/4', tuning: { domain: 'ji', edo: 12, equave: '2/1', axes: ['5/4', '7/4', '3/2'] } },
@@ -81,7 +91,9 @@ function applyUrlParams(state) {
   if (params.has('axes')) params.get('axes').split(',').slice(0, 3).forEach((a, k) => { s.tuning.axes[k] = a; });
   if (params.has('radius')) s.view.radius = Number(params.get('radius'));
   if (params.has('geometry')) s.view.geometry = params.get('geometry');
-  if (params.has('labels')) s.view.labels[s.tuning.domain === 'ji' ? 'ji' : 'edo'] = params.get('labels');
+  if (params.has('temperament')) s.tuning.temperament = params.get('temperament');
+  if (params.has('generator')) s.tuning.generator = Number(params.get('generator'));
+  if (params.has('labels')) s.view.labels[s.tuning.domain] = params.get('labels');
   if (params.has('scale')) { s.scale.source = 'degrees'; s.scale.degrees = params.get('scale').replace(/,/g, ' '); }
   return sanitizeState(s);
 }
@@ -181,10 +193,7 @@ function updateStatus() {
   const geo = getGeometry(store.get().view.geometry);
   let text = captionFor(b, geo.axisNames, geo.dims);
   if (geo.id === 'triangular') {
-    const d = b.tuning.domain === 'edo'
-      ? `${mod(b.gens[0] - b.gens[1], b.tuning.edo)}\\${b.tuning.edo}`
-      : b.tuning.sub(b.gens[0], b.gens[1]).toFractionString();
-    text += ` · ↘ ${d}`;
+    text += ` · ↘ ${b.tuning.axisCaption({ value: b.tuning.subAxis(b.gens[0], b.gens[1]), text: '', ratio: null })}`;
   }
   $('statusLine').textContent = text;
 }
@@ -195,7 +204,9 @@ function updateInspector() {
   const target = ui.hover || (ui.selected && scene?.nodeIndex.get(ui.selected)) || null;
   const main = $('inspectorMain'), sub = $('inspectorSub');
   if (!target) {
-    main.textContent = b.tuning.domain === 'edo' ? `${b.tuning.name}` : 'Just intonation';
+    main.textContent = b.tuning.domain === 'temperament'
+      ? `${b.tuning.name} · tempers out ${b.tuning.temperament.commas.join(', ')}`
+      : b.tuning.shortName;
     sub.textContent = ui.mode === 'place'
       ? `Click inside a shape to place a chord. ${scene?.dims === 3 ? 'Drag to turn, Shift-drag to move' : 'Drag to move'}, scroll to zoom.`
       : `Click a note to hear it. ${scene?.dims === 3 ? 'Drag to turn, Shift-drag to move' : 'Drag to move'}, scroll to zoom.`;
@@ -271,10 +282,9 @@ bindSegmented('domain', domain => {
   if (s.tuning.domain === domain) return;
   const b = getBundle();
   store.update(st => {
-    if (domain === 'ji') {
-      // Bare step counts mean nothing in JI: use the nearest 15-odd-limit ratio.
-      st.tuning.axes = st.tuning.axes.map((text, i) => (/[/:]/.test(text) ? text : (b.tuning.label(mod(b.gens[i], b.tuning.edo), 'ji') || '3/2')));
-    }
+    // Ratios carry across domains. Step or generator counts do not: replace them
+    // with the ratio they stand for (nearest 15-odd-limit in an EDO).
+    st.tuning.axes = st.tuning.axes.map((text, i) => (/[/:]/.test(text) ? text : (b.tuning.ratioTextOfAxis(b.gens[i]) || ['3/2', '5/4', '7/4'][i])));
     st.tuning.domain = domain; // placed chords keep their coordinates
   });
 });
@@ -286,17 +296,24 @@ $('edoInput').addEventListener('input', e => {
 for (const k of [0, 1, 2]) {
   $(`axis${k}`).addEventListener('input', e => store.update(s => { s.tuning.axes[k] = e.target.value; }));
 }
+$('temperamentSelect').innerHTML = TEMPERAMENTS.map(t => `<option value="${t.key}">${t.name}</option>`).join('');
+$('temperamentSelect').addEventListener('change', e => store.update(s => { s.tuning.temperament = e.target.value; s.tuning.generator = null; }));
+$('generatorInput').addEventListener('change', e => {
+  const v = e.target.value.trim();
+  store.update(s => { s.tuning.generator = v === '' ? null : Number(v); });
+});
+$('generatorResetBtn').addEventListener('click', () => store.update(s => { s.tuning.generator = null; }));
 $('equaveInput').addEventListener('change', e => store.update(s => { s.tuning.equave = e.target.value.trim() || '2/1'; }));
 
 const presetSelect = $('presetSelect');
 presetSelect.innerHTML = '<option value="">Choose a preset…</option>' +
-  ['EDO', 'Just intonation', '3D'].map(g => `<optgroup label="${g}">${PRESETS.map((p, k) => (p.group === g ? `<option value="${k}">${p.label}</option>` : '')).join('')}</optgroup>`).join('');
+  ['EDO', 'Just intonation', 'Temperament', '3D'].map(g => `<optgroup label="${g}">${PRESETS.map((p, k) => (p.group === g ? `<option value="${k}">${p.label}</option>` : '')).join('')}</optgroup>`).join('');
 presetSelect.addEventListener('change', () => {
   const p = PRESETS[Number(presetSelect.value)];
   presetSelect.value = '';
   if (!p) return;
   store.update(s => {
-    s.tuning = structuredClone(p.tuning);
+    s.tuning = { ...s.tuning, ...structuredClone(p.tuning) };
     if (p.geometry) s.view.geometry = p.geometry;
     else if (getGeometry(s.view.geometry).dims === 3) s.view.geometry = 'triangular';
   });
@@ -419,7 +436,7 @@ function renderChordList() {
     const rep = document.createElement('label');
     rep.className = 'check';
     rep.innerHTML = `<input type="checkbox" data-field="repeat"${t.repeat ? ' checked' : ''}> Repeat`;
-    rep.title = b.tuning.domain === 'edo' ? 'Draw at every position with the same pitch class' : 'Draw at every position with the same ratio';
+    rep.title = b.tuning.domain === 'ji' ? 'Draw at every position with the same ratio' : 'Draw at every position with the same pitch class';
     const use = document.createElement('button');
     use.type = 'button'; use.className = 'link-btn'; use.dataset.act = 'use'; use.textContent = s.chords.active === t.id ? 'Placing' : 'Place';
     const clr = document.createElement('button');
@@ -465,7 +482,7 @@ $('fillChordsBtn').addEventListener('click', () => {
     const existing = new Set(st.chords.placements.filter(p => p.typeId === type.id).map(p => keyOf(p.root)));
     for (const r of roots) if (!existing.has(keyOf(r))) st.chords.placements.push({ typeId: type.id, root: r });
   });
-  const names = roots.map(r => b.tuning.label(b.tuning.pitchAt(r, b.gens), b.tuning.domain === 'ji' ? 'ratio' : 'steps'));
+  const names = roots.map(r => b.tuning.label(b.tuning.pitchAt(r, b.gens), b.tuning.defaultLabel));
   toast(roots.length ? `${type.name} on ${names.join(', ')}` : `No ${type.name} fits inside this scale`);
 });
 
@@ -492,11 +509,14 @@ function queueCommaList(scene, now = false) {
 function renderCommaList(scene) {
   const list = $('commaList');
   const s = store.get();
-  if (!s.commas.enabled || scene.tuning.domain !== 'ji') { list.innerHTML = ''; return; }
-  const items = listCommas(scene.nodes, scene.tuning);
+  if (!s.commas.enabled) { list.innerHTML = ''; return; }
+  const items = listCommas(scene.nodes, scene.tuning, scene.axes);
+  const empty = scene.tuning.domain === 'ji'
+    ? 'No commas in view. Widen the range or zoom out.'
+    : 'No vanishing commas in view. Zoom out, or give every axis as a ratio to see which commas they are.';
   list.innerHTML = items.length
-    ? items.map(x => `<li><button type="button" data-coords="${x.coords.join(',')}">${x.pitch.toFractionString()} <span>· ${x.sizeLabel} · (${x.coords.join(', ')})</span></button></li>`).join('')
-    : '<li class="hint">No commas in view. Widen the range or zoom out.</li>';
+    ? items.map(x => `<li><button type="button" data-coords="${x.coords.join(',')}">${x.ratio.toFractionString()} <span>· ${x.sizeLabel} · (${x.coords.join(', ')})</span></button></li>`).join('')
+    : `<li class="hint">${empty}</li>`;
 }
 
 // ── Share panel ──
@@ -626,11 +646,28 @@ function syncControls() {
   const s = store.get();
   const b = getBundle();
   const isEdo = s.tuning.domain === 'edo';
+  const isJi = s.tuning.domain === 'ji';
+  const isTemp = s.tuning.domain === 'temperament';
   const geo = getGeometry(s.view.geometry);
 
   // Tuning
   syncSegmented('domain', s.tuning.domain);
   $('edoField').hidden = !isEdo;
+  $('temperamentField').hidden = !isTemp;
+  $('equaveDetails').hidden = isTemp;
+  if (isTemp) {
+    const t = getTemperament(s.tuning.temperament);
+    setVal('temperamentSelect', t.key);
+    setVal('generatorInput', s.tuning.generator ?? '');
+    $('generatorInput').placeholder = t.generator.toFixed(4);
+    const custom = s.tuning.generator !== null;
+    setReadout($('temperamentReadout'),
+      `${b.tuning.info} · period ${periodCents(t).toFixed(2)}¢ · generator ${b.tuning.generatorCents.toFixed(4)}¢${custom ? ' (custom)' : ` (${t.tuning})`}`, false);
+  }
+  $('axisHint').innerHTML = isTemp
+    ? 'Type a ratio such as <span class="mono">5/4</span>, mapped through the temperament, or a count such as <span class="mono">4g</span> (four generators) or <span class="mono">1p</span> (one period).'
+    : isJi ? 'Type an exact ratio such as <span class="mono">3/2</span> or <span class="mono">7/4</span>.'
+      : 'Type <span class="mono">7</span>, <span class="mono">7\\12</span>, <span class="mono">3/2</span> or <span class="mono">701.96¢</span>. Ratios map to steps through the patent val.';
   setVal('edoInput', s.tuning.edo);
   setVal('equaveInput', s.tuning.equave);
   const is3d = geo.dims === 3;
@@ -641,14 +678,13 @@ function syncControls() {
     const input = $(`axis${k}`);
     input.setAttribute('aria-invalid', String(!!a.error));
     if (a.error) setReadout($(`axis${k}Readout`), a.error, true);
-    else setReadout($(`axis${k}Readout`), `${b.tuning.describeAxis(a.value)}${isEdo && a.via !== 'steps' ? ` · from ${a.via}` : ''}`, false);
+    else setReadout($(`axis${k}Readout`), `${b.tuning.describeAxis(a.value)}${!isJi && a.via !== 'steps' ? ` · from ${a.via}` : ''}`, false);
   }
   document.querySelectorAll('[data-axis-name]').forEach(el => { el.textContent = geo.axisNames[Number(el.dataset.axisName)]; });
   $('derivedField').hidden = geo.id !== 'triangular';
   if (geo.id === 'triangular') {
-    const d = isEdo ? mod(b.gens[0] - b.gens[1], b.tuning.edo) : b.tuning.sub(b.gens[0], b.gens[1]);
-    let text = isEdo ? b.tuning.describe(d) : b.tuning.describeAxis(d);
-    if (isEdo && b.axes[0].ratio && b.axes[1].ratio) {
+    let text = b.tuning.describeAxis(b.tuning.subAxis(b.gens[0], b.gens[1]));
+    if (!isJi && b.axes[0].ratio && b.axes[1].ratio) {
       const r = b.axes[0].ratio.div(b.axes[1].ratio);
       text += ` · from ${r.toFractionString()} = ${b.axes[0].ratio.toFractionString()} ÷ ${b.axes[1].ratio.toFractionString()}`;
     }
@@ -691,22 +727,27 @@ function syncControls() {
   setVal('oddLimitInput', s.scale.oddLimit);
   syncSegmented('display', s.scale.display);
   const mosOpt = $('scaleSourceSelect').querySelector('option[value="mos"]');
-  if (mosOpt) mosOpt.disabled = !isEdo;
+  if (mosOpt) mosOpt.disabled = isJi;
+  $('mosGeneratorField').hidden = isTemp;
   if (s.scale.source === 'mos') {
     const { options } = mosOptions(b.tuning, s.scale.mosGenerator || s.tuning.axes[0] || '3/2');
     $('mosSizeSelect').innerHTML = options.map(o => `<option value="${o.size}">${o.size} · ${o.label}</option>`).join('');
-    const pick = options.find(o => o.size === s.scale.mosSize) || options.find(o => o.size === 7) || options[0];
+    const pick = options.find(o => o.size === s.scale.mosSize)
+      || (isTemp ? options.find(o => o.size >= 5 && o.size <= 9) : options.find(o => o.size === 7)) || options[0];
     if (pick) $('mosSizeSelect').value = String(pick.size);
-    $('mosRotationSelect').innerHTML = pick ? Array.from({ length: pick.size }, (_, k) => `<option value="${k}">Mode ${k + 1}</option>`).join('') : '';
-    $('mosRotationSelect').value = String(s.scale.mosRotation % (pick?.size || 1));
+    const modes = pick ? (pick.perPeriod ?? pick.size) : 1;
+    $('mosRotationSelect').innerHTML = pick ? Array.from({ length: modes }, (_, k) => `<option value="${k}">Mode ${k + 1}</option>`).join('') : '';
+    $('mosRotationSelect').value = String(s.scale.mosRotation % modes);
   }
   const sc = view.getScene()?.scale;
   requestAnimationFrame(() => {
     const r = view.getScene()?.scale || sc;
     if (r) setReadout($('scaleReadout'), r.error || r.summary || (s.scale.source === 'none' ? 'No scale selected.' : ''), !!r.error);
   });
-  $('commaSection').hidden = isEdo;
-  $('commaEdoHint').hidden = !isEdo;
+  // JI searches a cents window; EDO and temperaments show the commas that vanish.
+  $('commaRange').hidden = !isJi;
+  $('commaEnabledLabel').textContent = isJi ? 'Find commas' : 'Show vanishing commas';
+  $('commaEdoHint').hidden = isJi;
   setVal('commaEnabled', s.commas.enabled);
   setVal('commaMin', s.commas.min);
   setVal('commaMax', s.commas.max);

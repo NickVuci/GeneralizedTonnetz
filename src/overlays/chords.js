@@ -56,7 +56,7 @@ export function resolveChordTypes(types, tuning, gens, toLayout, dims = 2) {
       }
       out.set(t.id, {
         id: t.id, offsets, error: null, needs3d: false,
-        pitchLabels: offsets.map(o => tuning.label(tuning.pitchAt(o, gens), tuning.domain === 'ji' ? 'ratio' : 'steps')),
+        pitchLabels: offsets.map(o => tuning.label(tuning.pitchAt(o, gens), tuning.defaultLabel)),
       });
       continue;
     }
@@ -67,13 +67,13 @@ export function resolveChordTypes(types, tuning, gens, toLayout, dims = 2) {
       const offsets = [];
       for (const p of pitches) {
         const o = nearestCoordsWithPitch(p, tuning, gens, toLayout, searchRadius, dims);
-        if (!o) throw new Error(`${tuning.label(p, tuning.domain === 'ji' ? 'ratio' : 'steps')} is not on this lattice`);
+        if (!o) throw new Error(`${tuning.label(p, tuning.defaultLabel)} is not on this lattice`);
         offsets.push(o);
       }
       const unique = dedupeOffsets(offsets);
       out.set(t.id, {
         id: t.id, offsets: unique, error: null, needs3d: false,
-        pitchLabels: pitches.map(p => tuning.label(p, tuning.domain === 'ji' ? 'ratio' : 'steps')),
+        pitchLabels: pitches.map(p => tuning.label(p, tuning.defaultLabel)),
       });
     } catch (err) {
       out.set(t.id, { id: t.id, offsets: [], pitchLabels: [], error: err.message, needs3d: false });

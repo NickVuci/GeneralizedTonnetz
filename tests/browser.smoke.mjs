@@ -83,11 +83,33 @@ try {
     check((await page.locator('#commaList li').count()) > 0, `${name}: the comma finder lists commas`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-ji-commas.png` });
 
+    // Temperament: meantone keeps 3/2 × 5/4; the tempering view lists 81/80
+    await page.click('#tab-tuning');
+    if (!(await page.isVisible('#panel-tuning'))) await page.click('#tab-tuning');
+    await page.click('[data-domain="temperament"]');
+    await page.waitForFunction(() => document.getElementById('statusLine').textContent.startsWith('Meantone'));
+    check((await page.textContent('#temperamentReadout')).includes('81/80'), `${name}: the temperament readout names its comma`);
+    await page.fill('#generatorInput', '700');
+    await page.press('#generatorInput', 'Enter');
+    await page.waitForTimeout(100);
+    check((await page.textContent('#temperamentReadout')).includes('700.0000¢ (custom)'), `${name}: a custom generator applies`);
+    await page.click('#generatorResetBtn');
+    await page.click('#tab-scale');
+    if (!(await page.isVisible('#panel-scale'))) await page.click('#tab-scale');
+    check((await page.textContent('#commaEnabledLabel')) === 'Show vanishing commas', `${name}: the tempering view replaces the JI finder`);
+    await page.waitForTimeout(300);
+    check((await page.textContent('#commaList')).includes('81/80'), `${name}: meantone lists 81/80 as vanishing`);
+    await page.selectOption('#scaleSourceSelect', 'mos');
+    await page.waitForTimeout(150);
+    check((await page.textContent('#scaleReadout')).startsWith('5L 2s'), `${name}: meantone MOS defaults to 5L 2s`);
+    if (shots) await page.screenshot({ path: `${shots}/${name}-temperament.png` });
+    await page.selectOption('#scaleSourceSelect', 'none');
+
     // 3D: tetrahedral layout, orbit by dragging, place an otonal tetrad on 1/1
     await page.click('#tab-view');
     if (!(await page.isVisible('#panel-view'))) await page.click('#tab-view');
     await page.click('[data-geometry="tetrahedral"]');
-    await page.waitForFunction(() => document.getElementById('statusLine').textContent.includes('↑ 7/4'));
+    await page.waitForFunction(() => document.getElementById('statusLine').textContent.includes('↑ '));
     check(await page.isVisible('#view3dGroup'), `${name}: 3D controls appear`);
     if (name === 'phone') await page.click('#tab-view');
     const yaw0 = await page.evaluate(() => JSON.parse(localStorage.getItem('nv:tonnetz:state')).view.yaw);
