@@ -566,7 +566,11 @@ async function copyLink() {
     toast('Link copied.');
     setReadout($('linkReadout'), `Copied · ${url.toString().length} characters`, false);
   } catch {
-    window.prompt('Copy this link:', url.toString());
+    // Clipboard refused: show the link so it can be selected and copied by hand.
+    setTab('share', true);
+    setReadout($('linkReadout'), url.toString(), false);
+    $('linkReadout').classList.add('is-selectable');
+    toast('Copy the link from the Share panel.');
   }
 }
 $('copyLinkBtn').addEventListener('click', copyLink);
@@ -595,10 +599,20 @@ $('openJsonInput').addEventListener('change', async e => {
   }
 });
 
+// Two-step reset: the first click asks, a second click within 4 s resets.
+let resetArmed = 0;
 $('resetAllBtn').addEventListener('click', () => {
-  if (!window.confirm('Reset every setting and remove all placed chords?')) return;
+  const btn = $('resetAllBtn');
+  if (!resetArmed) {
+    btn.textContent = 'Click again to reset settings and remove all chords';
+    resetArmed = setTimeout(() => { resetArmed = 0; btn.textContent = 'Reset everything'; }, 4000);
+    return;
+  }
+  clearTimeout(resetArmed);
+  resetArmed = 0;
+  btn.textContent = 'Reset everything';
   clearStoredState();
-  history.replaceState(null, '', location.pathname + location.search);
+  try { history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed */ }
   ui.selected = null;
   store.replace(defaultState());
   toast('Reset.');

@@ -9,14 +9,13 @@ body {
   color: var(--ink);
   font: 400 15px/1.6 var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  overflow: hidden;
 }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .muted { color: var(--ink-muted); font-weight: 400; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-.app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.app { display: flex; flex-direction: column; height: 100%; min-height: 520px; overflow: hidden; }
 
 /* ── App bar ── */
 .appbar { background: var(--surface-raised); border-bottom: 1px solid var(--burgundy-soft); flex: none; }
@@ -164,3 +163,4 @@ details.advanced summary { cursor: pointer; font: 600 12px/16px var(--font-sans)
 /* Embedded in a lesson: the host page carries the lockup and theme toggle */
 .is-embed .home, .is-embed .theme-toggle { display: none; }
 .is-embed .app-name { padding-left: 0; border-left: 0; }
+.readout.is-selectable { user-select: all; -webkit-line-clamp: 4; word-break: break-all; color: var(--ink); }
