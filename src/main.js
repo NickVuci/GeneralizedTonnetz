@@ -538,13 +538,13 @@ async function doExport(kind) {
     await document.fonts?.ready;
     if (kind === 'png') {
       const { blob, out } = await renderPngBlob(s, b, screen);
-      download(blob, `${fileStem(b)}.png`);
+      await download(blob, `${fileStem(b)}.png`);
       setReadout(readout, `Saved PNG · ${out.w} × ${out.h} px`, false);
     } else if (kind === 'svg') {
-      download(new Blob([renderSvgText(s, b, screen)], { type: 'image/svg+xml' }), `${fileStem(b)}.svg`);
+      await download(new Blob([renderSvgText(s, b, screen)], { type: 'image/svg+xml' }), `${fileStem(b)}.svg`);
       setReadout(readout, 'Saved SVG (vector).', false);
     } else {
-      download(await renderPdfBlob(s, b, screen), `${fileStem(b)}.pdf`);
+      await download(await renderPdfBlob(s, b, screen), `${fileStem(b)}.pdf`);
       setReadout(readout, `Saved PDF · ${PAPER_SIZES[s.export.paper].label}`, false);
     }
   } catch (err) {
@@ -572,11 +572,15 @@ async function copyLink() {
 $('copyLinkBtn').addEventListener('click', copyLink);
 $('copyLinkBtn2').addEventListener('click', copyLink);
 
-$('saveJsonBtn').addEventListener('click', () => {
+$('saveJsonBtn').addEventListener('click', async () => {
   const b = getBundle();
   const g = getGeometry(store.get().view.geometry);
   const doc = createPresetDocument(store.get(), captionFor(b, g.axisNames, g.dims));
-  download(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }), `${fileStem(b)}.json`);
+  try {
+    await download(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }), `${fileStem(b)}.json`);
+  } catch (err) {
+    toast(err.message);
+  }
 });
 $('openJsonBtn').addEventListener('click', () => $('openJsonInput').click());
 $('openJsonInput').addEventListener('change', async e => {

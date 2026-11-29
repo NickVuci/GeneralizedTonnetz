@@ -131,7 +131,26 @@ export async function renderPdfBlob(state, bundle, screen) {
   return doc.output('blob');
 }
 
-export function download(blob, filename) {
+// Inside a claude.ai artifact, files are saved through the `downloads`
+// capability; on the normal site (no window.claude) a plain download link works.
+let downloadsApi = null;
+function getDownloadsApi() {
+  if (!downloadsApi) downloadsApi = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+  return downloadsApi;
+}
+getDownloadsApi();
+
+export async function download(blob, filename) {
+  const api = await getDownloadsApi();
+  if (api) {
+    try {
+      await api.save({ filename, data: blob });
+    } catch (err) {
+      if (err?.code === 'declined') throw new Error('Not saved.');
+      throw new Error(err?.message || 'The file could not be saved here.');
+    }
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = filename;
