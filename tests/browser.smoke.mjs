@@ -121,7 +121,7 @@ try {
     await open('tuningPop');
     await page.click('[data-domain="ji"]');
     await close();
-    await page.waitForFunction(() => document.getElementById('tuningName').textContent === 'JI');
+    await page.waitForFunction(() => document.getElementById('tuningName').textContent === 'Just intonation');
     check((await page.inputValue('#axis0')) === '3/2', `${name}: switching to JI keeps 3/2`);
     await page.fill('#axis1', '7/4');
     await page.waitForTimeout(100);

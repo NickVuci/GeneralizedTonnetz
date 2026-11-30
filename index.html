@@ -21,8 +21,8 @@
     </a>
 
     <div class="group tuning-group">
-      <button type="button" class="btn menu-btn" id="tuningBtn" data-pop="tuningPop" aria-haspopup="dialog"><span id="tuningName">12-EDO</span><svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
       <input class="field num mono" type="number" id="edoInput" min="1" max="311" step="1" inputmode="numeric" aria-label="Divisions of the octave" title="Divisions of the octave">
+      <button type="button" class="btn menu-btn" id="tuningBtn" data-pop="tuningPop" aria-haspopup="dialog" title="Tuning"><span id="tuningName">EDO</span><svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
     </div>
 
     <div class="group axes" id="axes">
@@ -76,75 +76,82 @@
   </main>
 
   <!-- Tuning -->
-  <section class="pop" id="tuningPop" role="dialog" aria-label="Tuning" hidden>
-    <div class="seg wide" role="radiogroup" aria-label="Domain">
+  <section class="pop wide" id="tuningPop" role="dialog" aria-label="Tuning" hidden>
+    <div class="seg full" role="radiogroup" aria-label="Domain">
       <button type="button" role="radio" data-domain="edo">EDO</button>
-      <button type="button" role="radio" data-domain="ji">JI</button>
+      <button type="button" role="radio" data-domain="ji">Just intonation</button>
       <button type="button" role="radio" data-domain="temperament">Temperament</button>
     </div>
-    <div class="rows">
+    <div class="rows" id="tuningRows">
       <label class="row" id="temperamentRow"><span>Temperament</span><select class="field" id="temperamentSelect"></select></label>
       <label class="row" id="generatorRow"><span>Generator</span><span class="inline"><input class="field mono" type="number" id="generatorInput" min="0.001" max="1199.999" step="0.0001"><span class="unit">¢</span><button type="button" class="link" id="generatorResetBtn" title="Use the catalog tuning">Reset</button></span></label>
-      <div class="row info mono" id="temperamentInfo"></div>
-      <label class="row" id="equaveRow"><span>Equave</span><input class="field mono" id="equaveInput" autocomplete="off" spellcheck="false" placeholder="2/1"></label>
+      <div class="info mono" id="temperamentInfo"></div>
     </div>
-    <h3>Presets</h3>
+    <h3 class="first-if-bare">Presets</h3>
     <div class="preset-list" id="presetList"></div>
+    <details class="advanced" id="equaveRow">
+      <summary>Advanced</summary>
+      <label class="row"><span>Equave</span><input class="field mono" id="equaveInput" autocomplete="off" spellcheck="false" placeholder="2/1"></label>
+    </details>
   </section>
 
   <!-- Scale -->
   <section class="pop" id="scalePop" role="dialog" aria-label="Scale" hidden>
-    <div class="seg wide" role="radiogroup" aria-label="Scale source">
+    <div class="seg full" role="radiogroup" aria-label="Scale source">
       <button type="button" role="radio" data-source="none">Off</button>
       <button type="button" role="radio" data-source="degrees">Degrees</button>
       <button type="button" role="radio" data-source="mos">MOS</button>
-      <button type="button" role="radio" data-source="odd" title="Odd limit">Odd</button>
+      <button type="button" role="radio" data-source="odd" title="Odd limit">Odd limit</button>
     </div>
-    <div class="rows">
+    <div class="rows" id="scaleRows">
       <input class="field mono" id="scaleDegreesInput" data-src="degrees" spellcheck="false" autocomplete="off" placeholder="0 2 4 5 7 9 11" aria-label="Scale degrees">
       <label class="row" data-src="mos" id="mosGeneratorRow"><span>Generator</span><input class="field mono" id="mosGeneratorInput" spellcheck="false" autocomplete="off"></label>
       <label class="row" data-src="mos"><span>Size</span><select class="field mono" id="mosSizeSelect"></select></label>
       <label class="row" data-src="mos"><span>Mode</span><select class="field mono" id="mosRotationSelect"></select></label>
       <label class="row" data-src="odd"><span>Odd limit</span><input class="field mono num" type="number" id="oddLimitInput" min="1" max="31" step="2"></label>
-      <div class="seg" role="radiogroup" aria-label="Notes outside the scale" id="displaySeg">
+      <div class="seg full" role="radiogroup" aria-label="Notes outside the scale" id="displaySeg">
         <button type="button" role="radio" data-display="highlight">Highlight</button>
         <button type="button" role="radio" data-display="dim">Dim rest</button>
         <button type="button" role="radio" data-display="hide">Hide rest</button>
       </div>
       <div class="summary mono" id="scaleSummary"></div>
     </div>
-    <h3>Commas</h3>
+    <h3 id="commasHead">Commas</h3>
     <div class="rows">
-      <label class="toggle"><input type="checkbox" id="commaEnabled"><span id="commaEnabledLabel">Find commas</span></label>
+      <label class="toggle"><span id="commaEnabledLabel">Find commas</span><input type="checkbox" class="switch" id="commaEnabled"></label>
       <div class="row" id="commaRange"><span>Range</span><span class="inline"><input class="field mono num" type="number" id="commaMin" min="0" max="600" step="0.1" aria-label="From (cents)"><span class="unit">–</span><input class="field mono num" type="number" id="commaMax" min="0" max="600" step="0.1" aria-label="To (cents)"><span class="unit">¢</span></span></div>
-      <label class="toggle" id="commaInverseRow"><input type="checkbox" id="commaInverse">Include inversions</label>
-      <label class="toggle"><input type="checkbox" id="commaHide">Hide other notes</label>
+      <label class="toggle" id="commaInverseRow"><span>Include inversions</span><input type="checkbox" class="switch" id="commaInverse"></label>
+      <label class="toggle"><span>Hide other notes</span><input type="checkbox" class="switch" id="commaHide"></label>
       <ol class="comma-list mono" id="commaList"></ol>
     </div>
   </section>
 
   <!-- View -->
   <section class="pop" id="viewPop" role="dialog" aria-label="View" hidden>
+    <h3 class="first">Notes</h3>
     <div class="rows">
       <label class="row"><span>Labels</span><select class="field" id="labelSelect"></select></label>
-      <div class="row"><span>Notes</span><div class="seg" role="radiogroup" aria-label="Note style">
+      <div class="row"><span>Style</span><div class="seg" role="radiogroup" aria-label="Note style">
         <button type="button" role="radio" data-nodestyle="circles">Circles</button>
         <button type="button" role="radio" data-nodestyle="labels">Text</button>
       </div></div>
-      <label class="row"><span>Zoom</span><input type="range" id="spacingInput" min="12" max="400" step="1"></label>
-      <label class="row"><span>Note size</span><input type="range" id="nodeSizeInput" min="0.08" max="0.48" step="0.01"></label>
-      <label class="row" id="rotationRow"><span>Rotation</span><input type="range" id="rotationInput" min="-180" max="180" step="1"></label>
-      <label class="row" data-3d><span>Size</span><input type="range" id="radiusInput" min="1" max="6" step="1"></label>
-      <label class="row" data-3d><span>Turn</span><input type="range" id="yawInput" min="-180" max="180" step="1"></label>
-      <label class="row" data-3d><span>Tilt</span><input type="range" id="pitchInput" min="-89" max="89" step="1"></label>
-      <label class="toggle" data-3d><input type="checkbox" id="layersInput">Fade other planes</label>
-      <label class="toggle"><input type="checkbox" id="edgesInput">Edges</label>
-      <label class="toggle"><input type="checkbox" id="unisonInput">Gold 1/1</label>
+      <label class="row slider"><span>Size</span><input type="range" id="nodeSizeInput" min="0.08" max="0.48" step="0.01"><output class="val mono" id="nodeSizeVal"></output></label>
+      <label class="toggle"><span>Edges</span><input type="checkbox" class="switch" id="edgesInput"></label>
+      <label class="toggle"><span>Mark 1/1 in gold</span><input type="checkbox" class="switch" id="unisonInput"></label>
+    </div>
+    <h3>Camera</h3>
+    <div class="rows">
+      <label class="row slider"><span>Zoom</span><input type="range" id="spacingInput" min="12" max="400" step="1"><output class="val mono" id="spacingVal"></output></label>
+      <label class="row slider" id="rotationRow"><span>Rotation</span><input type="range" id="rotationInput" min="-180" max="180" step="1"><output class="val mono" id="rotationVal"></output></label>
+      <label class="row slider" data-3d><span>Block</span><input type="range" id="radiusInput" min="1" max="6" step="1"><output class="val mono" id="radiusVal"></output></label>
+      <label class="row slider" data-3d><span>Turn</span><input type="range" id="yawInput" min="-180" max="180" step="1"><output class="val mono" id="yawVal"></output></label>
+      <label class="row slider" data-3d><span>Tilt</span><input type="range" id="pitchInput" min="-89" max="89" step="1"><output class="val mono" id="pitchVal"></output></label>
+      <label class="toggle" data-3d><span>Fade other planes</span><input type="checkbox" class="switch" id="layersInput"></label>
     </div>
     <h3>Sound</h3>
     <div class="rows">
-      <label class="toggle"><input type="checkbox" id="soundInput">Play on click</label>
-      <label class="row"><span>1/1</span><span class="inline"><input class="field mono num" type="number" id="baseHzInput" min="20" max="2000" step="0.01"><span class="unit">Hz</span></span></label>
+      <label class="toggle"><span>Play on click</span><input type="checkbox" class="switch" id="soundInput"></label>
+      <label class="row"><span>1/1 pitch</span><span class="inline"><input class="field mono" type="number" id="baseHzInput" min="20" max="2000" step="0.01"><span class="unit">Hz</span></span></label>
       <label class="row"><span>Timbre</span><select class="field" id="timbreSelect">
         <option value="mellow">Mellow</option><option value="bright">Bright</option><option value="organ">Organ</option><option value="sine">Sine</option>
       </select></label>
@@ -153,32 +160,33 @@
 
   <!-- Export -->
   <section class="pop" id="exportPop" role="dialog" aria-label="Export" hidden>
+    <h3 class="first">Image</h3>
     <div class="rows">
       <label class="row"><span>Page</span><span class="inline">
         <select class="field" id="paperSelect"></select>
         <select class="field" id="orientationSelect" aria-label="Orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select>
       </span></label>
       <label class="row"><span>Resolution</span><select class="field" id="dpiSelect"><option value="96">96 dpi</option><option value="150">150 dpi</option><option value="300">300 dpi</option></select></label>
-      <label class="toggle"><input type="checkbox" id="exportLight">Light theme</label>
-      <label class="toggle"><input type="checkbox" id="exportTransparent">Transparent</label>
-      <label class="toggle"><input type="checkbox" id="exportCaption">Caption</label>
+      <label class="toggle"><span>Light theme</span><input type="checkbox" class="switch" id="exportLight"></label>
+      <label class="toggle"><span>Transparent background</span><input type="checkbox" class="switch" id="exportTransparent"></label>
+      <label class="toggle"><span>Caption</span><input type="checkbox" class="switch" id="exportCaption"></label>
       <div class="btn-row">
-        <button type="button" class="btn" id="pngBtn">PNG</button>
-        <button type="button" class="btn" id="svgBtn">SVG</button>
-        <button type="button" class="btn" id="pdfBtn">PDF</button>
+        <button type="button" class="btn primary" id="pngBtn">PNG</button>
+        <button type="button" class="btn primary" id="svgBtn">SVG</button>
+        <button type="button" class="btn primary" id="pdfBtn">PDF</button>
       </div>
     </div>
     <h3>Share</h3>
     <div class="rows">
       <div class="btn-row">
-        <button type="button" class="btn primary" id="copyLinkBtn">Copy link</button>
+        <button type="button" class="btn" id="copyLinkBtn">Copy link</button>
         <button type="button" class="btn" id="saveJsonBtn">Save preset</button>
         <button type="button" class="btn" id="openJsonBtn">Open…</button>
         <input type="file" id="openJsonInput" accept=".json,application/json" hidden>
       </div>
       <input class="field mono link-out" id="linkOut" readonly hidden aria-label="Share link">
-      <button type="button" class="btn danger" id="resetAllBtn">Reset everything</button>
     </div>
+    <div class="pop-foot"><button type="button" class="btn danger" id="resetAllBtn">Reset everything</button></div>
   </section>
 
   <!-- Chord editor -->

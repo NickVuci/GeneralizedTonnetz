@@ -44,11 +44,11 @@ const PRESETS = [
   ['Temperament', 'Magic', '3/2 × 5/4', { domain: 'temperament', temperament: 'magic', axes: ['3/2', '5/4', '7/4'] }],
   ['Temperament', 'Pajara', '3/2 × 7/4', { domain: 'temperament', temperament: 'pajara7', axes: ['3/2', '7/4', '5/4'] }],
   ['Temperament', 'Orwell', '3/2 × 7/4', { domain: 'temperament', temperament: 'orwell', axes: ['3/2', '7/4', '5/4'] }],
-  ['3D', '12-EDO', '3/2 × 5/4 × 7/4', { domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
-  ['3D', '31-EDO', '3/2 × 5/4 × 7/4', { domain: 'edo', edo: 31, axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
-  ['3D', '7-limit JI', '3/2 × 5/4 × 7/4', { domain: 'ji', equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
-  ['3D', 'Septimal meantone', '3/2 × 5/4 × 7/4', { domain: 'temperament', temperament: 'septimal', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
-  ['3D', 'Miracle', '3/2 × 5/4 × 7/4', { domain: 'temperament', temperament: 'miracle7', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', '12-EDO', '3/2 5/4 7/4', { domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', '31-EDO', '3/2 5/4 7/4', { domain: 'edo', edo: 31, axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', '7-limit JI', '3/2 5/4 7/4', { domain: 'ji', equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', 'Septimal', '3/2 5/4 7/4', { domain: 'temperament', temperament: 'septimal', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', 'Miracle', '3/2 5/4 7/4', { domain: 'temperament', temperament: 'miracle7', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
 ].map(([group, name, axes, tuning, geometry]) => ({ group, name, axes, tuning: { generator: null, ...tuning }, geometry }));
 
 // ── state ──
@@ -337,6 +337,15 @@ function toast(text, action = null) {
 const undoToast = text => toast(text, { label: 'Undo', run: () => store.undo() });
 
 // ── popovers ──
+// On phones each popover is a bottom sheet with a title and a close button.
+for (const pop of document.querySelectorAll('.pop')) {
+  const head = document.createElement('div');
+  head.className = 'pop-head';
+  head.innerHTML = '<b></b><button type="button" class="pop-x" aria-label="Close">×</button>';
+  head.firstChild.textContent = pop.getAttribute('aria-label');
+  head.querySelector('.pop-x').addEventListener('click', () => closePop());
+  pop.prepend(head);
+}
 function openPop(id, anchor) {
   if (ui.pop === id && ui.popAnchor === anchor) { closePop(); return; }
   closePop();
@@ -474,8 +483,28 @@ onChange('generatorInput', (s, el) => { s.tuning.generator = el.value.trim() ===
 $('generatorResetBtn').addEventListener('click', () => store.update(s => { s.tuning.generator = null; }));
 onChange('equaveInput', (s, el) => { s.tuning.equave = el.value.trim() || '2/1'; });
 
-$('presetList').innerHTML = ['EDO', 'Just intonation', 'Temperament', '3D'].map(g => `<div class="group-label">${g}</div>${
-  PRESETS.map((p, k) => (p.group === g ? `<button type="button" data-preset="${k}">${p.name}<small>${p.axes}</small></button>` : '')).join('')}`).join('');
+$('presetList').innerHTML = ['EDO', 'Just intonation', 'Temperament', '3D'].map(g => `<div class="group-label" data-group="${g}">${g}</div>${
+  PRESETS.map((p, k) => (p.group === g ? `<button type="button" data-group="${g}" data-preset="${k}" title="${p.name} · ${p.axes}"><span>${p.name}</span><small>${p.axes}</small></button>` : '')).join('')}`).join('');
+// Show the current domain's presets, plus the 3D ones.
+function filterPresets() {
+  const mine = { edo: 'EDO', ji: 'Just intonation', temperament: 'Temperament' }[store.get().tuning.domain];
+  $('presetList').querySelectorAll('[data-group]').forEach(el => { el.hidden = el.dataset.group !== mine && el.dataset.group !== '3D'; });
+}
+function markCurrentPreset() {
+  const s = store.get();
+  const t = s.tuning;
+  const three = is3d();
+  PRESETS.forEach((p, k) => {
+    const q = p.tuning;
+    const same = q.domain === t.domain
+      && (q.domain !== 'edo' || q.edo === t.edo)
+      && (q.domain !== 'temperament' || q.temperament === t.temperament)
+      && (q.domain !== 'ji' || (q.equave || '2/1') === t.equave)
+      && q.axes[0] === t.axes[0] && q.axes[1] === t.axes[1]
+      && (p.group !== '3D' || (three && p.geometry === s.view.geometry));
+    $('presetList').querySelector(`[data-preset="${k}"]`).classList.toggle('is-current', same);
+  });
+}
 $('presetList').addEventListener('click', e => {
   const btn = e.target.closest('[data-preset]');
   if (!btn) return;
@@ -602,6 +631,7 @@ function renderChordPop() {
   const t = editedType();
   if (!isNew && !t) { closePop(); return; }
   const scene = view.getScene();
+  $('chordPop').querySelector('.pop-head b').textContent = isNew ? 'New chord' : t.name;
   $('chordAddActions').hidden = !isNew;
   $('chordEditActions').hidden = isNew;
   $('chordRepeatRow').hidden = isNew;
@@ -812,6 +842,14 @@ $('resetAllBtn').addEventListener('click', () => {
 function syncViewControls() {
   const v = store.get().view;
   const three = is3d();
+  const zoom = Math.round(three ? v.spacing3d : v.spacing);
+  const yawDeg = ((Math.round(v.yaw) + 540) % 360) - 180;
+  $('spacingVal').textContent = zoom;
+  $('nodeSizeVal').textContent = v.nodeSize.toFixed(2);
+  $('rotationVal').textContent = `${Math.round(v.rotation)}°`;
+  $('radiusVal').textContent = `${2 * v.radius + 1}³`;
+  $('yawVal').textContent = `${yawDeg}°`;
+  $('pitchVal').textContent = `${Math.round(v.pitch)}°`;
   setVal('spacingInput', Math.round(three ? v.spacing3d : v.spacing));
   setVal('nodeSizeInput', v.nodeSize);
   setVal('rotationInput', v.rotation);
@@ -838,7 +876,7 @@ function syncAll() {
   const d = s.tuning.domain;
 
   // Bar
-  $('tuningName').textContent = d === 'ji' ? 'JI' : d === 'edo' ? 'EDO' : b.tuning.name;
+  $('tuningName').textContent = d === 'ji' ? 'Just intonation' : d === 'edo' ? 'EDO' : b.tuning.name;
   $('edoInput').hidden = d !== 'edo';
   setVal('edoInput', s.tuning.edo);
   $('temperamentRow').hidden = d !== 'temperament';
@@ -863,7 +901,11 @@ function syncAll() {
   $('scaleDot').hidden = s.scale.source === 'none' && !s.commas.enabled;
 
   // Tuning popover
+  markCurrentPreset();
+  filterPresets();
   syncSeg('domain', d);
+  $('tuningRows').hidden = d !== 'temperament';
+  $('tuningPop').classList.toggle('bare', d !== 'temperament');
   $('generatorRow').hidden = d !== 'temperament';
   $('temperamentInfo').hidden = d !== 'temperament';
   $('equaveRow').hidden = d === 'temperament';
@@ -900,6 +942,7 @@ function syncAll() {
   document.querySelector('[data-source="mos"]').disabled = d === 'ji';
   document.querySelectorAll('[data-src]').forEach(el => { el.hidden = el.dataset.src !== s.scale.source; });
   $('displaySeg').hidden = s.scale.source === 'none';
+  $('scaleRows').hidden = s.scale.source === 'none';
   setVal('scaleDegreesInput', s.scale.degrees);
   $('scaleDegreesInput').placeholder = d === 'ji' ? '1/1 9/8 5/4 4/3 3/2 5/3 15/8' : d === 'edo' ? '0 2 4 5 7 9 11' : '1/1 9/8 5/4 4/3 3/2 5/3 15/8';
   setVal('mosGeneratorInput', s.scale.mosGenerator);
