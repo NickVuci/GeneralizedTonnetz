@@ -92,6 +92,33 @@ function drawOpts(state, bundle, scene) {
   };
 }
 
+/**
+ * Draw a small preview of the export into `canvas` (same scene, same page
+ * shape, theme, caption and transparency as the real file).
+ */
+export function drawExportPreview(canvas, state, bundle, screen, maxW = 264) {
+  const frame = exportFrame(state.export, screen);
+  const ratio = frame.h / frame.w;
+  // fit inside maxW × 230, keeping the page's shape
+  let w = maxW, h = Math.round(maxW * ratio);
+  if (h > 230) { h = 230; w = Math.round(h / ratio); }
+  h = Math.max(40, h);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
+  const out = { w, h };
+  const view = exportView(state, frame, out, screen, getGeometry(state.view.geometry).dims);
+  const scene = buildScene(state, bundle, view);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  drawScene(canvasPainter(ctx, w, h), scene, paletteFor(state.export), {
+    ...drawOpts(state, bundle, scene),
+    // a transparent export is shown on a checkerboard so the transparency is visible
+    transparent: state.export.transparent,
+  });
+}
+
 export function renderPngBlob(state, bundle, screen) {
   const { scene, out } = sceneFor(state, bundle, screen);
   const canvas = document.createElement('canvas');

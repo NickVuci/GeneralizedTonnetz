@@ -238,6 +238,8 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 .preset-list button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preset-list button small { display: block; color: var(--ink-muted); font: 400 11px/1.3 var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.preview-wrap { display: grid; place-items: center; padding: 10px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; margin-bottom: 4px; }
+.preview-wrap canvas { display: block; border-radius: 2px; box-shadow: 0 1px 3px rgb(0 0 0 / .25); background-image: linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%), linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%); background-size: 12px 12px; background-position: 0 0, 6px 6px; background-color: #fff; }
 .keys { margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .keys > div { display: grid; grid-template-columns: 124px 1fr; gap: 10px; align-items: baseline; }
 .keys dt { font: 500 12px/1.4 var(--font-mono); color: var(--ink); }
@@ -324,3 +326,12 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 .tool-group .btn:disabled { background: transparent; cursor: default; }
 .tool-group .btn:disabled svg { opacity: .3; }
 .tool-group .plane-val { border: 0; border-radius: 0; background: transparent; min-width: 36px; padding: 3px 0; font-size: 11px; border-top: 1px solid var(--hairline); }
+
+/* Touch: pinch zooms, so the +/- buttons go; the rest get a little smaller */
+@media (pointer: coarse) { #zoomInBtn, #zoomOutBtn { display: none; } }
+@media (max-width: 760px) {
+  .view-tools { gap: 6px; top: 8px; }
+  .tool-group .btn { width: 34px; height: 34px; }
+  .tool-group .plane-val { min-width: 34px; }
+}
+.menus { margin-left: auto; }

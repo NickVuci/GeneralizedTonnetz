@@ -6,7 +6,7 @@
 import { createStore } from './ui/store.js';
 import { createLatticeView } from './ui/latticeView.js';
 import {
-  exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor,
+  exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview,
 } from './ui/exporter.js';
 import { createTuning, LABEL_FORMATS } from './tuning/tuning.js';
 import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js';
@@ -137,6 +137,7 @@ function afterRender() {
     renderDock();
     if (ui.pop === 'scalePop') renderScaleResult();
     if (ui.pop === 'chordPop') renderChordPop();
+    if (ui.pop === 'exportPop') drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
     updateReadout();
   }, 60);
 }
@@ -356,6 +357,7 @@ function openPop(id, anchor) {
   pop.hidden = false;
   if (id === 'scalePop') renderScaleResult();
   if (id === 'chordPop') renderChordPop();
+  if (id === 'exportPop') drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
   positionPop();
   // Keyboard users land inside the menu; Tab then reaches its first control.
   pop.setAttribute('tabindex', '-1');
@@ -1021,6 +1023,7 @@ function syncAll() {
 
   if (ui.pop === 'scalePop') renderScaleResult();
   if (ui.pop === 'chordPop') renderChordPop();
+  if (ui.pop === 'exportPop') drawExportPreview($('exportPreview'), s, b, view.size());
   renderDock();
   updateReadout();
 }
