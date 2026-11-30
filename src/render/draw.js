@@ -40,8 +40,25 @@ export function drawScene(p, scene, palette, opts = {}) {
     fog = d => 1 - 0.65 * Math.min(1, Math.max(0, (d - lo) / span));
   }
 
+  // A note whose label cannot be read at this zoom (long JI ratios far from 1/1)
+  // is drawn as a small dot, not a big empty circle. Highlighted notes stay circles.
+  const labelFits = n => {
+    const r = baseR * (n.scale || 1);
+    let size = r * (vs.labelScale ?? 0.9);
+    const w = p.measure(n.label, { font: palette.fontMono, size, weight: 500 });
+    if (w > r * 1.8) size = Math.max(6, size * r * 1.8 / w);
+    return size >= 7;
+  };
+  const isDot = n => {
+    if (n._dot === undefined) {
+      n._dot = !!n.label && vs.nodeStyle !== 'labels' && layerWeight(n.layer) === 1
+        && !n.inScale && !n.isComma && !n.isUnison && !labelFits(n);
+    }
+    return n._dot && !sounding.has(n.id) && n.id !== selectedId;
+  };
+
   // Drawn radius of a note (shared by notes and edge trimming).
-  const radiusOf = n => baseR * (n.scale || 1) * (layerWeight(n.layer) < 1 ? 0.42 : 1);
+  const radiusOf = n => baseR * (n.scale || 1) * (layerWeight(n.layer) < 1 ? 0.42 : isDot(n) ? 0.3 : 1);
 
   const edgeWidth = Math.max(0.75, spacing / 48) * (vs.edgeWidth ?? 1);
   const drawEdge = e => {
@@ -118,6 +135,11 @@ export function drawScene(p, scene, palette, opts = {}) {
     const alpha = (dim ? 0.3 : 1) * (is3d ? 0.45 + 0.55 * f : 1) * (isSounding || n.id === selectedId ? 1 : lw);
     // A faded note still gets a solid disk in the background colour, so nothing shows through it.
     if (alpha < 1) p.circle(n.x, n.y, r, { fill: palette.canvas });
+    if (isDot(n)) {
+      p.circle(n.x, n.y, r, { fill: palette.ink, alpha: alpha * 0.7 });
+      if (n.id === opts.hovered) p.circle(n.x, n.y, r + 3, { stroke: palette.inkMuted, width: 1.5, alpha: 0.8 });
+      return;
+    }
     p.circle(n.x, n.y, r, { fill, stroke, width: Math.max(1, r / 9), dash, alpha });
     if (n.id === opts.hovered && n.id !== selectedId) p.circle(n.x, n.y, r + Math.max(2, r / 5), { stroke: palette.inkMuted, width: Math.max(1, r / 10), alpha: 0.8 });
     if (n.id === selectedId) p.circle(n.x, n.y, r + Math.max(2.5, r / 4), { stroke: palette.blue, width: Math.max(1.5, r / 8) });
