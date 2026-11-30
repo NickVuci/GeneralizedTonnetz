@@ -239,6 +239,12 @@ try {
     await page.waitForFunction(() => document.getElementById('edoInput').value === '19');
     check((await page.textContent('#axis0Val')) === '11', `${name}: an old link restores its axes`);
 
+    // A corrupt share link says so and still opens the app
+    await page.goto(`${base}#s=%%%not-a-link`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.getElementById('toast').classList.contains('is-visible'));
+    check((await page.textContent('#toast')).includes('could not be opened'), `${name}: a corrupt link is reported`);
+    check(await page.isVisible('#lattice'), `${name}: and the app still opens`);
+
     check(errors.length === 0, `${name}: console errors: ${errors.join(' | ')}`);
     await page.close();
   }

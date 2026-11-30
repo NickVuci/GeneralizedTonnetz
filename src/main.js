@@ -73,6 +73,7 @@ async function initialState() {
   if (location.hash.length > 1) {
     const decoded = await decodeStateFromHash(location.hash);
     if (decoded) state = decoded.state;
+    else if (/^#[sj]=|^#[A-Za-z0-9+/=_-]{16,}$/.test(location.hash)) queueMicrotask(() => toast('That link could not be opened'));
   }
   if (!state && !embed) state = loadStoredState();
   return applyUrlParams(state || defaultState());
@@ -1073,4 +1074,5 @@ document.fonts?.ready.then(() => view.refreshPalette());
 window.addEventListener('hashchange', async () => {
   const decoded = await decodeStateFromHash(location.hash);
   if (decoded) store.replace(decoded.state);
+  else if (/^#[sj]=/.test(location.hash)) toast('That link could not be opened');
 });

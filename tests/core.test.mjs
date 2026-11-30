@@ -508,3 +508,21 @@ test('lines and fills are always drawn under the notes, and edges stop at the ci
     }
   }
 });
+
+// ── limits ──
+test('cents of ratios beyond the float range stay finite and exact in size', () => {
+  const { tuning, gens } = createTuning({ domain: 'ji', axes: ['3/2', '5/4', '7/4'] });
+  const p = tuning.pitchAt([1500, -900, 0], gens);
+  const c = tuning.cents(p);
+  assert.ok(Number.isFinite(c) && c >= 0 && c < 1200);
+  // 3/2 stacked 1500 times, 5/4 down 900 times, in cents modulo the octave
+  const expected = ((1200 * (1500 * Math.log2(3 / 2) - 900 * Math.log2(5 / 4))) % 1200 + 1200) % 1200;
+  near(c, expected, 1e-6);
+});
+
+test('the view cannot travel out of reach of the origin', () => {
+  const s = sanitizeState({ view: { cx: 99999, cy: -99999, focus: [500, -500, 3] } });
+  assert.equal(s.view.cx, 150);
+  assert.equal(s.view.cy, -150);
+  assert.deepEqual(s.view.focus, [40, -40, 3]);
+});

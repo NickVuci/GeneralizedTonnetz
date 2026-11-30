@@ -6,6 +6,8 @@ import { defaultChordTypes, CHORD_PALETTE, BUILTIN_SHAPES } from '../overlays/ch
 import { TEMPERAMENTS } from '../tuning/temperaments.js';
 
 export const STATE_VERSION = 1;
+export const MAX_PAN = 150;   // layout units from 1/1 the 2D view may travel
+export const MAX_FOCUS = 40;  // lattice steps from 1/1 the 3D focus may travel
 export const SCHEMA_ID = 'generalized-tonnetz';
 
 export const PAPER_SIZES = {
@@ -110,16 +112,18 @@ export function sanitizeState(raw) {
       geometry: oneOf(v.geometry, ['triangular', 'square', 'prismatic', 'tetrahedral'], d.view.geometry),
       rotation: numIn(v.rotation, 0, -360, 360),
       spacing: numIn(v.spacing, d.view.spacing, 12, 400),
-      cx: numIn(v.cx, 0, -1e5, 1e5),
-      cy: numIn(v.cy, 0, -1e5, 1e5),
+      // Far from 1/1 the exact ratios have hundreds of digits and a frame takes seconds,
+      // so the view stays within reach of the origin ("Recentre" always comes back).
+      cx: numIn(v.cx, 0, -MAX_PAN, MAX_PAN),
+      cy: numIn(v.cy, 0, -MAX_PAN, MAX_PAN),
       yaw: numIn(v.yaw, d.view.yaw, -720, 720),
       pitch: numIn(v.pitch, d.view.pitch, -89, 89),
       radius: intIn(v.radius, d.view.radius, 1, 6),
       panX: numIn(v.panX, 0, -1e4, 1e4),
       panY: numIn(v.panY, 0, -1e4, 1e4),
       spacing3d: numIn(v.spacing3d, d.view.spacing3d, 12, 400),
-      focus: Array.isArray(v.focus) && v.focus.length === 3 && v.focus.every(x => Number.isInteger(Number(x)) && Math.abs(Number(x)) <= 1e5)
-        ? v.focus.map(Number) : [0, 0, 0],
+      focus: Array.isArray(v.focus) && v.focus.length === 3 && v.focus.every(x => Number.isInteger(Number(x)))
+        ? v.focus.map(x => Math.max(-MAX_FOCUS, Math.min(MAX_FOCUS, Number(x)))) : [0, 0, 0],
       // 'focus': the plane through the focus note is drawn in full, other planes faded
       layers: oneOf(v.layers, ['focus', 'all'], 'focus'),
       labels: {

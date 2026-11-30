@@ -21,13 +21,27 @@ export function parseRatio(text) {
   return r;
 }
 
+/** log2 of a positive BigInt, accurate even past the float range. */
+function log2Big(n) {
+  const bits = n.toString(2).length;
+  if (bits <= 1000) return Math.log2(Number(n));
+  const shift = bits - 64;
+  return shift + Math.log2(Number(n >> BigInt(shift)));
+}
+
 const centsCache = new Map();
-/** Cents of an exact ratio (derived, display only). */
+/**
+ * Cents of an exact ratio (derived, display only). Ratios whose parts exceed
+ * the float range (far from 1/1 in a JI lattice) use integer bit lengths, since
+ * the library converts through a float and refuses those.
+ */
 export function centsOf(ratio) {
   const key = ratio.toFractionString();
   let c = centsCache.get(key);
   if (c === undefined) {
-    c = Number(X.evaluateToCents(ratio, CENTS_FORMAT).value);
+    c = (ratio.num.toString(2).length > 1000 || ratio.den.toString(2).length > 1000)
+      ? 1200 * (log2Big(ratio.num) - log2Big(ratio.den))
+      : Number(X.evaluateToCents(ratio, CENTS_FORMAT).value);
     if (centsCache.size > 20000) centsCache.clear();
     centsCache.set(key, c);
   }
