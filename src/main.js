@@ -14,7 +14,7 @@ import {
   encodeStateToHash, decodeStateFromHash, loadStoredState,
   createPresetDocument, parsePresetDocument,
 } from './state/share.js';
-import { CHORD_PALETTE, togglePlacement, rootsInScale, findPlacementIndex } from './overlays/chords.js';
+import { CHORD_PALETTE, togglePlacement, rootsInScale, findPlacementIndex, resolveChordTypes } from './overlays/chords.js';
 import { mosOptions, listCommas } from './overlays/scale.js';
 import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
 import { getGeometry, coordId, pointInPolygon, polygonArea } from './lattice/geometry.js';
@@ -647,9 +647,10 @@ function renderChordPop() {
   $('chordEditActions').hidden = isNew;
   $('chordRepeatRow').hidden = isNew;
   $('chordPitches').hidden = !isNew && !!t.shape;
+  $('chordQuick').hidden = !isNew;
   if (isNew) {
     if (!$('chordColor').dataset.touched) $('chordColor').value = CHORD_PALETTE[(store.get().chords.types.length + 2) % CHORD_PALETTE.length];
-    $('chordInfo').textContent = '';
+    previewNewChord();
     return;
   }
   setVal('chordColor', t.color);
@@ -701,9 +702,37 @@ $('chordFillBtn').addEventListener('click', () => {
   });
   toast(roots.length ? `${type.name} × ${roots.length}` : `${type.name} does not fit this scale`);
 });
+// Live check of the pitches being typed: what they resolve to here, or why not.
+function previewNewChord() {
+  if (ui.chordEdit !== 'new') return;
+  const scene = view.getScene();
+  const text = $('chordPitches').value.trim();
+  const info = $('chordInfo');
+  let ok = false;
+  if (!text || !scene) {
+    info.textContent = '';
+    info.classList.remove('is-error');
+  } else {
+    const b = getBundle();
+    const res = resolveChordTypes([{ id: 'tmp', name: '', shape: '', pitches: text }], b.tuning, b.gens, scene.projector.toLayout, scene.dims).get('tmp');
+    ok = !res.error;
+    info.textContent = res.error || res.pitchLabels.join(' · ');
+    info.classList.toggle('is-error', !!res.error);
+  }
+  $('chordAddBtn').disabled = !ok;
+}
+$('chordPitches').addEventListener('input', previewNewChord);
+$('chordQuick').addEventListener('click', e => {
+  const b = e.target.closest('[data-pitches]');
+  if (!b) return;
+  $('chordPitches').value = b.dataset.pitches;
+  $('chordName').value = b.dataset.name;
+  previewNewChord();
+  $('chordPitches').focus();
+});
 function addChord() {
   const pitches = $('chordPitches').value.trim();
-  if (!pitches) { $('chordPitches').focus(); return; }
+  if (!pitches || $('chordAddBtn').disabled) { $('chordPitches').focus(); return; }
   const s = store.get();
   let n = 1;
   while (s.chords.types.some(t => t.id === `c${n}`)) n++;

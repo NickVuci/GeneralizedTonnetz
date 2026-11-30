@@ -121,8 +121,7 @@ select.field {
   background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: var(--radius-sm);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
 }
-.view-tools { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 10px; display: flex; flex-direction: column; gap: 6px; }
-.view-tools .btn { background: var(--surface-raised); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 12px rgb(0 0 0 / .1); }
+.view-tools { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 10px; display: flex; flex-direction: column; gap: 8px; }
 
 .dock {
   position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
@@ -186,7 +185,11 @@ select.field {
 .inline .field.num { flex: none; }
 .unit { color: var(--ink-muted); font-size: 13px; }
 .info { font-size: 12px; color: var(--ink-muted); line-height: 1.5; padding: 8px 10px; background: var(--surface); border-radius: 6px; }
-.summary { font-size: 12px; color: var(--ink-muted); min-height: 16px; }
+.summary { font-size: 12px; color: var(--ink-muted); line-height: 1.5; }
+.summary:empty { display: none; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.quick button { appearance: none; border: 1px solid var(--hairline); background: transparent; color: var(--ink); border-radius: 999px; padding: 4px 10px; font: 500 12px/1.4 var(--font-sans); cursor: pointer; }
+.quick button:hover { background: var(--blue-soft); border-color: var(--blue-soft); }
 .summary.is-error { color: var(--alert); }
 .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 details.advanced { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hairline); }
@@ -290,15 +293,10 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 .is-embed .home, .is-embed .theme-toggle { display: none; }
 .chip.is-armed { color: var(--alert); border-color: var(--alert); }
 
-.view-tools .tools-gap { height: 6px; }
-.view-tools .btn:disabled { cursor: default; background: var(--surface-raised); }
-.view-tools .btn:disabled svg { opacity: .3; }
 .toast.has-action { pointer-events: auto; display: inline-flex; align-items: center; gap: 12px; padding-right: 6px; }
 .toast button { appearance: none; border: 0; background: none; color: var(--blue-soft); font: 600 13px/1 var(--font-sans); cursor: pointer; padding: 4px 6px; }
 
-.plane-tools { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .plane-val { font-size: 12px; color: var(--ink-muted); min-width: 34px; text-align: center; padding: 2px 0; background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
-.view-tools .btn[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--blue); }
 
 /* Mid widths: keep the whole bar on one row */
 @media (min-width: 761px) and (max-width: 1100px) {
@@ -311,3 +309,18 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 
 @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pop, .switch, .switch::after { animation: none; transition: none; } }
+
+/* Grouped map-style controls on the lattice */
+.tool-group {
+  display: flex; flex-direction: column; background: var(--surface-raised);
+  border: 1px solid var(--hairline); border-radius: 10px; overflow: hidden;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 12px rgb(0 0 0 / .1);
+}
+.tool-group[hidden] { display: none; }
+.tool-group .btn { border: 0; border-radius: 0; background: transparent; height: 36px; width: 36px; }
+.tool-group .btn + .btn, .tool-group .btn + .plane-val, .tool-group .plane-val + .btn { border-top: 1px solid var(--hairline); }
+.tool-group .btn:hover:not(:disabled) { background: var(--blue-soft); }
+.tool-group .btn[aria-pressed="true"] { background: var(--blue-soft); }
+.tool-group .btn:disabled { background: transparent; cursor: default; }
+.tool-group .btn:disabled svg { opacity: .3; }
+.tool-group .plane-val { border: 0; border-radius: 0; background: transparent; min-width: 36px; padding: 3px 0; font-size: 11px; border-top: 1px solid var(--hairline); }

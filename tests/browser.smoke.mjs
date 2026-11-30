@@ -160,7 +160,15 @@ try {
     // A new chord from the dock
     await page.click('[data-edit="new"]');
     check(await page.isVisible('#chordPop'), `${name}: + opens the chord editor`);
-    await page.fill('#chordPitches', '4:5:6:7');
+    check(await page.isDisabled('#chordAddBtn'), `${name}: Add is disabled until the pitches are valid`);
+    await page.fill('#chordPitches', 'banana');
+    check((await page.textContent('#chordInfo')).length > 0 && await page.isDisabled('#chordAddBtn'), `${name}: invalid pitches explain themselves`);
+    await page.click('#chordQuick [data-name="7th"]');
+    check(await page.isDisabled('#chordAddBtn'), `${name}: 7th is refused in 5-limit meantone`);
+    check((await page.textContent('#chordInfo')).includes('subgroup'), `${name}: and the preview says why`);
+    await page.click('#chordQuick [data-name="Major"]');
+    check(!(await page.isDisabled('#chordAddBtn')), `${name}: a starter that fits enables Add`);
+    await page.fill('#chordPitches', '4:5:6');
     await page.fill('#chordName', 'Harmonic 7');
     await page.click('#chordAddBtn');
     await page.waitForTimeout(200);

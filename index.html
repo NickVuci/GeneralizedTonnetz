@@ -58,19 +58,21 @@
     <canvas id="lattice" tabindex="0" role="img" aria-label="Pitch lattice"></canvas>
     <div class="readout mono" id="readout" hidden></div>
     <div class="view-tools">
-      <button type="button" class="btn icon" id="zoomInBtn" aria-label="Zoom in" title="Zoom in">+</button>
-      <button type="button" class="btn icon" id="zoomOutBtn" aria-label="Zoom out" title="Zoom out">−</button>
-      <button type="button" class="btn icon" id="resetViewBtn" aria-label="Recentre" title="Recentre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
-      <div class="plane-tools" id="planeTools" hidden>
-        <span class="tools-gap"></span>
+      <div class="tool-group">
+        <button type="button" class="btn icon" id="zoomInBtn" aria-label="Zoom in" title="Zoom in">+</button>
+        <button type="button" class="btn icon" id="zoomOutBtn" aria-label="Zoom out" title="Zoom out">−</button>
+        <button type="button" class="btn icon" id="resetViewBtn" aria-label="Recentre" title="Recentre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      </div>
+      <div class="tool-group" id="planeTools" hidden>
         <button type="button" class="btn icon" id="topViewBtn" aria-label="Look down on the plane" title="Look down on the plane"><svg viewBox="0 0 24 24"><path d="M12 3v7M9 7l3 3 3-3"/><path d="M4 15l8-3 8 3-8 3z"/></svg></button>
         <button type="button" class="btn icon" id="layerUpBtn" aria-label="Plane above" title="Plane above · Page Up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
         <span class="plane-val mono" id="planeVal" title="Focused plane">0</span>
         <button type="button" class="btn icon" id="layerDownBtn" aria-label="Plane below" title="Plane below · Page Down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
       </div>
-      <span class="tools-gap"></span>
-      <button type="button" class="btn icon" id="undoBtn" aria-label="Undo" title="Undo · Ctrl+Z" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
-      <button type="button" class="btn icon" id="redoBtn" aria-label="Redo" title="Redo · Ctrl+Shift+Z" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+      <div class="tool-group">
+        <button type="button" class="btn icon" id="undoBtn" aria-label="Undo" title="Undo · Ctrl+Z" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+        <button type="button" class="btn icon" id="redoBtn" aria-label="Redo" title="Redo · Ctrl+Shift+Z" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+      </div>
     </div>
     <div class="dock" id="dock" role="toolbar" aria-label="Click tools"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -222,6 +224,12 @@
         <input class="field" id="chordName" maxlength="40" placeholder="Name" aria-label="Name">
       </div>
       <input class="field mono" id="chordPitches" spellcheck="false" autocomplete="off" placeholder="0 4 7 · 4:5:6 · 1/1 6/5 3/2" aria-label="Pitches">
+      <div class="quick" id="chordQuick" aria-label="Starters">
+        <button type="button" data-name="Major" data-pitches="4:5:6">Major</button>
+        <button type="button" data-name="Minor" data-pitches="10:12:15">Minor</button>
+        <button type="button" data-name="7th" data-pitches="4:5:6:7">7th</button>
+        <button type="button" data-name="Minor 7th" data-pitches="10:12:15:18">Minor 7th</button>
+      </div>
       <div class="summary mono" id="chordInfo"></div>
       <label class="toggle" id="chordRepeatRow"><input type="checkbox" id="chordRepeat">Repeat everywhere</label>
       <div class="btn-row" id="chordEditActions">
