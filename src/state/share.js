@@ -125,6 +125,23 @@ export function saveStoredState(state) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* storage blocked */ }
 }
 
+const SAVED_KEY = 'nv:tonnetz:saved';
+const SAVED_LIMIT = 24;
+
+/** Named setups kept in this browser: [{ name, state }], newest first. */
+export function loadSavedSetups() {
+  try {
+    const list = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+    return Array.isArray(list)
+      ? list.filter(x => x && typeof x.name === 'string' && x.state).slice(0, SAVED_LIMIT).map(x => ({ name: x.name.slice(0, 40), state: sanitizeState(x.state) }))
+      : [];
+  } catch { return []; }
+}
+
+export function saveSavedSetups(list) {
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify(list.slice(0, SAVED_LIMIT))); return true; } catch { return false; }
+}
+
 export function clearStoredState() {
   try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage blocked */ }
 }

@@ -239,6 +239,25 @@ try {
     await page.waitForFunction(() => document.getElementById('edoInput').value === '19');
     check((await page.textContent('#axis0Val')) === '11', `${name}: an old link restores its axes`);
 
+    // Saved setups: save the current lattice, change it, reopen the saved one, delete it
+    await open('tuningPop');
+    await page.fill('#saveName', 'My 12');
+    await page.click('#saveBtn');
+    check((await page.textContent('#savedList')).includes('My 12'), `${name}: a saved setup is listed`);
+    const savedEdo = (await stored(page)).tuning.edo;
+    await page.click('[data-geometry="square"]');
+    await page.waitForTimeout(350);
+    check((await stored(page)).view.geometry === 'square', `${name}: the lattice changed after saving`);
+    await open('tuningPop');
+    await page.click('[data-saved="0"]');
+    await page.waitForTimeout(400);
+    const back = await stored(page);
+    check(back.view.geometry !== 'square' && back.tuning.edo === savedEdo, `${name}: opening a saved setup restores it`);
+    await open('tuningPop');
+    await page.click('[data-del="0"]');
+    check(!(await page.textContent('#savedList')).includes('My 12'), `${name}: a saved setup can be deleted`);
+    await close();
+
     // A corrupt share link says so and still opens the app
     await page.goto(`${base}#s=%%%not-a-link`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.getElementById('toast').classList.contains('is-visible'));

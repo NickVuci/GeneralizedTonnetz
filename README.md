@@ -67,6 +67,8 @@ See `CONSOLIDATION_PLAN.md` for the review and the plan behind it.
   - *Any*: click inside a shape to place or remove it, click a note to hear it.
   - *a chord*: place that chord; `⋯` (or right-click) edits it, `+` adds one.
   Hovering shows a dashed preview of the chord a click would place or remove.
+- **Saved setups.** Name the current lattice (tuning, chords, scale, view) in the
+  tuning menu and reopen it later in one click; they stay in this browser.
 - **Undo.** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or the buttons on the right) undo
   and redo every change except panning and zooming; clearing, deleting and
   resetting also offer Undo in a toast.

@@ -12,7 +12,7 @@ import { createTuning, LABEL_FORMATS } from './tuning/tuning.js';
 import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js';
 import {
   encodeStateToHash, decodeStateFromHash, loadStoredState,
-  createPresetDocument, parsePresetDocument,
+  createPresetDocument, parsePresetDocument, loadSavedSetups, saveSavedSetups,
 } from './state/share.js';
 import { CHORD_PALETTE, togglePlacement, rootsInScale, findPlacementIndex, resolveChordTypes } from './overlays/chords.js';
 import { mosOptions, listCommas } from './overlays/scale.js';
@@ -526,6 +526,48 @@ $('presetList').addEventListener('click', e => {
   });
   closePop();
 });
+
+// ── saved setups ──
+let saved = loadSavedSetups();
+function setupSummary(state) {
+  const t = state.tuning;
+  const base = t.domain === 'edo' ? `${t.edo}-EDO` : t.domain === 'ji' ? 'JI' : getTemperament(t.temperament).name;
+  return `${base}${state.chords.placements.length ? ` · ${state.chords.placements.length} chords` : ''}`;
+}
+function renderSaved() {
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  $('savedList').innerHTML = saved.map((x, k) =>
+    `<div class="saved-item"><button type="button" class="open" data-saved="${k}" title="Open ${esc(x.name)}">${esc(x.name)}${setupSummary(x.state) === x.name ? '' : `<small>${esc(setupSummary(x.state))}</small>`}</button><button type="button" class="del" data-del="${k}" aria-label="Delete ${esc(x.name)}" title="Delete">×</button></div>`).join('');
+}
+function saveCurrent() {
+  const input = $('saveName');
+  const name = input.value.trim() || setupSummary(store.get());
+  saved = [{ name, state: structuredClone(store.get()) }, ...saved.filter(x => x.name !== name)].slice(0, 24);
+  if (!saveSavedSetups(saved)) toast('Could not save in this browser');
+  else toast(`Saved “${name}”`);
+  input.value = '';
+  renderSaved();
+}
+$('saveBtn').addEventListener('click', saveCurrent);
+$('saveName').addEventListener('keydown', e => { if (e.key === 'Enter') saveCurrent(); });
+$('savedList').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const gone = saved[Number(del.dataset.del)];
+    saved = saved.filter((_, k) => k !== Number(del.dataset.del));
+    saveSavedSetups(saved);
+    renderSaved();
+    toast(`Deleted “${gone.name}”`, { label: 'Undo', run: () => { saved = [gone, ...saved]; saveSavedSetups(saved); renderSaved(); } });
+    return;
+  }
+  const open = e.target.closest('[data-saved]');
+  if (!open) return;
+  const item = saved[Number(open.dataset.saved)];
+  store.replace(item.state);
+  closePop();
+  undoToast(`Opened “${item.name}”`);
+});
+renderSaved();
 
 // ── layout and view ──
 bindSeg('geometry', g => store.update(s => { s.view.geometry = g; }));
