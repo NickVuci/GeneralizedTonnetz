@@ -357,11 +357,17 @@ function openPop(id, anchor) {
   if (id === 'scalePop') renderScaleResult();
   if (id === 'chordPop') renderChordPop();
   positionPop();
+  // Keyboard users land inside the menu; Tab then reaches its first control.
+  pop.setAttribute('tabindex', '-1');
+  pop.focus({ preventScroll: true });
   view.requestRender();
 }
 function closePop() {
   if (!ui.pop) return;
-  $(ui.pop).hidden = true;
+  const pop = $(ui.pop);
+  const hadFocus = pop.contains(document.activeElement);
+  pop.hidden = true;
+  if (hadFocus && ui.popAnchor?.isConnected) ui.popAnchor.focus({ preventScroll: true });
   ui.popAnchor?.setAttribute('aria-expanded', 'false');
   ui.pop = null;
   ui.popAnchor = null;
@@ -384,6 +390,7 @@ function positionPop() {
 window.addEventListener('resize', positionPop);
 for (const btn of document.querySelectorAll('[data-pop]')) {
   btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-controls', btn.dataset.pop);
   btn.addEventListener('click', () => openPop(btn.dataset.pop, btn));
 }
 document.addEventListener('pointerdown', e => {
@@ -587,7 +594,11 @@ function renderDock() {
     html += `<span class="sep"></span><button type="button" class="chip" id="clearAllChip" title="Remove all placed chords" aria-label="Remove all placed chords">${TRASH_ICON}</button>`;
   }
   $('dock').innerHTML = html;
+  const dock = $('dock');
+  dock.classList.toggle('is-overflowing', dock.scrollWidth > dock.clientWidth + 2);
+  dock.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
+window.addEventListener('resize', () => { const d = $('dock'); d.classList.toggle('is-overflowing', d.scrollWidth > d.clientWidth + 2); });
 
 $('dock').addEventListener('click', e => {
   const edit = e.target.closest('[data-edit]');
@@ -929,6 +940,7 @@ function syncAll() {
   ls.value = s.view.labels[d];
   $('rotationRow').hidden = three;
   document.querySelectorAll('[data-3d]').forEach(el => { el.hidden = !three; });
+  document.querySelectorAll('[data-2d]').forEach(el => { el.hidden = three; });
   syncViewControls();
   setVal('edgesInput', s.view.showEdges);
   setVal('layersInput', s.view.layers === 'focus');

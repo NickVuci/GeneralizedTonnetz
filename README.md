@@ -56,8 +56,9 @@ See `CONSOLIDATION_PLAN.md` for the review and the plan behind it.
   sizes and 96–300 dpi. A dashed frame on the lattice shows the export area.
 - **Old links still work.** Share links and saved state from the previous
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
-- **Layout.** One top bar holds the tuning, the axes and the layout picker; Scale,
-  View and Export open as popovers (bottom sheets on phones).
+- **Layout.** One top bar holds the tuning (EDO size and name as one pill), the axes
+  and the layout picker; Scale, View, Export and a shortcuts list open as menus
+  (bottom sheets on phones). Menus move keyboard focus in and back out on Escape.
 - **Clicking.** The dock at the bottom of the lattice picks what a click does
   (keys 0–9 too):
   - *Play*: hear notes, or a whole placed chord by clicking inside it.

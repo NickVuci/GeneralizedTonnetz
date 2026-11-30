@@ -14,14 +14,14 @@ export const BUILTIN_SHAPES = {
 };
 export const BUILTIN_IDS = Object.keys(BUILTIN_SHAPES);
 
-export const CHORD_PALETTE = ['#1640c8', '#2f7d6b', '#a2562e', '#6b4f9e', '#963c8c', '#3d5ba9', '#b8892b'];
+export const CHORD_PALETTE = ['#3d6bff', '#2fa88a', '#d9783a', '#8e6bd6', '#d04fb0', '#4f86d9', '#d1a246'];
 
 export function defaultChordTypes() {
   return [
-    { id: 'up', name: 'Up', shape: 'up', pitches: '', color: '#1640c8', repeat: false },
-    { id: 'down', name: 'Down', shape: 'down', pitches: '', color: '#2f7d6b', repeat: false },
-    { id: 'otonal', name: 'Otonal', shape: 'otonal', pitches: '', color: '#a2562e', repeat: false },
-    { id: 'utonal', name: 'Utonal', shape: 'utonal', pitches: '', color: '#6b4f9e', repeat: false },
+    { id: 'up', name: 'Up', shape: 'up', pitches: '', color: '#3d6bff', repeat: false },
+    { id: 'down', name: 'Down', shape: 'down', pitches: '', color: '#2fa88a', repeat: false },
+    { id: 'otonal', name: 'Otonal', shape: 'otonal', pitches: '', color: '#d9783a', repeat: false },
+    { id: 'utonal', name: 'Utonal', shape: 'utonal', pitches: '', color: '#8e6bd6', repeat: false },
   ];
 }
 
