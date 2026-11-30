@@ -110,12 +110,12 @@ const view = createLatticeView({
   getState: store.get,
   getBundle,
   onViewChange: patch => store.update(s => { Object.assign(s.view, patch); }, { source: 'view' }),
-  onHover: node => { ui.hover = node; updateReadout(); },
+  onHover: node => { ui.hover = node; updateReadout(); view.requestRender(); },
   onPointer: (x, y) => { ui.pointer = x === null ? null : { x, y }; queueGhost(); },
   onClick: handleCanvasClick,
   getOverlayOptions: (scene, screen) => {
     afterRender(scene);
-    const opts = { selected: ui.selected, sounding: ui.sounding, ghost: ui.ghost };
+    const opts = { selected: ui.selected, sounding: ui.sounding, ghost: ui.ghost, hovered: ui.hover?.id || null };
     if (ui.pop === 'exportPop') opts.frame = exportFrame(store.get().export, screen);
     return opts;
   },
@@ -239,6 +239,9 @@ function updateGhost() {
       ui.ghost = { points: t.shape.hull, color: t.shape.color, removes: false, type: store.get().chords.types.find(x => x.id === t.shape.typeId), coords: t.shape.coords };
     }
   }
+  // A pointer cursor over anything a click acts on.
+  const target = ui.pointer && scene ? clickTarget(ui.pointer.x, ui.pointer.y) : null;
+  $('lattice').style.cursor = target ? 'pointer' : '';
   const key = g => (g ? `${g.type?.id}|${g.coords.map(c => c.join(',')).join(';')}|${g.removes}` : '');
   if (key(prev) !== key(ui.ghost)) { view.requestRender(); updateReadout(); }
 }
@@ -848,6 +851,7 @@ function syncAll() {
     $(`axis${k}Val`).textContent = a.error ? '!' : axisSuffix(b, a);
   }
   $('axis2Wrap').hidden = !three;
+  $('axes').classList.toggle('three', three);
   document.querySelectorAll('[data-axis-name]').forEach(el => { el.textContent = geo.axisNames[Number(el.dataset.axisName)]; });
   $('derivedChip').hidden = geo.id !== 'triangular';
   if (geo.id === 'triangular') {

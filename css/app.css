@@ -207,6 +207,7 @@ select.field { cursor: pointer; padding-right: 4px; }
   .axis { flex: 1 1 0; min-width: 0; }
   .axis input { width: 100%; min-width: 24px; }
   .axis-val { padding: 0 5px; }
+  .axes.three .axis-val { display: none; }
   .layout button { width: 30px; }
   .menus .btn.menu-btn { padding: 0 9px; }
   .pop {
@@ -228,10 +229,19 @@ select.field { cursor: pointer; padding-right: 4px; }
 .chip.is-armed { color: var(--alert); border-color: var(--alert); }
 
 .view-tools .tools-gap { height: 6px; }
-.view-tools .btn:disabled { opacity: .35; cursor: default; background: var(--surface-raised); }
+.view-tools .btn:disabled { opacity: 1; color: var(--hairline); cursor: default; background: var(--surface-raised); }
 .toast.has-action { pointer-events: auto; display: inline-flex; align-items: center; gap: 12px; padding-right: 6px; }
 .toast button { appearance: none; border: 0; background: none; color: var(--blue-soft); font: 600 13px/1 var(--font-sans); cursor: pointer; padding: 4px 6px; }
 
 .plane-tools { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .plane-val { font-size: 12px; color: var(--ink-muted); min-width: 34px; text-align: center; padding: 2px 0; background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
 .view-tools .btn[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--blue); }
+
+/* Mid widths: keep the whole bar on one row */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .bar { gap: 6px 8px; }
+  .axis input { width: 52px; }
+  .axis-val { padding: 0 6px; font-size: 11px; }
+  .menus .btn.menu-btn { padding: 0 9px; }
+  .layout button { width: 32px; }
+}

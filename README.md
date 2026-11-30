@@ -27,8 +27,8 @@ See `CONSOLIDATION_PLAN.md` for the review and the plan behind it.
   4:5:6:7 is a regular tetrahedron). The view is built around a focus note and
   can be walked through the whole lattice:
   - the plane through the focus is drawn in full; the planes beside it are small,
-    faint and unlabelled, and clicks go to the focused plane first (View →
-    "Fade other planes" turns this off);
+    faint and unlabelled, farther planes are hidden, and clicks go to the focused
+    plane first (View → "Fade other planes" shows every plane instead);
   - double-click a note (or press F over it) to fly there;
   - arrow keys walk the focused plane, Page Up/Down (or ▲/▼ on the right) change
     plane, and the top-view button looks straight down on the plane;

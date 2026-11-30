@@ -1,7 +1,8 @@
 // Draw a scene with any painter. Colours come from a palette resolved from
 // design-system tokens, so the same code serves both themes and exports.
-// 2D draws in layers (edges, chords, notes). 3D sorts everything back to front
-// and fades and shrinks distant items, so it stays a plain vector drawing.
+// Rule: lines and fills (edges, chord shapes, the hover preview) always sit
+// under the notes, and edges stop at each note's circle. 3D sorts each group
+// back to front and fades distant planes, so it stays a plain vector drawing.
 
 export function drawScene(p, scene, palette, opts = {}) {
   const { nodes, edges, chordShapes, scale, display, commas } = scene;
@@ -15,18 +16,20 @@ export function drawScene(p, scene, palette, opts = {}) {
 
   p.clear(opts.transparent ? null : palette.canvas);
 
+  // 3D layer focus: the plane through the focus note is drawn in full and on
+  // top; the planes next to it are small, faint and unlabelled, and planes
+  // further away are hidden.
+  const focusMode = is3d && scene.layerMode === 'focus';
+  const layerWeight = layer => (!focusMode || layer === 0 ? 1 : 0.32);
+  const focusK = scene.projector.focus ? scene.projector.focus[2] : 0;
+
   const hidden = n => {
+    if (focusMode && Math.abs(n.layer) >= 2) return true;
     if (scale.keys && display === 'hide' && !n.inScale && !n.isUnison) return true;
     if (commas?.enabled && commas.hideOthers && !n.isComma && !n.isUnison) return true;
     return false;
   };
   const dimmed = n => scale.keys && display === 'dim' && !n.inScale;
-
-  // 3D layer focus: the plane through the focus note is drawn in full and on
-  // top; the planes next to it are small, faint and unlabelled.
-  const focusMode = is3d && scene.layerMode === 'focus';
-  const layerWeight = layer => (!focusMode || layer === 0 ? 1 : Math.abs(layer) === 1 ? 0.32 : 0.07);
-  const focusK = scene.projector.focus ? scene.projector.focus[2] : 0;
 
   // Depth fog for 3D (all layers): nearest items at full strength, farthest at 35%.
   let fog = () => 1;
@@ -37,12 +40,21 @@ export function drawScene(p, scene, palette, opts = {}) {
     fog = d => 1 - 0.65 * Math.min(1, Math.max(0, (d - lo) / span));
   }
 
+  // Drawn radius of a note (shared by notes and edge trimming).
+  const radiusOf = n => baseR * (n.scale || 1) * (layerWeight(n.layer) < 1 ? 0.42 : 1);
+
   const edgeWidth = Math.max(0.75, spacing / 48) * (vs.edgeWidth ?? 1);
   const drawEdge = e => {
     if (hidden(e.a) || hidden(e.b)) return;
     const dim = dimmed(e.a) || dimmed(e.b);
     const lw = Math.min(layerWeight(e.a.layer), layerWeight(e.b.layer));
-    p.line(e.x1, e.y1, e.x2, e.y2, {
+    // Stop the line at both circles, so it never runs under or across a note.
+    const dx = e.x2 - e.x1, dy = e.y2 - e.y1;
+    const len = Math.hypot(dx, dy);
+    const ra = radiusOf(e.a), rb = radiusOf(e.b);
+    if (len <= ra + rb + 0.5) return;
+    const ux = dx / len, uy = dy / len;
+    p.line(e.x1 + ux * ra, e.y1 + uy * ra, e.x2 - ux * rb, e.y2 - uy * rb, {
       stroke: palette.axis[e.axis] || palette.hairline,
       width: edgeWidth * (is3d ? (e.a.scale + e.b.scale) / 2 : 1) * (lw < 1 ? 0.7 : 1),
       alpha: (dim ? 0.25 : 0.85) * fog(e.depth) * lw,
@@ -50,6 +62,7 @@ export function drawScene(p, scene, palette, opts = {}) {
   };
 
   const drawChord = c => {
+    if (focusMode && c.coords.every(q => Math.abs((q[2] || 0) - focusK) >= 2)) return;
     const pts = c.hull.length >= 3 ? c.hull : c.points;
     const cx = pts.reduce((s, q) => s + q.x, 0) / pts.length;
     const cy = pts.reduce((s, q) => s + q.y, 0) / pts.length;
@@ -88,7 +101,7 @@ export function drawScene(p, scene, palette, opts = {}) {
   const drawNode = n => {
     if (hidden(n)) return;
     const lw = layerWeight(n.layer);
-    const r = baseR * (n.scale || 1) * (lw < 1 ? 0.55 : 1);
+    const r = radiusOf(n);
     const isSounding = sounding.has(n.id);
     const dim = dimmed(n);
     let fill = vs.nodeStyle === 'labels' ? palette.canvas : palette.surfaceRaised;
@@ -103,32 +116,32 @@ export function drawScene(p, scene, palette, opts = {}) {
     // In 3D, fog fades the outline and label but the fill stays opaque so near notes hide far ones.
     const f = is3d ? fog(n.depth) : 1;
     const alpha = (dim ? 0.3 : 1) * (is3d ? 0.45 + 0.55 * f : 1) * (isSounding || n.id === selectedId ? 1 : lw);
+    // A faded note still gets a solid disk in the background colour, so nothing shows through it.
+    if (alpha < 1) p.circle(n.x, n.y, r, { fill: palette.canvas });
     p.circle(n.x, n.y, r, { fill, stroke, width: Math.max(1, r / 9), dash, alpha });
+    if (n.id === opts.hovered && n.id !== selectedId) p.circle(n.x, n.y, r + Math.max(2, r / 5), { stroke: palette.inkMuted, width: Math.max(1, r / 10), alpha: 0.8 });
     if (n.id === selectedId) p.circle(n.x, n.y, r + Math.max(2.5, r / 4), { stroke: palette.blue, width: Math.max(1.5, r / 8) });
     if (n.label && (lw === 1 || isSounding || n.id === selectedId)) {
       let size = r * (vs.labelScale ?? 0.9);
       const w = p.measure(n.label, { font: mono, size, weight: 500 });
       const maxW = r * 1.8;
       if (w > maxW) size = Math.max(6, size * maxW / w);
-      if (size >= 5) p.text(n.x, n.y + size * 0.04, n.label, { font: mono, size, weight: 500, fill: text, alpha });
+      if (size >= 7) p.text(n.x, n.y + size * 0.04, n.label, { font: mono, size, weight: 500, fill: text, alpha });
     }
   };
 
   if (is3d) {
-    // Back to front; with layer focus the focused plane is a separate pass on top,
-    // so faded notes in front of it never cover it.
-    const pass = inFocus => {
-      const items = [];
-      for (const e of edges) if (!focusMode || ((e.a.layer === 0 && e.b.layer === 0) === inFocus)) items.push({ d: e.depth + 0.01, draw: () => drawEdge(e) });
-      for (const n of nodes) if (!focusMode || ((n.layer === 0) === inFocus)) items.push({ d: n.depth - 0.01, draw: () => drawNode(n) });
-      items.sort((a, b) => b.d - a.d);
-      for (const it of items) it.draw();
-    };
-    if (focusMode) { pass(false); pass(true); } else pass(true);
-    // Chords go on top as a translucent layer (far ones first), so a placed
-    // tetrad is never lost behind the notes in front of it.
-    for (const c of [...chordShapes].sort((a, b) => b.depth - a.depth)) drawChord(c);
+    // Lines first, then notes; each back to front. With layer focus the focused
+    // plane comes after the faded planes in both groups, so it is never covered.
+    const backToFront = (list, depth) => [...list].sort((a, b) => depth(b) - depth(a));
+    const onPlane = e => !focusMode || (e.a.layer === 0 && e.b.layer === 0);
+    const byDepth = x => x.depth;
+    for (const e of [...backToFront(edges.filter(x => !onPlane(x)), byDepth), ...backToFront(edges.filter(onPlane), byDepth)]) drawEdge(e);
+    for (const c of backToFront(chordShapes, byDepth)) drawChord(c);
     drawGhost(opts.ghost);
+    const off = nodes.filter(n => focusMode && n.layer !== 0);
+    const on = focusMode ? nodes.filter(n => n.layer === 0) : nodes;
+    for (const n of [...backToFront(off, byDepth), ...backToFront(on, byDepth)]) drawNode(n);
   } else {
     for (const e of edges) drawEdge(e);
     for (const c of chordShapes) drawChord(c);

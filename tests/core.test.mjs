@@ -459,3 +459,52 @@ test('3D block follows the focus; planes are numbered from it', () => {
   assert.equal(scene.nodeIndex.has('0,0,0'), false);
   assert.equal(scene.layerMode, 'focus');
 });
+
+// ── drawing rules ──
+import { drawScene } from '../src/render/draw.js';
+
+function recordingPainter() {
+  const calls = [];
+  return {
+    calls, width: 900, height: 700,
+    clear() {}, measure: (str, st) => str.length * st.size * 0.6,
+    line: (x1, y1, x2, y2, st) => calls.push({ kind: 'line', x1, y1, x2, y2, st }),
+    polygon: (pts, st) => calls.push({ kind: 'polygon', pts, st }),
+    circle: (x, y, r, st) => calls.push({ kind: 'circle', x, y, r, st }),
+    text: () => {},
+  };
+}
+const PALETTE = { canvas: '#eee', surfaceRaised: '#fff', ink: '#111', inkMuted: '#555', hairline: '#ccc', blue: '#13c', onBlue: '#fff', blueSoft: '#ddf', gold: '#b82', onGold: '#111', burgundy: '#612', burgundyInk: '#612', burgundyWash: '#fee', axis: ['#35a', '#2a6', '#a52', '#555'], fontMono: 'monospace' };
+
+test('lines and fills are always drawn under the notes, and edges stop at the circles', () => {
+  for (const [geometry, view, layers] of [
+    ['triangular', { width: 900, height: 700, spacing: 70, cx: 0, cy: 0, rotation: 0 }, 'focus'],
+    ['tetrahedral', { width: 900, height: 700, spacing: 70, yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0, focus: [0, 0, 0] }, 'focus'],
+    ['prismatic', { width: 900, height: 700, spacing: 70, yaw: 40, pitch: 60, radius: 2, panX: 0, panY: 0, focus: [0, 0, 0] }, 'all'],
+  ]) {
+    const state = defaultState();
+    state.view.geometry = geometry;
+    state.view.layers = layers;
+    state.scale = { ...state.scale, source: 'degrees', degrees: '0 2 4 5 7 9 11', display: 'dim' };
+    state.chords.placements = [{ typeId: 'up', root: [0, 0, 0] }, ...(geometry === 'triangular' ? [] : [{ typeId: 'otonal', root: [0, 0, 0] }])];
+    const bundle = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] });
+    const scene = buildScene(state, bundle, view);
+    const p = recordingPainter();
+    drawScene(p, scene, PALETTE, { viewStyle: state.view, ghost: { points: [{ x: 1, y: 1 }, { x: 50, y: 1 }, { x: 20, y: 40 }], color: '#000', removes: false } });
+    const firstCircle = p.calls.findIndex(c => c.kind === 'circle');
+    const lastLine = p.calls.map(c => c.kind).lastIndexOf('line');
+    const lastPolygon = p.calls.map(c => c.kind).lastIndexOf('polygon');
+    assert.ok(firstCircle > 0, geometry);
+    assert.ok(lastLine < firstCircle, `${geometry}: a line is drawn after a note`);
+    assert.ok(lastPolygon < firstCircle, `${geometry}: a fill is drawn after a note`);
+    // In 2D (where notes never overlap) every edge ends on or outside every circle.
+    // In 3D notes can overlap on screen; the order check above keeps them on top.
+    if (geometry !== 'triangular') continue;
+    const circles = p.calls.filter(c => c.kind === 'circle' && c.st.fill);
+    for (const l of p.calls.filter(c => c.kind === 'line' && c.st.stroke && Object.values(PALETTE.axis).includes(c.st.stroke))) {
+      for (const [x, y] of [[l.x1, l.y1], [l.x2, l.y2]]) {
+        for (const c of circles) assert.ok(Math.hypot(x - c.x, y - c.y) >= c.r - 0.5, `${geometry}: an edge reaches inside a note`);
+      }
+    }
+  }
+});

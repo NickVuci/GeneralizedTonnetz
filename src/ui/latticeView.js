@@ -121,7 +121,8 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
       const rank = n => (focus && n.layer !== 0 ? 1 : 0);
       let best = null;
       for (const n of scene.nodes) {
-        const r = base * n.scale * (focus && n.layer !== 0 ? 0.55 : 1);
+        if (focus && Math.abs(n.layer) >= 2) continue;
+        const r = base * n.scale * (focus && n.layer !== 0 ? 0.42 : 1);
         if (Math.hypot(n.x - px, n.y - py) > Math.max(r, 8)) continue;
         if (!best || rank(n) < rank(best) || (rank(n) === rank(best) && n.depth < best.depth)) best = n;
       }
@@ -172,6 +173,7 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
       if (scene.dims === 3) {
         // every root whose whole chord lies inside the block
         for (const n of scene.nodes) {
+          if (scene.layerMode === 'focus' && Math.abs(n.layer) >= 2) continue;
           if (res.offsets.every(o => scene.nodeIndex.has(coordId([n.i + o[0], n.j + o[1], n.k + (o[2] || 0)])))) consider(id, n.c, res.offsets);
         }
       } else {
