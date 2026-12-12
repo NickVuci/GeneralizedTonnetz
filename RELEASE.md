@@ -1,8 +1,12 @@
-# Generalized Tonnetz 1.0.0
+# Generalized Tonnetz 1.0.1
 
 Released December 12, 2026
 
 [Play the 22edo example](https://generalizedtonnetz.nickvuci.com/?demo=22edo) or [start a progression](https://generalizedtonnetz.nickvuci.com/?mode=progression).
+
+## Current view export in 1.0.1
+
+**Export** opens on **Current view** for new and saved setups. Its preview and downloads follow the visible lattice, including the selected progression step and bass ring. **Custom** keeps the saved page, theme override, transparency and caption options.
 
 ## Musical workflow
 

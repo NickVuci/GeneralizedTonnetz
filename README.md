@@ -1,4 +1,4 @@
-# Generalized Tonnetz 1.0.0
+# Generalized Tonnetz 1.0.1
 
 [Open the lattice](https://generalizedtonnetz.nickvuci.com/) · [Try five chords in 22edo](https://generalizedtonnetz.nickvuci.com/?demo=22edo) · [Release notes](RELEASE.md)
 
@@ -60,9 +60,11 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   the unison is marked, and listed as the JI comma it stands for (81/80 in
   meantone, 3125/3072 in magic; the schisma and 81/80 in 12-EDO).
 - **Sound.** Click a note or place a chord to hear it, from a configurable 1/1.
-- **Share and export.** Copy a link (compressed state in the URL), save or open a
-  JSON preset, and export PNG, vector SVG or PDF at A4/A3/Letter/Legal/Square
-  sizes and 96–300 dpi. A dashed frame on the lattice shows the export area.
+- **Share and export.** Copy a link or save a JSON preset. **Export → Current view**
+  saves the full lattice with its current framing, colours, labels, chord and bass
+  highlights. Menus and controls stay out of the image. PNG uses the canvas pixels,
+  PDF places them on a matching page, and SVG keeps shapes and text editable.
+  **Custom** retains the paper frame, resolution, background and caption settings.
 - **Old links still work.** Share links and saved state from the previous
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
 - **Layout.** One top bar holds the tuning (EDO size and name as one pill), the axes

@@ -1,6 +1,5 @@
-// PNG / SVG / PDF export. The export area is a page-shaped frame centred on
-// the screen; the exported image shows exactly what is inside that frame,
-// rendered at the chosen resolution from the same scene model.
+// Current view reuses the visible canvas and vector paint operation.
+// Custom output projects the lattice into a separate print frame.
 
 import { buildScene } from '../lattice/scene.js';
 import { drawScene, paletteFromCss } from '../render/draw.js';
@@ -91,26 +90,33 @@ function drawOpts(state, bundle, scene) {
   };
 }
 
-/**
- * Draw a small preview of the export into `canvas` (same scene, same page
- * shape, theme, caption and transparency as the real file).
- */
-export function drawExportPreview(canvas, state, bundle, screen, maxW = 264) {
-  const frame = exportFrame(state.export, screen);
-  const ratio = frame.h / frame.w;
-  // fit inside maxW × 230, keeping the page's shape
-  let w = maxW, h = Math.round(maxW * ratio);
-  if (h > 230) { h = 230; w = Math.round(h / ratio); }
-  h = Math.max(40, h);
+function fitPreview(canvas, width, height, maxW = 264) {
+  const k = Math.min(maxW / width, 230 / height);
+  const w = Math.max(1, Math.round(width * k)), h = Math.max(1, Math.round(height * k));
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-  canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
+  const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw; canvas.height = ph;
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(pw / w, 0, 0, ph / h, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+export function drawViewPreview(canvas, frame) {
+  const { ctx, w, h } = fitPreview(canvas, frame.canvas.width, frame.canvas.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(frame.canvas, 0, 0, w, h);
+}
+
+export function drawExportPreview(canvas, state, bundle, screen) {
+  const frame = exportFrame(state.export, screen);
+  const { ctx, w, h } = fitPreview(canvas, frame.w, frame.h);
   const out = { w, h };
   const view = exportView(state, frame, out, screen, getGeometry(state.view.geometry).dims);
   const scene = buildScene(state, bundle, view);
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
   drawScene(canvasPainter(ctx, w, h), scene, paletteFor(state.export), {
     ...drawOpts(state, bundle, scene),
     // a transparent export is shown on a checkerboard so the transparency is visible
@@ -118,22 +124,47 @@ export function drawExportPreview(canvas, state, bundle, screen, maxW = 264) {
   });
 }
 
-export function renderPngBlob(state, bundle, screen) {
+function encodeCanvas(canvas) {
+  const out = { w: canvas.width, h: canvas.height };
+  return new Promise((resolve, reject) => canvas.toBlob(blob => {
+    if (blob) resolve({ blob, out });
+    else reject(new Error('Could not render the image. Try a lower resolution.'));
+  }, 'image/png'));
+}
+
+export function renderPngBlob(state, bundle, screen, current) {
+  if (current) return encodeCanvas(current.canvas);
   const { scene, out } = sceneFor(state, bundle, screen);
   const canvas = document.createElement('canvas');
   canvas.width = out.w; canvas.height = out.h;
   const ctx = canvas.getContext('2d');
   drawScene(canvasPainter(ctx, out.w, out.h), scene, paletteFor(state.export), drawOpts(state, bundle, scene));
-  return new Promise(resolve => canvas.toBlob(b => resolve({ blob: b, out, canvas }), 'image/png'));
+  return encodeCanvas(canvas);
 }
 
-export function renderSvgText(state, bundle, screen) {
-  const { scene, out } = sceneFor(state, bundle, screen);
+// Standalone SVG viewers cannot see the app's font stylesheet.
+async function svgFont() {
+  const url = new URL('../../vendor/fonts/plex.woff2', import.meta.url);
+  const response = await fetch(url);
+  if (!response.ok) return '';
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const data = btoa(String.fromCharCode(...bytes));
+  return `<defs><style>@font-face{font-family:"IBM Plex Mono";font-weight:500;src:url(data:font/woff2;base64,${data}) format("woff2")}</style></defs>`;
+}
+
+export async function renderSvgText(state, bundle, screen, current) {
   const measure = document.createElement('canvas').getContext('2d');
-  const p = svgPainter(out.w, out.h, measure);
-  const palette = paletteFor(state.export);
-  drawScene(p, scene, palette, drawOpts(state, bundle, scene));
-  return p.toString().replace('<svg ', `<svg style="font-family:${palette.fontMono.replace(/"/g, "'")}" `);
+  let p;
+  if (current) {
+    p = svgPainter(current.width, current.height, measure);
+    current.paint(p);
+  } else {
+    const { scene, out } = sceneFor(state, bundle, screen);
+    p = svgPainter(out.w, out.h, measure);
+    drawScene(p, scene, paletteFor(state.export), drawOpts(state, bundle, scene));
+  }
+  const font = await svgFont().catch(() => '');
+  return p.toString().replace('</svg>', font + '</svg>');
 }
 
 function loadJsPdf() {
@@ -147,10 +178,12 @@ function loadJsPdf() {
   });
 }
 
-export async function renderPdfBlob(state, bundle, screen) {
-  const JsPDF = await loadJsPdf();
-  const { blob, out } = await renderPngBlob(state, bundle, screen);
-  const page = pageMm(state.export) || { w: out.w / 96 * 25.4, h: out.h / 96 * 25.4 };
+export async function renderPdfBlob(state, bundle, screen, current) {
+  // Freeze the pixels before loading jsPDF, even during progression playback.
+  const [{ blob, out }, JsPDF] = await Promise.all([renderPngBlob(state, bundle, screen, current), loadJsPdf()]);
+  const page = current
+    ? { w: current.width / 96 * 25.4, h: current.height / 96 * 25.4 }
+    : pageMm(state.export) || { w: out.w / 96 * 25.4, h: out.h / 96 * 25.4 };
   const doc = new JsPDF({ orientation: page.w > page.h ? 'landscape' : 'portrait', unit: 'mm', format: [page.w, page.h] });
   doc.addImage(new Uint8Array(await blob.arrayBuffer()), 'PNG', 0, 0, page.w, page.h, undefined, 'FAST');
   doc.setProperties({ title: 'Generalized Tonnetz', creator: 'Generalized Tonnetz · nickvuci.com' });

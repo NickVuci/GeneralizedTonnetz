@@ -7,7 +7,7 @@
 <meta name="description" content="Explore 2D and 3D lattices in equal divisions, just intonation and regular temperaments. Build a chord progression and play it in XenRoll.">
 <script>(function(){try{var t=localStorage.getItem('theme');if(!t){var o=localStorage.getItem('tonnetz-theme');if(o==='light'||o==='dark'){t=o;localStorage.setItem('theme',o);}}if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/app.css?v=1.0.1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230C1230'/%3E%3Cpolyline points='22,392 116,148 208,392 300,148 392,392 490,148' fill='none' stroke='%237393FF' stroke-width='40' stroke-linejoin='miter'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -187,8 +187,12 @@
 
   <!-- Export -->
   <section class="pop" id="exportPop" role="dialog" aria-label="Export" hidden>
+    <div class="seg full" role="radiogroup" aria-label="Export area">
+      <button type="button" role="radio" data-output="view" aria-checked="true">Current view</button>
+      <button type="button" role="radio" data-output="custom" aria-checked="false">Custom</button>
+    </div>
     <div class="preview-wrap" id="previewWrap"><canvas id="exportPreview" aria-label="Export preview" role="img"></canvas></div>
-    <div class="rows">
+    <div class="rows" id="customOutput" hidden>
       <label class="row"><span>Page</span><span class="inline">
         <select class="field" id="paperSelect"></select>
         <select class="field" id="orientationSelect" aria-label="Orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select>
@@ -197,11 +201,11 @@
       <label class="toggle"><span>Light theme</span><input type="checkbox" class="switch" id="exportLight"></label>
       <label class="toggle"><span>Transparent background</span><input type="checkbox" class="switch" id="exportTransparent"></label>
       <label class="toggle"><span>Caption</span><input type="checkbox" class="switch" id="exportCaption"></label>
-      <div class="btn-row">
-        <button type="button" class="btn primary" id="pngBtn">PNG</button>
-        <button type="button" class="btn primary" id="svgBtn">SVG</button>
-        <button type="button" class="btn primary" id="pdfBtn">PDF</button>
-      </div>
+    </div>
+    <div class="btn-row" id="exportFormats">
+      <button type="button" class="btn primary" id="pngBtn">PNG</button>
+      <button type="button" class="btn primary" id="svgBtn">SVG</button>
+      <button type="button" class="btn primary" id="pdfBtn">PDF</button>
     </div>
     <h3>Share</h3>
     <div class="rows">
@@ -213,7 +217,7 @@
       </div>
       <input class="field mono link-out" id="linkOut" readonly hidden aria-label="Share link">
     </div>
-    <div class="pop-foot"><small>Generalized Tonnetz 1.0.0</small><button type="button" class="btn danger" id="resetAllBtn">Reset everything</button></div>
+    <div class="pop-foot"><small>Generalized Tonnetz 1.0.1</small><button type="button" class="btn danger" id="resetAllBtn">Reset everything</button></div>
   </section>
 
   <!-- Shortcuts -->
@@ -269,6 +273,6 @@
   </section>
 </div>
 <div id="lightProbe" data-theme="light" hidden></div>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/main.js?v=1.0.1"></script>
 </body>
 </html>

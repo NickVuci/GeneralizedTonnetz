@@ -5,7 +5,7 @@
 // Set SHOTS=dir to save screenshots.
 
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -38,13 +38,61 @@ const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('nv:t
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
-  for (const [name, opts] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+  for (const [name, opts] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
     const page = await browser.newPage(opts);
     const errors = [];
     page.on('pageerror', e => errors.push(String(e) + ' @ ' + (e.stack || '').split('\n').slice(1, 4).join(' | ')));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     const open = async id => { if (await page.isHidden(`#${id}`)) await page.click(`[data-pop="${id}"]`); };
     const close = async () => { await page.keyboard.press('Escape'); };
+    const download = async btn => {
+      const [file] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click('#' + btn + 'Btn')]);
+      return readFile(await file.path());
+    };
+    const viewExport = async label => {
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(300);
+      const snapshot = await page.locator('#lattice').evaluate(c => ({
+        width: c.clientWidth, height: c.clientHeight, pixels: c.toDataURL().split(',')[1],
+      }));
+      await open('exportPop');
+      check(await page.isHidden('#customOutput'), name + ' defaults to current view');
+      const png = await download('png');
+      const matches = await page.evaluate(async ([before, after]) => {
+        async function pixels(data) {
+          const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob());
+          const c = document.createElement('canvas');
+          c.width = image.width;
+          c.height = image.height;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(image, 0, 0);
+          return ctx.getImageData(0, 0, c.width, c.height);
+        }
+        const a = await pixels(before), b = await pixels(after);
+        return a.width === b.width && a.height === b.height && a.data.every((v, i) => v === b.data[i]);
+      }, [snapshot.pixels, png.toString('base64')]);
+      check(matches, name + ' ' + label + ' PNG matches every lattice pixel');
+      const svg = (await download('svg')).toString();
+      check(svg.includes('viewBox="0 0 ' + snapshot.width + ' ' + snapshot.height + '"') &&
+        svg.includes('<circle ') && svg.includes('data:font/woff2') && !svg.includes('<image '),
+        name + ' ' + label + ' SVG keeps viewport, vector shapes and labels');
+      const valid = await page.evaluate(text => {
+        const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+        const theme = getComputedStyle(document.documentElement).getPropertyValue('--surface-sunk').trim();
+        return !doc.querySelector('parsererror') && doc.querySelector('rect')?.getAttribute('fill') === theme;
+      }, svg);
+      check(valid, name + ' ' + label + ' standalone SVG uses the current theme');
+      const pdf = await download('pdf');
+      const pageSize = /\/MediaBox\s*\[\s*0\.?0*\s+0\.?0*\s+([\d.]+)\s+([\d.]+)/.exec(pdf.toString('latin1'));
+      check(pageSize && Math.abs(pageSize[1] - snapshot.width * 0.75) < 0.01 &&
+        Math.abs(pageSize[2] - snapshot.height * 0.75) < 0.01, name + ' ' + label + ' PDF matches canvas proportions');
+      if (shots) {
+        await writeFile(shots + '/' + name + '-' + label + '.pdf', pdf);
+        await writeFile(shots + '/' + name + '-' + label + '.svg', svg);
+        await writeFile(shots + '/' + name + '-' + label + '.png', png);
+      }
+    };
     const centre = async () => {
       const b = await page.locator('#lattice').boundingBox();
       return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
@@ -211,8 +259,9 @@ try {
     await page.click('#resetViewBtn');
     if (shots) await page.screenshot({ path: `${shots}/${name}-3d.png` });
 
-    // Export menu shows the page frame without errors
-    await open('exportPop');
+    // Let the last audition fade before recording the reference image.
+    await page.waitForTimeout(950);
+    await viewExport('3d-view');
     await page.waitForTimeout(150);
     if (shots) await page.screenshot({ path: `${shots}/${name}-export.png` });
     await close();
@@ -297,11 +346,13 @@ try {
     await page.goto(base + '?demo=22edo');
     await page.waitForSelector('#seqOpen[href]');
     check(await steps.count() === 5, name + ' opens the 22edo example');
-    await open('exportPop');
+    await viewExport('dark-progression');
+    if (shots) await page.screenshot({ path: shots + '/' + name + '-view-export.png' });
+    await page.click('[data-output="custom"]');
     await page.selectOption('#dpiSelect', '96');
     for (const [btn, prefix] of [['png', 'PNG'], ['svg', '<svg'], ['pdf', '%PDF-'], ['saveJson', 'generalized-tonnetz']]) {
-      const [file] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click('#' + btn + 'Btn')]);
-      const bytes = await readFile(await file.path());
+      const bytes = await download(btn);
+      if (btn === 'png') check(bytes.readUInt32BE(16) === 794 && bytes.readUInt32BE(20) === 1123, name + ' custom A4 size');
       check(bytes.subarray(0, 512).includes(prefix), name + ' downloaded a valid ' + btn + ' header');
     }
     await close();
