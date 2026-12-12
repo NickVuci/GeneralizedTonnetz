@@ -270,7 +270,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 @media (max-width: 760px) {
   /* Two rows: tuning and menus, then axes and layout. */
   .bar { gap: 6px; }
-  .home, .axis.derived, [data-pop="helpPop"] { display: none; }
+  .axis.derived, [data-pop="helpPop"] { display: none; }
   .tuning-group { order: 1; min-width: 0; }
   .spacer { order: 2; }
   .menus { order: 3; gap: 4px; }
@@ -421,4 +421,32 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 @media(max-width: 420px) {
   #tuningName.ji-name { font-size: 0; }
   #tuningName.ji-name::after { content: "JI"; font-size: 13px; }
+}
+
+.app-link {
+  display: inline-flex; align-items: center; gap: 4px; height: 34px;
+  color: var(--blue); font-size: 13px; font-weight: 600; text-decoration: none;
+}
+.app-link:hover { text-decoration: underline; }
+.is-embed .app-link { display: none; }
+@media (max-width: 480px) {
+  .bar { padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right)); gap: 6px 4px; }
+  .app-link { font-size: 12px; gap: 2px; }
+  .menus { display: contents; }
+  .menus .btn.menu-btn { order: 3; padding-inline: 5px; font-size: 12px; }
+  .theme-toggle { order: 7; }
+  #tuningName { max-width: 58px; }
+  #tuningBtn { padding-inline: 6px; min-width: 0; }
+  .bar > .spacer { display: none; }
+  .tuning-group { flex: 1 1 0; }
+  .tuning-group .field.num { width: 44px; flex: none; }
+}
+@media (max-width: 365px) {
+  .app-link svg, #tuningBtn .caret { display: none; }
+  .menus .btn.menu-btn { font-size: 11px; padding-inline: 4px; }
+  .bar { column-gap: 3px; }
+}
+@media (max-width: 350px) {
+  #tuningBtn { padding-inline: 3px; font-size: 12px; }
+  .home { width: 31px; }
 }
