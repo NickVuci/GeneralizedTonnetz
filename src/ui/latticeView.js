@@ -19,10 +19,11 @@ export function viewFromState(v, width, height, centre = null) {
   return { width, height, spacing: v.spacing, cx: v.cx, cy: v.cy, rotation: v.rotation };
 }
 
-export function createLatticeView({ canvas, getState, getBundle, onViewChange, onClick, onHover, onPointer, getOverlayOptions }) {
+export function createLatticeView({ canvas, getState, getBundle, onViewChange, onClick, onHover, onPointer, getOverlayOptions, onRendered }) {
   const ctx = canvas.getContext('2d');
   let cssW = 0, cssH = 0, dpr = 1;
   let scene = null;
+  let frame = null;
   let palette = null;
   let raf = 0;
   let hoverId = null;
@@ -76,39 +77,40 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
     if (!cssW || !cssH) return;
     if (!palette) palette = paletteFromCss(document.documentElement);
     const state = getState();
-    scene = buildScene(state, getBundle(), viewFromState(state.view, cssW, cssH, currentCentre()));
+    const visible = buildScene(state, getBundle(), viewFromState(state.view, cssW, cssH, currentCentre()));
+    scene = visible;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const extra = getOverlayOptions ? getOverlayOptions(scene, { width: cssW, height: cssH }) : {};
-    drawScene(canvasPainter(ctx, cssW, cssH), scene, palette, { viewStyle: state.view, ...extra });
-    if (scene.dims === 3) drawGizmo();
+    // Keep the latest paint operation for vector export. Rebuilding at another
+    // size changes label visibility, hit highlights and the current 3D camera.
+    const colors = palette;
+    const paint = painter => {
+      drawScene(painter, visible, colors, { viewStyle: state.view, ...extra });
+      if (visible.dims === 3) drawGizmo(painter, visible, colors);
+    };
+    paint(canvasPainter(ctx, cssW, cssH));
+    frame = { canvas, width: cssW, height: cssH, paint };
+    onRendered?.(frame);
   }
 
   function requestRender() {
     if (!raf) raf = requestAnimationFrame(render);
   }
 
-  // Orientation gizmo: where the three axes point, bottom-left, screen only.
-  function drawGizmo() {
+  // Orientation gizmo in the lower left of a 3D view.
+  function drawGizmo(p, scene, palette) {
     const dirs = scene.projector.axisDirections();
     const names = scene.projector.geometry.axisNames;
-    const ox = 34, oy = cssH - 96, L = 22;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.font = `500 12px ${palette.fontMono}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    const ox = 34, oy = p.height - 96;
     const order = [0, 1, 2].sort((a, b) => dirs[b].depth - dirs[a].depth);
     for (const a of order) {
       const d = dirs[a];
-      const len = L * Math.min(1, d.flat);
-      ctx.globalAlpha = d.depth > 0 ? 0.45 : 1;
-      ctx.strokeStyle = palette.axis[a];
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + d.x * len, oy + d.y * len); ctx.stroke();
-      ctx.fillStyle = palette.ink;
-      ctx.fillText(names[a], ox + d.x * (len + 9), oy + d.y * (len + 9));
+      const len = 22 * Math.min(1, d.flat);
+      const alpha = d.depth > 0 ? 0.45 : 1;
+      p.line(ox, oy, ox + d.x * len, oy + d.y * len, { stroke: palette.axis[a], width: 2, alpha });
+      p.text(ox + d.x * (len + 9), oy + d.y * (len + 9), names[a],
+        { font: palette.fontMono, size: 12, weight: 500, fill: palette.ink, alpha });
     }
-    ctx.restore();
   }
 
   // ── hit testing ──
@@ -346,6 +348,12 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
   return {
     requestRender, refreshPalette, nodeAt, chordAt, zoomCentre, focusOn, stepFocus,
     getScene: () => scene,
+    currentFrame() {
+      // Flush a pending resize or mode switch before taking a snapshot.
+      if (raf) { cancelAnimationFrame(raf); render(); }
+      if (!frame) throw new Error('The lattice is still loading.');
+      return frame;
+    },
     size: () => ({ width: cssW, height: cssH }),
   };
 }

@@ -5,10 +5,10 @@
 
 import { createProgression } from './ui/progression.js';
 import { createStore } from './ui/store.js';
-import { createLatticeView } from './ui/latticeView.js';
+import { createLatticeView } from './ui/latticeView.js?v=1.0.1';
 import {
-  exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview,
-} from './ui/exporter.js';
+  exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview, drawViewPreview,
+} from './ui/exporter.js?v=1.0.1';
 import { createTuning, LABEL_FORMATS } from './tuning/tuning.js';
 import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js';
 import {
@@ -63,6 +63,7 @@ const ui = {
   hover: null,        // node
   sounding: new Set(),
   soundTimer: 0,
+  output: 'view',
   pop: null,          // open popover id
   popAnchor: null,
   chordEdit: null,    // chord type id being edited, or 'new'
@@ -137,8 +138,11 @@ const view = createLatticeView({
       opts.sounding = new Set([...ui.sounding, ...step.coords.map(coordId)]);
       opts.selected = coordId(step.coords[step.bass]);
     }
-    if (ui.pop === 'exportPop') opts.frame = exportFrame(store.get().export, screen);
+    if (ui.pop === 'exportPop' && ui.output === 'custom') opts.frame = exportFrame(store.get().export, screen);
     return opts;
+  },
+  onRendered: frame => {
+    if (ui.pop === 'exportPop' && ui.output === 'view') drawViewPreview($('exportPreview'), frame);
   },
 });
 
@@ -164,7 +168,7 @@ function afterRender() {
     renderDock();
     if (ui.pop === 'scalePop') renderScaleResult();
     if (ui.pop === 'chordPop') renderChordPop();
-    if (ui.pop === 'exportPop') drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
+    if (ui.pop === 'exportPop' && ui.output === 'custom') drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
     updateReadout();
   }, 60);
 }
@@ -389,7 +393,10 @@ function openPop(id, anchor) {
   pop.hidden = false;
   if (id === 'scalePop') renderScaleResult();
   if (id === 'chordPop') renderChordPop();
-  if (id === 'exportPop') drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
+  if (id === 'exportPop') {
+    setOutput('view');
+    pop.scrollTop = 0;
+  }
   positionPop();
   // Keyboard users land inside the menu; Tab then reaches its first control.
   pop.setAttribute('tabindex', '-1');
@@ -877,6 +884,16 @@ function renderScaleResult() {
 }
 
 // ── export and share ──
+// Keep print settings in saved setups, but always open on the current view.
+function setOutput(mode) {
+  ui.output = mode;
+  syncSeg('output', mode);
+  $('customOutput').hidden = mode !== 'custom';
+  view.requestRender();
+  if (mode === 'view') view.currentFrame();
+  else drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
+}
+bindSeg('output', setOutput);
 $('paperSelect').innerHTML = Object.entries(PAPER_SIZES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
 onChange('paperSelect', (s, el) => { s.export.paper = el.value; });
 onChange('orientationSelect', (s, el) => { s.export.orientation = el.value; });
@@ -891,17 +908,18 @@ async function doExport(kind, btn) {
   const screen = view.size();
   btn.disabled = true;
   try {
-    await document.fonts?.ready;
+    const current = ui.output === 'view' ? view.currentFrame() : null;
+    if (!current) await document.fonts?.ready;
     if (kind === 'png') {
-      const { blob, out } = await renderPngBlob(s, b, screen);
+      const { blob, out } = await renderPngBlob(s, b, screen, current);
       await download(blob, `${fileStem(b)}.png`);
       toast(`PNG · ${out.w} × ${out.h}`);
     } else if (kind === 'svg') {
-      await download(new Blob([renderSvgText(s, b, screen)], { type: 'image/svg+xml' }), `${fileStem(b)}.svg`);
+      await download(new Blob([await renderSvgText(s, b, screen, current)], { type: 'image/svg+xml' }), `${fileStem(b)}.svg`);
       toast('SVG saved');
     } else {
-      await download(await renderPdfBlob(s, b, screen), `${fileStem(b)}.pdf`);
-      toast(`PDF · ${PAPER_SIZES[s.export.paper].label}`);
+      await download(await renderPdfBlob(s, b, screen, current), `${fileStem(b)}.pdf`);
+      toast(`PDF · ${current ? 'Current view' : PAPER_SIZES[s.export.paper].label}`);
     }
   } catch (err) {
     toast(err.message || 'Export failed');
@@ -1110,7 +1128,7 @@ function syncAll() {
 
   if (ui.pop === 'scalePop') renderScaleResult();
   if (ui.pop === 'chordPop') renderChordPop();
-  if (ui.pop === 'exportPop') drawExportPreview($('exportPreview'), s, b, view.size());
+  if (ui.pop === 'exportPop' && ui.output === 'custom') drawExportPreview($('exportPreview'), s, b, view.size());
   renderDock();
   progression.render();
   updateReadout();
