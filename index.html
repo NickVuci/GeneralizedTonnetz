@@ -7,7 +7,7 @@
 <meta name="description" content="Explore 2D and 3D lattices in equal divisions, just intonation and regular temperaments. Build a chord progression and play it in XenRoll.">
 <script>(function(){try{var t=localStorage.getItem('theme');if(!t){var o=localStorage.getItem('tonnetz-theme');if(o==='light'||o==='dark'){t=o;localStorage.setItem('theme',o);}}if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/app.css?v=1.0.3">
+<link rel="stylesheet" href="css/app.css?v=1.1.0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230C1230'/%3E%3Cpolyline points='22,392 116,148 208,392 300,148 392,392 490,148' fill='none' stroke='%237393FF' stroke-width='40' stroke-linejoin='miter'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -53,6 +53,15 @@
 
   <main class="stage" id="stage">
     <canvas id="lattice" tabindex="0" role="img" aria-label="Pitch lattice"></canvas>
+    <div id="pickTools">
+      <button class="btn" id="build" aria-pressed="false" aria-controls="builder" title="Choose individual notes · B"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 13 9 6m2 0 4 7M6 15h8"/><circle cx="4" cy="15" r="2.5"/><circle cx="16" cy="15" r="2.5"/><circle cx="10" cy="4" r="2.5"/></svg>Build</button>
+      <div data-3d class="depth-modes" role="group" aria-label="Planes" hidden>
+        <button data-depth="all" title="All planes">All</button>
+        <button data-depth="focus" title="Fade neighbouring planes">Focus</button>
+        <button data-depth="solo" title="Show and pick only the active plane">Solo</button>
+      </div>
+      <button data-3d id="panMode" class="btn" aria-pressed="false" title="Switch between orbiting and panning with one finger" hidden>Orbit</button>
+    </div>
     <div class="readout mono" id="readout" hidden></div>
     <div class="view-tools">
       <div class="tool-group">
@@ -79,12 +88,37 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </main>
 
+  <section id="builder" hidden aria-label="Chord builder">
+    <div class="build-line">
+      <strong id="buildTitle">Build chord</strong>
+      <select id="shapeSeed" class="field" aria-label="Starting shape"></select>
+      <button class="btn" id="buildClear">Clear</button>
+      <button class="btn icon" id="buildClose" aria-label="Cancel chord editing">×</button>
+    </div>
+    <div id="voices" aria-label="Chord notes"></div>
+    <div class="build-line" id="moveNotes" hidden>
+      <span class="mono" id="location"></span>
+      <button class="btn" id="nextHit" hidden title="Choose another node under the last tap">Next</button>
+      <div class="nudges" aria-label="Move selected note" role="group">
+        <button data-move="-1" aria-label="Back along first axis">←</button><button data-move="1" aria-label="Forward along first axis">→</button>
+        <button data-move="-2" aria-label="Back along second axis">↙︎</button><button data-move="2" aria-label="Forward along second axis">↗︎</button>
+        <button data-move="-3" data-3d aria-label="Plane below selected note">↓</button><button data-move="3" data-3d aria-label="Plane above selected note">↑</button>
+      </div>
+    </div>
+    <div class="build-line">
+      <button class="btn" id="makeBass" title="Use the selected note as bass">Set bass</button>
+      <button class="btn" id="removeVoice" aria-label="Remove selected note">Remove</button>
+      <button class="btn" id="hearDraft">Hear</button>
+      <button class="btn primary" id="commitDraft">Add step</button>
+    </div>
+  </section>
   <section id="progression" aria-label="Chord progression" hidden>
     <div id="seqList" aria-label="Progression steps"></div>
     <div id="seqControls">
       <div class="seqGroup" id="seqEdit">
         <label>Bass <select class="field mono" id="seqBass"></select></label>
         <label>Beats <select class="field mono" id="seqBeats"></select></label>
+        <button class="btn" id="editStep" title="Edit individual notes of this chord">Notes</button>
         <button class="btn icon" id="seqLeft" aria-label="Move earlier" title="Move earlier">←</button>
         <button class="btn icon" id="seqRight" aria-label="Move later" title="Move later">→</button>
         <button class="btn icon" id="seqDelete" aria-label="Remove step" title="Remove step"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
@@ -173,7 +207,7 @@
       <label class="row slider" data-3d><span>Block</span><input type="range" id="radiusInput" min="1" max="6" step="1"><output class="val mono" id="radiusVal"></output></label>
       <label class="row slider" data-3d><span>Turn</span><input type="range" id="yawInput" min="-180" max="180" step="1"><output class="val mono" id="yawVal"></output></label>
       <label class="row slider" data-3d><span>Tilt</span><input type="range" id="pitchInput" min="-89" max="89" step="1"><output class="val mono" id="pitchVal"></output></label>
-      <label class="toggle" data-3d><span>Fade other planes</span><input type="checkbox" class="switch" id="layersInput"></label>
+      <label class="row slider" data-3d><span>Plane gap</span><input type="range" id="gapInput" min="1" max="2.5" step="0.1"><output class="val mono" id="gapVal"></output></label>
     </div>
     <h3>Sound</h3>
     <div class="rows">
@@ -217,7 +251,7 @@
       </div>
       <input class="field mono link-out" id="linkOut" readonly hidden aria-label="Share link">
     </div>
-    <div class="pop-foot"><small>Generalized Tonnetz 1.0.1</small><button type="button" class="btn danger" id="resetAllBtn">Reset everything</button></div>
+    <div class="pop-foot"><small>Generalized Tonnetz 1.1.0</small><button type="button" class="btn danger" id="resetAllBtn">Reset everything</button></div>
   </section>
 
   <!-- Shortcuts -->
@@ -235,6 +269,8 @@
     </dl>
     <h3>Work</h3>
     <dl class="keys">
+      <div><dt>Build · B</dt><dd>Tap nodes to add or remove voices. Tap a pitch to hear and adjust it. Next cycles through overlapping nodes. Notes edits a progression step.</dd></div>
+      <div><dt>3D planes</dt><dd>Focus fades neighbours. Solo isolates one plane. Step between planes with the arrows and spread them apart in View. Tap Orbit to pan instead.</dd></div>
       <div><dt>Progression</dt><dd>Tap shapes in order, choose a bass and duration, then preview or open XenRoll and press Play.</dd></div>
       <div><dt>0 – 9</dt><dd>Pick a dock tool</dd></div>
       <div><dt>Right-click chord</dt><dd>Edit it</dd></div>
@@ -273,6 +309,6 @@
   </section>
 </div>
 <div id="lightProbe" data-theme="light" hidden></div>
-<script type="module" src="src/main.js?v=1.0.1"></script>
+<script type="module" src="src/main.js?v=1.1.0"></script>
 </body>
 </html>

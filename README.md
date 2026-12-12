@@ -1,8 +1,17 @@
-# Generalized Tonnetz 1.0.1
+# Generalized Tonnetz 1.1.0
 
 [Open the lattice](https://generalizedtonnetz.nickvuci.com/) · [Try five chords in 22edo](https://generalizedtonnetz.nickvuci.com/?demo=22edo) · [Release notes](RELEASE.md)
 
 Explore and compose with pitch lattices by Nick Vuci. This app combines Generalized Tonnetz, the EDO Lattice Explorer and the JI Lattice.
+
+## Build a chord across planes
+
+[Open the 22edo tetrahedral lattice](https://generalizedtonnetz.nickvuci.com/?geometry=tetrahedral&edo=22). Choose **Build** (B) and tap nodes to add or remove them. Or choose a starting shape and tap its root. **Next** cycles through overlapping candidates for a newly added note.
+
+- **All** shows the full lattice. **Focus** fades neighbouring planes. **Solo** isolates one plane. Step up or down to pick notes on another plane without losing your chord.
+- Drag to orbit. Switch **Orbit** to **Pan** to slide the view. Adjust **View → Plane gap** to separate planes visually without retuning them.
+- Select a note in the tray to locate it. Move it with the axis arrows, choose **Set bass**, then **Hear**. **Add step** sends the chord to the progression.
+- Select a progression step and choose **Notes** to revise it. **Save step** keeps its duration. Close with × or Escape to discard the draft.
 
 ## Write a progression
 

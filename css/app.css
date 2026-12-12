@@ -443,3 +443,77 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #tuningBtn { padding-inline: 3px; font-size: 12px; }
   .home { width: 31px; }
 }
+
+/* Direct manipulation on the lattice, with the draft outside the canvas. */
+#pickTools, .depth-modes, .nudges { display:flex; align-items:center; gap:4px; }
+#pickTools {
+  position:absolute; left:max(10px,env(safe-area-inset-left)); top:9px;
+  padding:3px; border:1px solid var(--hairline); border-radius:12px;
+  background:var(--surface-raised); box-shadow:0 3px 12px #12193314;
+}
+#pickTools button,.nudges button {
+  appearance:none; border:0; border-radius:7px; background:transparent; color:var(--ink);
+  padding:0 10px; height:34px; font:600 12px var(--font-sans); cursor:pointer;
+}
+#pickTools button:hover,.nudges button:hover { background:var(--blue-soft); }
+#pickTools button[aria-pressed=true] { color:var(--on-blue); background:var(--blue); }
+.depth-modes { padding:0 4px; gap:1px; border-inline:1px solid var(--hairline); }
+#pickTools #build[aria-pressed=false] { color:var(--blue); }
+#panMode { min-width:57px; justify-content:center; }
+.readout { top:58px; }
+#builder {
+  flex:none; background:var(--surface-raised); padding:9px 10px max(10px,env(safe-area-inset-bottom));
+  border-top:1px solid var(--hairline); display:grid; gap:7px; justify-content:center;
+  grid-template-columns:minmax(0,600px); max-height:48dvh; overflow:auto;
+}
+.app:has(#builder:not([hidden])) :is(.dock,#progression) { display:none; }
+.app:has(#builder:not([hidden])) .toast { bottom:8px; }
+.build-line,#voices { display:flex; align-items:center; gap:6px; min-width:0; }
+#buildTitle { margin-right:auto; font-size:14px; white-space:nowrap; }
+#shapeSeed { max-width:45%; min-width:0; font-size:13px; }
+#voices { position:relative; min-height:46px; overflow-x:auto; padding:2px; font-size:13px; color:var(--ink-muted); }
+#voices button { height:42px; display:grid; gap:2px; min-width:70px; max-width:185px; justify-items:start;
+  border:1px solid var(--hairline); padding:4px 10px; font:600 14px var(--font-mono); }
+#voices button[aria-pressed=true] { border-color:var(--blue); color:var(--blue); }
+#voices b { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+#voices small { font:500 10px var(--font-sans); }
+#voices [data-bass=true] { box-shadow:inset 3px 0 var(--gold); }
+#location { font-size:12px; color:var(--ink-muted); white-space:nowrap; }
+.nudges { margin-left:auto; gap:2px; }
+.nudges button { height:34px; width:36px; padding:0; font:18px system-ui; background:var(--surface); }
+.nudges button:nth-child(2n+1):not(:first-child) { margin-left:4px; }
+#hearDraft { margin-left:auto; }
+#makeBass[aria-pressed=true] { background:var(--gold-soft); color:var(--gold-ink); }
+#builder .btn:disabled { opacity:.45; }
+@media(max-width:540px){
+  #pickTools button { padding:0 7px; }
+  #builder .btn:not(.icon), #shapeSeed { padding-inline:8px; font-size:12px; }
+  #shapeSeed { padding-right:22px; background-position:right 6px center; }
+  #location { overflow:hidden; text-overflow:ellipsis; }
+  .nudges button { font-variant-emoji:text; }
+  #builder { padding:6px 8px max(6px,env(safe-area-inset-bottom)); gap:4px; }
+  #builder .build-line { gap:4px; }
+  .nudges button { width:clamp(28px,8.3vw,35px); }
+  #seqEdit .btn.icon { width:29px; }
+  #seqEdit .field { padding-left:3px; width:51px; }
+  #seqEdit #seqBass { width:65px; }
+  #seqEdit #editStep { padding-inline:5px; }
+}
+@media(max-width:365px){
+  #pickTools button { font-size:11px; padding-inline:5px; }
+  #panMode { min-width:43px; }
+  #build svg { display:none; }
+  #builder .btn:not(.icon) { padding-inline:5px; }
+  #location { font-size:10px; }
+  #seqEdit #seqBass { width:48px; }
+  #seqEdit .btn.icon { width:26px; }
+}
+@media(max-height:500px) and (orientation:landscape){
+  #builder { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:3px 16px; padding-block:4px; }
+  #pickTools { top:5px; left:5px; }
+  #pickTools button { padding-inline:5px; }
+  #pickTools:has(.depth-modes:not([hidden])) + .readout { top:50px; }
+  #stage:has(#planeTools:not([hidden])) .view-tools { max-width:calc(100% - 293px); overflow-x:auto; }
+  #stage:has(#planeTools:not([hidden])) .tool-group { flex:none; }
+  .nudges button { width:27px; }
+}

@@ -3,7 +3,7 @@
 //   #j=<base64url(json)>                (fallback)
 // Links from the previous Generalized Tonnetz (#<btoa(json)>) still load.
 
-import { sanitizeState, isLegacyTonnetzState, migrateLegacyTonnetz, SCHEMA_ID, STATE_VERSION } from './schema.js';
+import { sanitizeState, isLegacyTonnetzState, migrateLegacyTonnetz, SCHEMA_ID, STATE_VERSION } from './schema.js?v=1.1.0';
 
 function toBase64Url(bytes) {
   let bin = '';

@@ -128,7 +128,7 @@ function projector3D(g, view) {
 
   const toLayout = (i, j, k = 0) => layoutOf(g.basis, i, j, k);
   function camera(p) {
-    const x = p.x - centre.x, y = p.y - centre.y, z = p.z - centre.z;
+    const x = p.x - centre.x, y = p.y - centre.y, z = (p.z - centre.z) * (view.planeGap ?? 1);
     const x1 = x * cy - y * sy, y1 = x * sy + y * cy;
     // camera looks along +y1 and down by `pitch` (view direction (0, cos p, −sin p)); z is up
     const depth = y1 * cp - z * sp;

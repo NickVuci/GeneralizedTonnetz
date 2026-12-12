@@ -95,6 +95,12 @@ export function createProgression({ store, getBundle, toast, undoToast, activate
     open.setAttribute('aria-disabled', !open.hasAttribute('href'));
   }
 
+  function commitStep(step, replace) {
+    activate();
+    if (!replace) selected = seq().steps.length;
+    change(p => { p.composing = true; p.steps[selected] = step; });
+    audition();
+  }
   function append(type, coords) {
     if (seq().steps.length >= MAX_STEPS) return toast('128 chords reached. Remove a step to add another.');
     if (coords.length > MAX_VOICES) return toast('Choose a chord with up to 16 notes.');
@@ -134,5 +140,5 @@ export function createProgression({ store, getBundle, toast, undoToast, activate
   };
   open.onclick = stop;
   window.addEventListener('pagehide', stop);
-  return { append, render, stop, current };
+  return { append, commitStep, render, stop, current };
 }

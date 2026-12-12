@@ -4,14 +4,18 @@
 // under the notes, and edges stop at each note's circle. 3D sorts each group
 // back to front and fades distant planes, so it stays a plain vector drawing.
 
+import { coordId, convexHull } from '../lattice/geometry.js';
+
 export function drawScene(p, scene, palette, opts = {}) {
   const { nodes, edges, chordShapes, scale, display, commas } = scene;
   const spacing = scene.view.spacing;
   const vs = opts.viewStyle || {};
   // 3D notes are drawn a little smaller so the block stays readable
   const baseR = Math.max(2, spacing * (vs.nodeSize ?? 0.26) * (scene.dims === 3 ? 0.75 : 1));
-  const sounding = opts.sounding || new Set();
-  const selectedId = opts.selected || null;
+  const draft = opts.draft;
+  const members = draft ? draft.coords.map(c => scene.nodeIndex.get(coordId(c))).filter(Boolean) : [];
+  const sounding = draft ? new Set(members.map(n => n.id)) : (opts.sounding || new Set());
+  const selectedId = draft?.coords[draft.active] ? coordId(draft.coords[draft.active]) : opts.selected || null;
   const is3d = scene.dims === 3;
 
   p.clear(opts.transparent ? null : palette.canvas);
@@ -58,7 +62,7 @@ export function drawScene(p, scene, palette, opts = {}) {
   };
 
   // Drawn radius of a note (shared by notes and edge trimming).
-  const radiusOf = n => baseR * (n.scale || 1) * (layerWeight(n.layer) < 1 ? 0.42 : isDot(n) ? 0.3 : 1);
+  const radiusOf = n => sounding.has(n.id) ? Math.max(11, baseR * n.scale) : baseR * (n.scale || 1) * (layerWeight(n.layer) < 1 ? 0.42 : isDot(n) ? 0.3 : 1);
 
   const edgeWidth = Math.max(0.75, spacing / 48) * (vs.edgeWidth ?? 1);
   const drawEdge = e => {
@@ -132,7 +136,7 @@ export function drawScene(p, scene, palette, opts = {}) {
     if (isSounding) { fill = palette.blue; stroke = palette.blue; text = palette.onBlue; dash = null; }
     // In 3D, fog fades the outline and label but the fill stays opaque so near notes hide far ones.
     const f = is3d ? fog(n.depth) : 1;
-    const alpha = (dim ? 0.3 : 1) * (is3d ? 0.45 + 0.55 * f : 1) * (isSounding || n.id === selectedId ? 1 : lw);
+    const alpha = isSounding ? 1 : (dim ? 0.3 : 1) * (is3d ? 0.45 + 0.55 * f : 1) * (isSounding || n.id === selectedId ? 1 : lw);
     // A faded note still gets a solid disk in the background colour, so nothing shows through it.
     if (alpha < 1) p.circle(n.x, n.y, r, { fill: palette.canvas });
     if (isDot(n)) {
@@ -152,6 +156,18 @@ export function drawScene(p, scene, palette, opts = {}) {
     }
   };
 
+  // Redraw chosen vertices last so a foreground note cannot cover them.
+  function drawDraft() {
+    const points = members.map(n => ({ x: n.x, y: n.y }));
+    if (points.length >= 3) {
+      const hull = convexHull(points);
+      if (hull.length >= 3) p.polygon(hull, { fill: palette.blue, fillAlpha: 0.16, stroke: palette.blue, width: 2 });
+    }
+    if (points.length > 1) {
+      const first = points[0];
+      for (const q of points.slice(1)) p.line(first.x, first.y, q.x, q.y, { stroke: palette.blue, width: 2, alpha: 0.85 });
+    }
+  }
   if (is3d) {
     // Lines first, then notes; each back to front. With layer focus the focused
     // plane comes after the faded planes in both groups, so it is never covered.
@@ -161,6 +177,7 @@ export function drawScene(p, scene, palette, opts = {}) {
     for (const e of [...backToFront(edges.filter(x => !onPlane(x)), byDepth), ...backToFront(edges.filter(onPlane), byDepth)]) drawEdge(e);
     for (const c of backToFront(chordShapes, byDepth)) drawChord(c);
     drawGhost(opts.ghost);
+    if (draft) drawDraft();
     const off = nodes.filter(n => focusMode && n.layer !== 0);
     const on = focusMode ? nodes.filter(n => n.layer === 0) : nodes;
     for (const n of [...backToFront(off, byDepth), ...backToFront(on, byDepth)]) drawNode(n);
@@ -168,7 +185,18 @@ export function drawScene(p, scene, palette, opts = {}) {
     for (const e of edges) drawEdge(e);
     for (const c of chordShapes) drawChord(c);
     drawGhost(opts.ghost);
+    if (draft) drawDraft();
     for (const n of nodes) drawNode(n);
+  }
+
+  if (draft || is3d && sounding.size) {
+    const chosen = nodes.filter(n => sounding.has(n.id) && !hidden(n));
+    for (const n of chosen.sort((a,b) => Number(a.id === selectedId) - Number(b.id === selectedId))) {
+      drawNode(n);
+      if (draft && n.id === coordId(draft.coords[draft.bass])) {
+        p.circle(n.x, n.y, radiusOf(n) + 2, { stroke: palette.gold, width: 3 });
+      }
+    }
   }
 
   if (opts.caption) {

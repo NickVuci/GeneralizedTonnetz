@@ -25,7 +25,7 @@ export function defaultState() {
     tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'], temperament: 'meantone', generator: null },
     view: {
       geometry: 'triangular', rotation: 0, spacing: 72, cx: 0, cy: 0,
-      yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0, spacing3d: 84, focus: [0, 0, 0], layers: 'focus',
+      yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0, spacing3d: 84, planeGap: 1, focus: [0, 0, 0], layers: 'focus',
       labels: { edo: 'steps', ji: 'ratio', temperament: 'gen' },
       nodeStyle: 'circles', nodeSize: 0.26, showEdges: true, markUnison: true,
     },
@@ -141,11 +141,12 @@ export function sanitizeState(raw) {
       radius: intIn(v.radius, d.view.radius, 1, 6),
       panX: numIn(v.panX, 0, -1e4, 1e4),
       panY: numIn(v.panY, 0, -1e4, 1e4),
+      planeGap: numIn(v.planeGap, 1, 1, 2.5),
       spacing3d: numIn(v.spacing3d, d.view.spacing3d, 12, 400),
       focus: Array.isArray(v.focus) && v.focus.length === 3 && v.focus.every(x => Number.isInteger(Number(x)))
         ? v.focus.map(x => Math.max(-MAX_FOCUS, Math.min(MAX_FOCUS, Number(x)))) : [0, 0, 0],
       // 'focus': the plane through the focus note is drawn in full, other planes faded
-      layers: oneOf(v.layers, ['focus', 'all'], 'focus'),
+      layers: oneOf(v.layers, ['focus', 'all', 'solo'], 'focus'),
       labels: {
         edo: oneOf(labels.edo, ['steps', 'edo', 'cents', 'ji', 'none'], 'steps'),
         ji: oneOf(labels.ji, ['ratio', 'cents', 'monzo', 'decimal', 'none'], 'ratio'),

@@ -4,8 +4,9 @@
 //       double-click (or F) flies to a note; arrows walk the focused plane,
 //       Page Up/Down change plane, Shift+arrows orbit.
 
-import { buildScene } from '../lattice/scene.js';
-import { drawScene, paletteFromCss } from '../render/draw.js';
+import { pickNodes } from '../lattice/picking.js';
+import { buildScene } from '../lattice/scene.js?v=1.1.0';
+import { drawScene, paletteFromCss } from '../render/draw.js?v=1.1.0';
 import { canvasPainter } from '../render/painter.js';
 import { pointInPolygon, polygonArea, convexHull, coordId, getGeometry } from '../lattice/geometry.js';
 
@@ -14,12 +15,12 @@ const ORBIT_DEG_PER_PX = 0.4;
 
 export function viewFromState(v, width, height, centre = null) {
   if (getGeometry(v.geometry).dims === 3) {
-    return { width, height, spacing: v.spacing3d, yaw: v.yaw, pitch: v.pitch, radius: v.radius, panX: v.panX, panY: v.panY, focus: v.focus, centre };
+    return { width, height, spacing: v.spacing3d, planeGap: v.planeGap, yaw: v.yaw, pitch: v.pitch, radius: v.radius, panX: v.panX, panY: v.panY, focus: v.focus, centre };
   }
   return { width, height, spacing: v.spacing, cx: v.cx, cy: v.cy, rotation: v.rotation };
 }
 
-export function createLatticeView({ canvas, getState, getBundle, onViewChange, onClick, onHover, onPointer, getOverlayOptions, onRendered }) {
+export function createLatticeView({ canvas, getState, getBundle, panMode = () => false, building = () => false, onViewChange, onClick, onHover, onPointer, getOverlayOptions, onRendered }) {
   const ctx = canvas.getContext('2d');
   let cssW = 0, cssH = 0, dpr = 1;
   let scene = null;
@@ -114,22 +115,15 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
   }
 
   // ── hit testing ──
+  function nodesAt(px, py) {
+    if (!scene) return [];
+    const radius = scene.view.spacing * getState().view.nodeSize;
+    return pickNodes(scene, px, py, radius * (scene.dims === 3 ? 0.75 : 1.25), 16);
+  }
   function nodeAt(px, py, slack = 1.5) {
     if (!scene) return null;
     const base = scene.view.spacing * (getState().view.nodeSize ?? 0.26) * (scene.dims === 3 ? 0.75 : 1) * slack;
-    if (scene.dims === 3) {
-      // With layer focus, notes on the focused plane win; then the front-most.
-      const focus = scene.layerMode === 'focus';
-      const rank = n => (focus && n.layer !== 0 ? 1 : 0);
-      let best = null;
-      for (const n of scene.nodes) {
-        if (focus && Math.abs(n.layer) >= 2) continue;
-        const r = base * n.scale * (focus && n.layer !== 0 ? 0.42 : 1);
-        if (Math.hypot(n.x - px, n.y - py) > Math.max(r, 8)) continue;
-        if (!best || rank(n) < rank(best) || (rank(n) === rank(best) && n.depth < best.depth)) best = n;
-      }
-      return best;
-    }
+    if (scene.dims === 3) return pickNodes(scene, px, py, base)[0] ?? null;
     const f = scene.projector.fromScreen(px, py);
     let best = null;
     for (let i = Math.floor(f.i) - 1; i <= Math.ceil(f.i) + 1; i++) {
@@ -175,7 +169,7 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
       if (scene.dims === 3) {
         // every root whose whole chord lies inside the block
         for (const n of scene.nodes) {
-          if (scene.layerMode === 'focus' && Math.abs(n.layer) >= 2) continue;
+          if (scene.layerMode === 'focus' && n.layer !== 0) continue;
           if (res.offsets.every(o => scene.nodeIndex.has(coordId([n.i + o[0], n.j + o[1], n.k + (o[2] || 0)])))) consider(id, n.c, res.offsets);
         }
       } else {
@@ -206,7 +200,7 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
     const p = local(e);
     pointers.set(e.pointerId, p);
     if (pointers.size === 1) {
-      drag = { start: p, last: p, moved: false, pan: !is3d() || e.shiftKey || e.button === 2 || e.button === 1 };
+      drag = { start: p, last: p, moved: false, pan: !is3d() || panMode() || e.shiftKey || e.button === 2 || e.button === 1 };
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const v = getState().view;
@@ -333,6 +327,7 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
   });
 
   canvas.addEventListener('dblclick', e => {
+    if (building()) return;
     const p = local(e);
     const n = nodeAt(p.x, p.y, 2);
     if (!n) return;
@@ -346,7 +341,7 @@ export function createLatticeView({ canvas, getState, getBundle, onViewChange, o
   new ResizeObserver(resize).observe(canvas);
 
   return {
-    requestRender, refreshPalette, nodeAt, chordAt, zoomCentre, focusOn, stepFocus,
+    requestRender, refreshPalette, nodesAt, nodeAt, chordAt, zoomCentre, focusOn, stepFocus,
     getScene: () => scene,
     currentFrame() {
       // Flush a pending resize or mode switch before taking a snapshot.
