@@ -1674,3 +1674,101 @@ html.suppress-layout-transitions .action-btns {
   }
 
 }
+
+/* Keep the chord sequence below the lattice so it never covers a triangle. */
+#sequence {
+  flex: none; margin-left: var(--desktop-nav-width);
+  background: var(--surface); border-top: 1px solid var(--border);
+  padding: 8px max(12px, (100% - 1100px) / 2); font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#sequence [hidden] {display:none}
+.seq-bar,.seq-modes,.seq-options,#seq-editor,.seq-global,#sequence label {
+  display:flex; align-items:center; gap:8px;
+}
+.seq-modes {gap:2px; padding:3px; border-radius:9px; background:var(--bg)}
+#sequence button,#seq-open {
+  color:var(--text); background:var(--surface-hover); padding:0 12px; height:36px;
+  border:1px solid var(--border); border-radius:7px; white-space:nowrap; touch-action:manipulation;
+}
+#sequence :is(button:disabled,[aria-disabled=true]) {opacity:.45;cursor:default}
+#sequence .seq-modes button {background:none;border-color:transparent;color:var(--text-secondary)}
+#sequence .seq-modes [aria-pressed=true] {
+  background:var(--surface-active); color:var(--text); border-color:var(--border-active);
+}
+#seq-count:not(:empty) {margin-left:5px; font-size:11px; color:var(--text-secondary)}
+#seq-summary {color:var(--text-secondary);margin-left:auto; white-space:nowrap}
+#seq-open {
+  display:inline-flex; align-items:center; justify-content:center; background:#196bcb;
+  min-height:40px; font-size:14px; font-weight:650; color:#fff; text-decoration:none;
+}
+#seq-open[href]:hover {background:#1058ac}
+#seq-list {
+  display:flex; position:relative; gap:6px; padding:7px 2px; align-items:center;
+  overflow-x:auto; min-height:70px; color:var(--text-secondary);
+}
+#seq-list button {
+  height:56px; display:grid; justify-items:start; flex:none; gap:3px;
+  align-content:center; background:var(--bg); padding:5px 12px; min-width:118px;
+}
+#seq-list button[aria-pressed=true] {border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary); background:var(--surface-hover)}
+#seq-list [data-role=up] strong::first-letter {color:#ff776e}
+#seq-list [data-role=down] strong::first-letter {color:#62aaff}
+#seq-list span {font-size:11px;color:var(--text-secondary);white-space:pre}
+#sequence button:enabled:hover {border-color:var(--primary)}
+.seq-options {flex-wrap:wrap; justify-content:space-between}
+#sequence label {font-size:12px;color:var(--text-secondary);gap:5px}
+#sequence input,#sequence select {
+  min-width:0; width:68px; height:36px; background:var(--input-bg); color:var(--text);
+  border:1px solid var(--input-border); padding:0 6px; font:inherit; font-size:14px;
+  border-radius:6px; appearance:textfield;
+}
+#sequence select {appearance:auto;width:56px}
+#sequence #seq-root {width:88px}
+#sequence :is(#seq-left,#seq-right) {font-size:19px; width:40px;padding:0}
+#seq-message:not(:empty) {display:block;margin:4px 0;color:var(--text-secondary)}
+@media (max-width:768px) {
+  .canvas-wrap {padding:6px}
+  #sequence {margin:0 0 var(--mobile-nav-height); padding:6px 8px}
+  #sequence button,#seq-open {padding:0 10px; min-height:42px}
+  .seq-bar,.seq-options,#seq-editor,.seq-global {gap:5px}
+  #seq-summary {font-size:11px}
+  #seq-body:not([hidden]) {max-height:35dvh;overflow-y:auto}
+  #seq-editor,.seq-global {width:100%;justify-content:space-between}
+  #sequence label {gap:4px}
+  #sequence input,#sequence select {font-size:16px; min-height:42px}
+  #sequence select {width:52px}
+  #seq-list {padding:6px 2px}
+}
+@media(max-width:360px) {
+  #sequence {padding-inline:4px}
+  #sequence button,#seq-open {padding:0 6px;font-size:12px}
+  #sequence :is(#seq-left,#seq-right) {width:34px}
+  #sequence select {width:43px;padding:0 2px}
+  #sequence label {font-size:11px}
+}
+#sequence #seq-zoom {padding:0; width:42px}
+#seq-editor :disabled {opacity:.45}
+.canvas-wrap.seq-zoomed {justify-content:flex-start;align-items:flex-start;overscroll-behavior:contain}
+.seq-zoomed #tonnetzCanvas {flex:none;max-width:none;max-height:none;margin:auto}
+@media(max-width:540px){
+  #sequence:has(#seq-open:not([hidden])) #seq-summary {display:none}
+  #sequence #seq-zoom {margin-left:auto}
+  #seq-list {min-height:68px}
+}
+@media(max-width:360px){
+  #sequence #seq-zoom {width:36px}
+  #sequence .seq-modes button {padding-inline:5px}
+}
+@media(max-height:500px) and (min-width:650px){
+  body:has(#seq-compose[aria-pressed=true]) {display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto minmax(0,1fr)}
+  #controls {grid-column:1/-1}
+  #sequence:has(#seq-compose[aria-pressed=true]) {margin-left:0;padding:6px;overflow-y:auto}
+  #seq-editor,.seq-global {width:100%;justify-content:space-between}
+  #seq-body:not([hidden]) {max-height:none}
+  #seq-summary {display:none}
+  #sequence #seq-zoom {margin-left:auto}
+  #sequence button, #seq-open {padding-inline:6px}
+  .seq-bar {gap:4px}
+  .canvas-wrap {padding:5px}
+}

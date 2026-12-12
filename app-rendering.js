@@ -1,5 +1,6 @@
 function createTonnetzRenderingController(options) {
     const {
+        progression,
         canvas,
         ctx,
         canvasSizeSelect,
@@ -195,6 +196,7 @@ function createTonnetzRenderingController(options) {
             if (drawScaleDots && scaleSet) {
                 drawScaleDotsGrid(targetCtx, width, height, size, edo, intervalX, intervalZ, scaleSet, scaleDotColor, scaleDotSize);
             }
+            progression?.paint(targetCtx, size);
         }
 
         if (scale < 1) {
@@ -241,6 +243,13 @@ function createTonnetzRenderingController(options) {
         const orientation = py >= apexPixel.y ? 'up' : 'down';
 
         const role = orientation === 'up' ? 'up' : 'down';
+        if (progression?.active()) {
+            // The left vertex of the horizontal edge is the anchor. Resolve it
+            // geometrically even when two axes share a pitch class.
+            progression.append(approx.q - (role === 'up' ? 1 : 0),
+                approx.r + (role === 'up' ? 1 : -1), role);
+            return;
+        }
         const steps = getOverlayStepsForRole(role, intervalX, intervalZ, edo);
         let anchorQR = null;
         try {
@@ -263,6 +272,7 @@ function createTonnetzRenderingController(options) {
 
     return {
         DEFAULT_COLORS,
+        getCurrentIntervalParams,
         handleCanvasSizeChange,
         getCanvasDimensions,
         drawTonnetz,

@@ -16,6 +16,15 @@ Interactive Tonnetz lattice visualizer for arbitrary EDOs with configurable dire
 - Export to PNG and PDF
 - Controls panel starts collapsed by default
 
+## Play a progression in XenRoll
+
+1. Choose **Progression** below the lattice. Tap triangles in order. Each tap adds a step, even on a triangle already in the sequence. On touchscreens drag to pan or use the magnifier to fit the whole lattice.
+2. Select a step in the strip to change **Bass** or **Beats**, move it with the arrows or delete it. The bass starts on the left end of the horizontal edge. Each new chord inherits the previous duration, starting at two beats.
+3. Set BPM and the frequency of degree 0. Changing edo or the axes retunes the whole path. The sequence is included in local saves and **More → Copy Link**.
+4. Choose **XenRoll ↗** and press **Play** in the new tab. Open the **Bass** menu to switch tracks. The bass plays in a low octave and the Chords track retains the complete chord with one note per distinct degree. Use XenRoll Save to keep edits to either part.
+
+The limit is 128 steps. The link sends the numeric pitches and beat lengths in its URL fragment. It opens a separate composition. Switch to **Overlays** for the original highlight toggles.
+
 ## Getting started
 
 - Quick start: open `index.html` in your browser.
@@ -43,6 +52,7 @@ python -m http.server 8000
 - `geometry.js` – Lattice math: coordinate transforms, hit‑testing, period vectors
 - `drawing.js` – Rendering the grid and overlay geometry
 - `overlays.js` – Fixed Up/Down overlay state and panel UI
+- `progression.js` – Ordered triangle path, bass choices, durations and XenRoll handoff
 - `app-rendering.js` – Canvas sizing, drawing, and click-to-anchor rendering behavior
 - `app-persistence.js` – State restore/save and export actions
 - `app-navigation.js` – Adaptive navigation and mobile sheet behavior

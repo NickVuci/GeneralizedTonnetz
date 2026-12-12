@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Interactive generalized Tonnetz lattice visualizer for any equal-division tuning system.">
     <title>Generalized Tonnetz</title>
-    <link rel="stylesheet" type="text/css" href="styles.css">
+    <link rel="stylesheet" type="text/css" href="styles.css?v=sequence1">
 </head>
 <body>
 
@@ -201,6 +201,41 @@
     </div>
 </div>
 
+<section id="sequence" aria-label="Chord progression">
+    <div class="seq-bar">
+        <div class="seq-modes" role="group" aria-label="Triangle tap action">
+            <button id="seq-overlay" aria-pressed="true">Overlays</button>
+            <button id="seq-compose" aria-pressed="false">Progression <span id="seq-count"></span></button>
+        </div>
+        <span id="seq-summary"></span>
+        <button id="seq-zoom" hidden aria-pressed="false" aria-label="Enlarge lattice" title="Enlarge lattice">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/><path id="seq-plus" d="M10 7v6"/></svg>
+        </button>
+        <a id="seq-open" aria-label="Open progression in XenRoll in a new tab" target="_blank" rel="noopener" aria-disabled="true" hidden>XenRoll ↗︎</a>
+    </div>
+    <div id="seq-body" hidden>
+        <div id="seq-list" role="group" aria-label="Progression in playback order"></div>
+        <div class="seq-options">
+            <div id="seq-editor">
+                <label>Bass<select id="seq-bass" aria-label="Bass degree"></select></label>
+                <label>Beats<select id="seq-length" aria-label="Chord duration in beats">
+                    <option value="1">½</option><option value="2">1</option><option value="3">1½</option>
+                    <option value="4">2</option><option value="6">3</option><option value="8">4</option><option value="16">8</option>
+                </select></label>
+                <button id="seq-left" title="Move earlier" aria-label="Move chord earlier">←</button>
+                <button id="seq-right" title="Move later" aria-label="Move chord later">→</button>
+                <button id="seq-remove" title="Remove selected chord" aria-label="Remove chord">Delete</button>
+            </div>
+            <div class="seq-global">
+                <label>BPM<input type="number" id="seq-tempo" min="30" max="300" value="100" inputmode="numeric"></label>
+                <label>0 =<input type="number" id="seq-root" aria-label="Degree zero frequency in Hz" min="60" max="1000" step="any" value="261.626" inputmode="decimal">Hz</label>
+                <button id="seq-clear" disabled>Clear</button>
+            </div>
+        </div>
+        <span id="seq-message" role="status"></span>
+    </div>
+</section>
+
 <!-- Mobile bottom navigation bar (≤768px only) -->
 <nav id="mobileNav" class="mobile-nav" aria-label="Navigation">
     <button class="mobile-nav-tab" id="mobileNavSettings" aria-pressed="false" aria-label="Settings">
@@ -228,10 +263,11 @@
 <script src="geometry.js"></script>
 <script src="drawing.js"></script>
 <script src="overlays.js"></script>
-<script src="app-rendering.js"></script>
-<script src="app-persistence.js"></script>
+<script src="progression.js"></script>
+<script src="app-rendering.js?v=sequence1"></script>
+<script src="app-persistence.js?v=sequence1"></script>
 <script src="app-navigation.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=sequence1"></script>
 
 </body>
 </html>

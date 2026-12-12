@@ -322,7 +322,7 @@ async function runSmoke(client, appUrl) {
   });
   await clickTabAndAssert(client, 'settings', 'mobileNavSettings', '#controlsContent', false);
   await clickTabAndAssert(client, 'chords', 'mobileNavChords', '#overlaySidebar', false);
-  await waitFor(client, "document.querySelectorAll('#overlayList [data-role]').length === 2");
+  await waitFor(client, "document.querySelectorAll('#overlayList .overlay-card[data-role]').length === 2");
   await clickTabAndAssert(client, 'scale', 'mobileNavScale', '#scaleContent', false);
   await clickTabAndAssert(client, 'more', 'mobileNavMore', '#actionBtns', false);
 
@@ -335,11 +335,41 @@ async function runSmoke(client, appUrl) {
   await evaluate(client, 'window.dispatchEvent(new Event("resize"))');
   await clickTabAndAssert(client, 'settings', 'mobileNavSettings', '#controlsContent', true);
   await clickTabAndAssert(client, 'chords', 'mobileNavChords', '#overlaySidebar', true);
-  await waitFor(client, "document.querySelectorAll('#overlayList [data-role]').length === 2");
+  await waitFor(client, "document.querySelectorAll('#overlayList .overlay-card[data-role]').length === 2");
   await clickTabAndAssert(client, 'scale', 'mobileNavScale', '#scaleContent', true);
   await clickTabAndAssert(client, 'more', 'mobileNavMore', '#actionBtns', true);
   await evaluate(client, "document.getElementById('controlsBackdrop').click()");
   await waitFor(client, `(() => !document.querySelector('.mobile-open') && !document.getElementById('controlsBackdrop')?.classList.contains('visible'))()`);
+  const sequence = await evaluate(client, `(() => {
+    const el = id => document.getElementById(id);
+    const change = (id, value) => {
+      el(id).value = value;
+      el(id).dispatchEvent(new Event('change', {bubbles:true}));
+    };
+    el('seq-compose').click();
+    change('edo', 22);
+    const canvas = el('tonnetzCanvas');
+    for (const y of [498,541,498]) {
+      const rect = canvas.getBoundingClientRect();
+      canvas.dispatchEvent(new MouseEvent('click', {
+        clientX:rect.left + rect.width * .45, clientY:rect.top + rect.height * y / 1000
+      }));
+    }
+    el('seq-list').children[1].click();
+    change('seq-bass', 1);
+    change('seq-length', 3);
+    el('seq-left').click();
+    const link = new URL(el('seq-open').href);
+    el('seq-remove').click();
+    return {target:link.origin+link.pathname, data:JSON.parse(decodeURIComponent(link.hash.slice(9))),
+      remaining:el('seq-list').children.length, anchors:getOverlayAnchorsSnapshot()};
+  })()`);
+  if (sequence.target !== 'https://nickvuci.github.io/XenCore/workstation/' || sequence.data[1] !== 22 ||
+      JSON.stringify(sequence.data[4]) !== '[[1,7,13,1,3],[2,6,13,0,4],[2,6,13,0,4]]' ||
+      sequence.remaining !== 2 || sequence.anchors.up.length || sequence.anchors.down.length) {
+    throw new Error('Progression handoff failed: '+JSON.stringify(sequence));
+  }
+
 }
 
 async function main() {
