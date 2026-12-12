@@ -319,12 +319,14 @@ try {
     await page.click('#resetViewBtn');
     await page.waitForTimeout(300);
     const point = await centre();
+    const initialHeight = (await page.locator("#lattice").boundingBox()).height;
     for (const dir of [-1, 1, -1]) {
       const x = point.x + 36, y = point.y + dir * 21;
       if (opts.hasTouch) await page.touchscreen.tap(x, y);
       else await page.mouse.click(x, y);
     }
     const steps = page.locator('#seqList button');
+    check((await page.locator("#lattice").boundingBox()).height === initialHeight, name + " keeps the lattice still while composing");
     check(await steps.count() === 3, name + ' repeats a chord without removing it');
     await page.selectOption('#seqBass', '2');
     await page.selectOption('#seqBeats', '3');
@@ -382,6 +384,52 @@ try {
     await page.click('#removeVoice');
     await page.click('#commitDraft');
     check(await steps.count() === 1 && await page.getAttribute('#seqOpen', 'href') !== built, name + ' edits a chord in place');
+
+    // Hear possible continuations without mutating the working progression.
+    await page.goto(base + '?demo=22edo');
+    await steps.nth(1).click();
+    const sequence = async () => JSON.parse(decodeURIComponent(new URL(await page.getAttribute('#seqOpen', 'href')).hash.slice(9)))[5];
+    const original = await sequence();
+    await page.click('#seqIdeas');
+    await page.locator('#ideaList button').first().click();
+    check(JSON.stringify(await sequence()) === JSON.stringify(original), name + ' audition leaves the progression alone');
+    await page.click('#addIdea');
+    const extended = await sequence();
+    extended.splice(2, 1);
+    check(JSON.stringify(extended) === JSON.stringify(original), name + ' idea inserts after selected step');
+    await page.click('#closeIdeas');
+    await page.click('#seqRepeat');
+    const repeated = await sequence();
+    check(repeated.length === 7 && String(repeated[2]) === String(repeated[3]), name + ' duplicates step including bass and duration');
+    await page.click('#undoBtn');
+    check(await steps.count() === 6, name + ' undo removes just the duplicate');
+    await steps.first().click();
+    await page.selectOption('#seqBeats', '3');
+    await page.click('#seqReplace');
+    await page.click('[data-tool="down"]');
+    const middle = await centre();
+    const tapMiddle = () => opts.hasTouch ? page.touchscreen.tap(middle.x, middle.y) : page.mouse.click(middle.x, middle.y);
+    await tapMiddle();
+    const replaced = await sequence();
+    check(replaced.length === 6 && String(replaced[0]) === '3,0,0,13,6', name + ' replacement keeps duration');
+    await page.click('#seqInsert');
+    await tapMiddle();
+    check(await steps.count() === 7 && String((await sequence())[1]) === '4,0,0,13,6', name + ' insert after selected step');
+    await page.click('#seqClear');
+    await page.locator('#ideaList button').first().click();
+    await page.click('#addIdea');
+    await page.click('#closeIdeas');
+    check(await steps.count() === 1, name + ' starts with an auditioned shape');
+    await page.selectOption('#seqBeats', '1');
+    await page.fill('#seqTempo', '300');
+    await page.locator('#seqTempo').blur();
+    await page.click('#seqRepeat');
+    await page.click('#seqLoop');
+    await page.click('#seqPreview');
+    await page.waitForTimeout(700);
+    check(await page.textContent('#seqPreview') === 'Stop', name + ' loops beyond three cycles');
+    await page.click('#seqLoop');
+    await page.waitForFunction(() => document.querySelector('#seqPreview').textContent === 'Play', null, { timeout: 2000 });
 
     check(errors.length === 0, `${name}: console errors: ${errors.join(' | ')}`);
     await page.close();

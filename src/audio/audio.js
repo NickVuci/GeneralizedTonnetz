@@ -83,14 +83,22 @@ export const TIMBRE_NAMES = Object.keys(TIMBRES);
 
 // Schedule short windows on the audio clock. Releasing the stop handle cancels
 // the queued voices too, even on the shortest eighth-note subdivision.
-export function previewSequence(rows, bpm, timbre, highlight, finish) {
-  if (!ensureContext()) return null;
+export function previewSequence(rows, bpm, timbre, highlight, finish, loop = () => false) {
+  if (!rows.length || !ensureContext()) return null;
   stopAll();
   let next = ctx.currentTime + 0.015, i = 0;
   const pending = [];
+  const cycle = rows.reduce((sum, row) => sum + row.ticks, 0) * 30 / bpm;
   function tick() {
     const now = ctx.currentTime;
-    while (i < rows.length && next < now + 0.12) {
+    // Continue on the same audio clock at the loop boundary. Skip missed
+    // cycles if the tab was suspended instead of scheduling them in a burst.
+    if (loop() && next < now - cycle) next += Math.floor((now - next) / cycle) * cycle;
+    while (next < now + 0.12) {
+      if (i === rows.length) {
+        if (!loop()) break;
+        i = 0;
+      }
       const { ticks, frequencies } = rows[i];
       const length = ticks * 30 / bpm;
       if (next + length > now) {

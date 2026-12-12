@@ -2,7 +2,7 @@
 import { coordId } from '../lattice/geometry.js';
 import { MAX_VOICES, MAX_STEPS, validCoord, MAX_FOCUS } from '../state/schema.js?v=1.1.0';
 import { voiceStep } from '../overlays/progression.js';
-import { playFrequencies, stopAll } from '../audio/audio.js';
+import { playFrequencies, stopAll } from '../audio/audio.js?v=1.2.0';
 
 export function createBuilder({ store, view, progression, getBundle, toast, clearHover }) {
   const $ = id => document.getElementById(id);
@@ -30,7 +30,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     panel.hidden = false;
     $('build').setAttribute('aria-pressed', 'true');
     $('buildTitle').textContent = editing ? 'Edit chord' : 'Build chord';
-    $('commitDraft').textContent = editing ? 'Save step' : 'Add step';
+    $('commitDraft').textContent = editing ? 'Save step' : progression.action() === 'replace' ? 'Replace' : progression.action() === 'insert' ? 'Insert' : 'Add step';
     seed.replaceChildren(new Option('By hand', ''));
     const scene = view.getScene();
     for (const t of store.get().chords.types) {
@@ -164,7 +164,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
   $('editStep').onclick = () => open(progression.current());
   $('commitDraft').onclick = () => {
     if (!valid()) return;
-    if (!editing && store.get().progression.steps.length >= MAX_STEPS) return toast('Remove a step before adding another.');
+    if (!editing && progression.action() !== 'replace' && store.get().progression.steps.length >= MAX_STEPS) return toast('Remove a step before adding another.');
     const step = draft;
     close();
     progression.commitStep(step, editing);
