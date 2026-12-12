@@ -3,8 +3,8 @@
 // at the bottom of the lattice, and popovers for tuning, scale, view, export
 // and chord editing.
 
-import { createBuilder } from './ui/builder.js';
-import { createProgression } from './ui/progression.js?v=1.1.0';
+import { createBuilder } from './ui/builder.js?v=1.2.0';
+import { createProgression } from './ui/progression.js?v=1.2.0';
 import { createStore } from './ui/store.js?v=1.1.0';
 import { createLatticeView } from './ui/latticeView.js?v=1.1.0';
 import {
@@ -20,7 +20,7 @@ import { BUILTIN_SHAPES, CHORD_PALETTE, togglePlacement, rootsInScale, findPlace
 import { mosOptions, listCommas } from './overlays/scale.js';
 import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
 import { getGeometry, coordId, pointInPolygon, polygonArea } from './lattice/geometry.js';
-import { playFrequencies } from './audio/audio.js';
+import { playFrequencies } from './audio/audio.js?v=1.2.0';
 import { mod } from './math/mos.js';
 
 const $ = id => document.getElementById(id);
@@ -144,8 +144,7 @@ const view = createLatticeView({
       opts.ghost = null;
     } else if (store.get().progression.composing && progression.current()) {
       const step = progression.current();
-      opts.sounding = new Set([...ui.sounding, ...step.coords.map(coordId)]);
-      opts.selected = coordId(step.coords[step.bass]);
+      opts.draft = { coords: step.coords, bass: step.bass, active: step.bass };
     }
     if (ui.pop === 'exportPop' && ui.output === 'custom') opts.frame = exportFrame(store.get().export, screen);
     return opts;
@@ -156,7 +155,7 @@ const view = createLatticeView({
 });
 
 const progression = createProgression({
-  store, getBundle, toast, undoToast: text => undoToast(text), redraw: view.requestRender,
+  store, view, getBundle, toast, undoToast: text => undoToast(text), redraw: view.requestRender,
   activate: () => { closePop(); ui.tool = 'chord'; },
 });
 
@@ -188,6 +187,7 @@ store.subscribe((state, meta) => {
 // Things that depend on the scene (resolved chords, comma list) refresh after each frame.
 let afterTimer = 0;
 function afterRender() {
+  progression.offerStarters();
   clearTimeout(afterTimer);
   afterTimer = setTimeout(() => {
     renderDock();
@@ -238,8 +238,8 @@ function clickTarget(px, py) {
   }
   const usable = s.chords.types.filter(t => !scene.resolvedChords.get(t.id)?.error).map(t => t.id);
   const ids = any ? usable : usable.filter(id => id === s.chords.active);
-  // In 3D a tap on a node explicitly sets the root, even inside a nearer face.
-  const root = scene.dims === 3 && !any && ids.length && view.nodeAt(px, py, 1);
+  // Named shapes in 3D or progression mode can be rooted directly on a node.
+  const root = (scene.dims === 3 || s.progression.composing) && !any && ids.length && view.nodeAt(px, py, 1);
   let hit = root ? { typeId: ids[0], root: root.c } : view.chordAt(px, py, ids);
   if (!hit && !any && ids.length) {
     const n = view.nodeAt(px, py, 2.2);
@@ -475,6 +475,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (ui.pop) closePop();
     else if (builder.current()) builder.close();
+    else if (progression.cancelAction()) return;
     else if (ui.selected) { ui.selected = null; updateReadout(); view.requestRender(); }
     return;
   }

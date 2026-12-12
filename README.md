@@ -1,4 +1,4 @@
-# Generalized Tonnetz 1.1.0
+# Generalized Tonnetz 1.2.0
 
 [Open the lattice](https://generalizedtonnetz.nickvuci.com/) · [Try five chords in 22edo](https://generalizedtonnetz.nickvuci.com/?demo=22edo) · [Release notes](RELEASE.md)
 
@@ -15,11 +15,15 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 
 ## Write a progression
 
-1. Choose a tuning and select **Progression**. Tap inside a triangle. Tap it again to repeat the chord. For a specific shape, select its name in the dock. Use the 3D layouts for Otonal and Utonal tetrads.
-2. Select a step to hear it. Choose **Bass** and **Beats** for that step. The highlighted vertices show the chord and the extra ring marks the bass. Use the arrows to reorder steps.
-3. Set **BPM** and press **Preview**. Change the tuning or the axes to hear the same path retuned. The reference frequency is in **View**.
-4. Select **XenRoll**, then press **Play** in the new tab. Edit **Bass** and **Chords** as independent tracks. The upper part retains the complete chord.
-5. Name and save the lattice from the tuning menu, or use **Export** to copy a link or save a preset. Save further edits in XenRoll as a project. Opening the link again starts from the original sequence.
+[Open the progression planner](https://generalizedtonnetz.nickvuci.com/?mode=progression) or choose **Progression** in the dock.
+
+1. Try a starting chord and choose **Add step**. You can also tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**.
+2. Select a step and open **Ideas**. Tap a suggestion to hear the transition. **Add after** inserts it and offers the next set of ideas. Close with × to keep the progression unchanged.
+3. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches, or use the arrows to reorder steps.
+4. Set **Bass** and **Beats** per step. The blue outline shows the chord and the gold ring marks the bass. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
+5. Open **XenRoll** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
+
+Ideas use your current tuning and chord shapes, including custom shapes. They share a lattice vertex with the selected chord and favour chords within your scale, then common pitch classes. Hidden scale notes are excluded. The audition uses one beat per chord so you can compare changes quickly. Added ideas inherit the selected step's duration.
 
 The 22edo example leaves your working setup alone. Save it by name to keep changes.
 

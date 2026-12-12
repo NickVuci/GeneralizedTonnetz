@@ -517,3 +517,75 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #stage:has(#planeTools:not([hidden])) .tool-group { flex:none; }
   .nudges button { width:27px; }
 }
+
+/* The timeline stays in place when the first chord is added. */
+#progression { --tray: 1050px; }
+#seqActions, #seqPrompt, #ideaPanel { max-width:var(--tray); margin:6px auto 0; }
+#seqActions, #seqPrompt, #ideaBar, #ideaList { display:flex; gap:6px; align-items:center; }
+#seqActions { width:100%; }
+#seqActions #seqIdeas { background:var(--blue-soft); color:var(--blue); border-color:var(--blue); font-weight:600; }
+#seqClear, #seqCancel, #addIdea { margin-left:auto; }
+#seqPrompt, #ideaBar { font-size:13px; color:var(--blue); }
+#seqLength { white-space:nowrap; color:var(--ink-muted); font:500 12px var(--font-mono); }
+#seqLoop[aria-pressed=true] { color:var(--on-blue); background:var(--blue); border-color:var(--blue); }
+#seqTransport { margin-left:auto; }
+#ideaList { overflow-x:auto; padding:0 2px; min-height:34px; font-size:13px; }
+#ideaList .chip { max-width:min(68vw,320px); display:grid; text-align:left; height:34px; padding:1px 8px; gap:1px;
+  border-color:var(--hairline); border-left:4px solid var(--step); }
+#ideaList .chip[aria-pressed=true] { border-color:var(--blue); border-left-color:var(--step); }
+#ideaList strong { overflow:hidden; text-overflow:ellipsis; }
+#ideaList small { color:var(--ink-muted); font-size:11px; }
+#progression .btn:disabled { opacity:.45; cursor:default; }
+#seqList:has(>span) { line-height:1.3; }
+#seqList, #seqControls, #ideaPanel, #seqActions, #seqPrompt { min-width:0; }
+#seqList:has(>span) { background:var(--surface); border:1px dashed var(--hairline); border-radius:8px; padding:4px 12px; }
+#seqList .chip strong, #ideaList strong { font-size:13px; }
+@media(max-width:940px) and (min-height:501px) {
+  #seqControls { flex-direction:column; }
+  #seqActions, #seqTransport, #seqEdit { margin-inline:auto; width:100%; max-width:540px; justify-content:space-between; gap:4px; }
+  #seqClear { margin-left:0; }
+  #ideaPanel { max-width:540px; }
+  #ideaList { margin-top:8px; }
+}
+@media(max-width:540px) {
+  #progression { padding:6px 8px max(6px,env(safe-area-inset-bottom)); }
+  #seqControls { margin-top:5px; gap:5px; }
+  #seqActions, #seqPrompt { margin-top:4px; }
+  #seqActions .btn, #seqTransport .btn { font-size:12px; padding-inline:8px; }
+  #seqTempo { padding-inline:3px; width:49px; appearance:textfield; }
+  #seqTempo::-webkit-inner-spin-button { appearance:none; }
+  #seqPreview { min-width:56px; }
+  #seqPrompt { font-size:12px; }
+  #seqList small { font-size:11px; }
+  #ideaPanel { margin-top:4px; }
+  #ideaList { margin-top:5px; }
+}
+@media(max-width:365px) {
+  #seqTransport .btn, #seqActions .btn { padding-inline:5px; font-size:11px; }
+  #seqLength { font-size:10px; }
+  #seqTempo { width:43px; }
+}
+@media(max-height:500px) and (orientation:landscape) {
+  #progression { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:6px; }
+  #seqList { width:100%; }
+  #seqActions,#seqPrompt { margin:0; width:auto; gap:3px; overflow-x:auto; }
+  #seqControls,#ideaPanel { grid-column:1/-1; width:100%; }
+  #ideaPanel { grid-row:1; grid-column:2; display:flex; margin:0; gap:6px; min-width:0; }
+  #ideaBar { flex:none; }
+  #ideaTitle { display:none; }
+  #ideaList { margin:0; }
+  #ideaList .chip { height:36px; }
+  #seqControls { gap:5px; }
+  #seqEdit .field { width:53px; padding-right:17px; background-position:right 4px center; }
+  #seqEdit #seqBass { width:65px; }
+  #seqEdit .btn.icon { width:30px; }
+  #seqTempo { width:48px; padding-inline:3px; }
+  #seqPreview { min-width:54px; }
+  #seqActions .btn,#seqTransport .btn { padding-inline:6px; font-size:12px; }
+  #seqList:has(>span) { padding:0 3px; font-size:11px; }
+}
+@media(min-width:941px) and (min-height:501px) {
+  #ideaPanel { display:flex; align-items:center; gap:12px; }
+  #ideaBar { flex:none; gap:10px; }
+  #ideaList { flex:1; }
+}
