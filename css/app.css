@@ -423,15 +423,8 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #tuningName.ji-name::after { content: "JI"; font-size: 13px; }
 }
 
-.app-link {
-  display: inline-flex; align-items: center; gap: 4px; height: 34px;
-  color: var(--blue); font-size: 13px; font-weight: 600; text-decoration: none;
-}
-.app-link:hover { text-decoration: underline; }
-.is-embed .app-link { display: none; }
 @media (max-width: 480px) {
   .bar { padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right)); gap: 6px 4px; }
-  .app-link { font-size: 12px; gap: 2px; }
   .menus { display: contents; }
   .menus .btn.menu-btn { order: 3; padding-inline: 5px; font-size: 12px; }
   .theme-toggle { order: 7; }
@@ -442,7 +435,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   .tuning-group .field.num { width: 44px; flex: none; }
 }
 @media (max-width: 365px) {
-  .app-link svg, #tuningBtn .caret { display: none; }
+  #tuningBtn .caret { display: none; }
   .menus .btn.menu-btn { font-size: 11px; padding-inline: 4px; }
   .bar { column-gap: 3px; }
 }
