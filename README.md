@@ -1,116 +1,150 @@
-# Generalized Tonnetz
+# Generalized Tonnetz 1.0.0
 
-Interactive Tonnetz lattice visualizer for arbitrary EDOs with configurable directional axes, fixed up/down chord overlays, and high‑resolution export.
+[Open the lattice](https://generalizedtonnetz.nickvuci.com/) · [Try five chords in 22edo](https://generalizedtonnetz.nickvuci.com/?demo=22edo) · [Release notes](RELEASE.md)
 
-## Features
+Explore and compose with pitch lattices by Nick Vuci. This app combines Generalized Tonnetz, the EDO Lattice Explorer and the JI Lattice.
 
-- Any EDO (Equal Divisions of the Octave), default 12
-- Directional lattice axes →, ↗, and ↘ auto-tune from a 5-limit major/minor preset when EDO changes, with manual editing still supported
-- Crisp lattice rendering with labels and optional highlight for note 0
-- Fixed chord overlays
-  - Up overlay: `[0, ↗, →]` in red
-  - Down overlay: `[0, ↘, →]` in blue
-  - Click to add/remove anchors on matching triangle orientations
-- Smart click hit‑testing so neighbors don’t accidentally toggle the same triangle
-- Overlay steps are computed from the current directional axes whenever EDO or axes change
-- Export to PNG and PDF
-- Controls panel starts collapsed by default
+## Write a progression
 
-## Play a progression in XenRoll
+1. Choose a tuning and select **Progression**. Tap inside a triangle. Tap it again to repeat the chord. For a specific shape, select its name in the dock. Use the 3D layouts for Otonal and Utonal tetrads.
+2. Select a step to hear it. Choose **Bass** and **Beats** for that step. The highlighted vertices show the chord and the extra ring marks the bass. Use the arrows to reorder steps.
+3. Set **BPM** and press **Preview**. Change the tuning or the axes to hear the same path retuned. The reference frequency is in **View**.
+4. Select **XenRoll**, then press **Play** in the new tab. Edit **Bass** and **Chords** as independent tracks. The upper part retains the complete chord.
+5. Name and save the lattice from the tuning menu, or use **Export** to copy a link or save a preset. Save further edits in XenRoll as a project. Opening the link again starts from the original sequence.
 
-1. Choose **Progression** below the lattice. Tap triangles in order. Each tap adds a step, even on a triangle already in the sequence. On touchscreens drag to pan or use the magnifier to fit the whole lattice.
-2. Select a step in the strip to change **Bass** or **Beats**, move it with the arrows or delete it. The bass starts on the left end of the horizontal edge. Each new chord inherits the previous duration, starting at two beats.
-3. Set BPM and the frequency of degree 0. Changing edo or the axes retunes the whole path. The sequence is included in local saves and **More → Copy Link**.
-4. Choose **XenRoll ↗** and press **Play** in the new tab. Open the **Bass** menu to switch tracks. The bass plays in a low octave and the Chords track retains the complete chord with one note per distinct degree. Use XenRoll Save to keep edits to either part.
+The 22edo example leaves your working setup alone. Save it by name to keep changes.
 
-The limit is 128 steps. The link sends the numeric pitches and beat lengths in its URL fragment. It opens a separate composition. Switch to **Overlays** for the original highlight toggles.
+## What it does
 
-## Getting started
+- **Equal divisions and ratios.** Choose 1–311 divisions of an equave or just
+  intonation (exact ratios). Switching keeps the axes, so a 3/2 × 5/4 JI lattice
+  becomes the same lattice tempered into 12, 19 or 31 equal steps.
+- **Temperaments.** The core rank-2 set: meantone, septimal meantone, superpyth,
+  mavila, porcupine (5- and 7-limit), magic (5- and 7-limit), pajara, orwell and
+  miracle. Axes are ratios mapped through the temperament (or counts such as `4g`
+  or `1p`). Notes are labelled by generator count, by the simplest
+  15-odd-limit ratio they stand for, or in cents. The generator can be retuned
+  from its catalog value. Mappings, commas and tunings come from the xen-core
+  reference table, and a test checks that every listed comma maps to zero.
+- **Axes that take any interval.** Type `7`, `7\12`, `3/2` or `701.96¢`. In an EDO,
+  ratios map to steps through the patent val, and each axis shows
+  `7\12 · 700.00¢ · ≈ 3/2 (−1.96¢)`. On the Tonnetz the third direction (↘) is
+  always derived as → minus ↗, so the triangles always close.
+- **Layouts.** Triangular (Tonnetz) or square, any rotation, with pan, zoom and pinch.
+- **3D.** A third axis (default 7/4) in two layouts: *prism* (Tonnetz planes
+  stacked along the third axis) and *tetrahedral* (all three axes at 60°, so
+  4:5:6:7 is a regular tetrahedron). The view is built around a focus note and
+  can be walked through the whole lattice:
+  - the plane through the focus is drawn in full; the planes beside it are small,
+    faint and unlabelled, farther planes are hidden, and clicks go to the focused
+    plane first (View → "Fade other planes" shows every plane instead);
+  - double-click a note (or press F over it) to fly there;
+  - arrow keys walk the focused plane, Page Up/Down (or ▲/▼ on the right) change
+    plane, and the top-view button looks straight down on the plane;
+  - drag to turn, Shift-drag, right-drag or two fingers to move, scroll or pinch
+    to zoom; a small gizmo bottom-left shows where →, ↗ and ↑ point.
+  The 3D view is drawn by the app itself (perspective, back to front), so it needs
+  no 3D library and exports to SVG and PDF like the 2D views.
+- **One chord model.** The Up and Down triangles from the original Tonnetz, the
+  otonal and utonal tetrads in 3D (root, →, ↗, ↑ and their mirror image), plus any
+  chord you type as steps (`0 4 7`), an otonal ratio (`4:5:6`) or ratios
+  (`1/1 6/5 3/2`). Click inside a chord's shape to place or remove it. *Repeat*
+  draws it at every position with the same pitch.
+- **Scales.** Typed degrees, MOS (named `xL ys`, with modes; in a temperament
+  from its generator in cents, up to 36 notes) or an odd-limit set;
+  highlight, dim or hide the rest. *Place the chord on every root in the scale*
+  fills in every chord that fits the scale.
+- **Commas.** In JI, find every ratio within a cents window (and its inversion),
+  listed smallest first and drawn in burgundy dashed rings. In an EDO or a
+  temperament the same switch shows the *tempering view*: every note that sounds
+  the unison is marked, and listed as the JI comma it stands for (81/80 in
+  meantone, 3125/3072 in magic; the schisma and 81/80 in 12-EDO).
+- **Sound.** Click a note or place a chord to hear it, from a configurable 1/1.
+- **Share and export.** Copy a link (compressed state in the URL), save or open a
+  JSON preset, and export PNG, vector SVG or PDF at A4/A3/Letter/Legal/Square
+  sizes and 96–300 dpi. A dashed frame on the lattice shows the export area.
+- **Old links still work.** Share links and saved state from the previous
+  Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
+- **Layout.** One top bar holds the tuning (EDO size and name as one pill), the axes
+  and the layout picker; Scale, View, Export and a shortcuts list open as menus
+  (bottom sheets on phones). Menus move keyboard focus in and back out on Escape.
+- **Clicking.** The dock at the bottom of the lattice picks what a click does
+  (keys 0–9 too):
+  - *Play*: hear notes, or a whole placed chord by clicking inside it.
+  - *Scale*: click notes to add or remove them from the scale (starting from the
+    current MOS or odd-limit set if one is shown).
+  - *Any*: click inside a shape to place or remove it, click a note to hear it.
+  - *a chord*: place that chord; `⋯` (or right-click) edits it, `+` adds one.
+  Hovering shows a dashed preview of the chord a click would place or remove.
+- **Saved setups.** Name the current lattice (tuning, chords, scale, view) in the
+  tuning menu and reopen it later in one click; they stay in this browser.
+- **Undo.** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or the buttons on the right) undo
+  and redo every change except panning and zooming; clearing, deleting and
+  resetting also offer Undo in a toast.
+- **Axis stepping.** ↑/↓ in an axis field steps it by one step (EDO) or one
+  generator (temperament).
+- Light and dark themes, a two-row phone layout, and a lesson-embed mode
+  (`?embed=1&domain=edo&edo=31&axes=3/2,5/4,7/4&geometry=tetrahedral&radius=2`).
 
-- Quick start: open `index.html` in your browser.
-- For a local server (optional, recommended for consistent caching and PDF export):
+## Running it
 
-```powershell
-# From the repository folder
-python -m http.server 8000
-# Then open http://localhost:8000/
+No build step. Serve the folder with any static server and open it:
+
+```sh
+python3 -m http.server 8000
+# then open http://localhost:8000/
 ```
 
-> Any static server works; the app is a single‑page site with no backend.
+(Opening `index.html` straight from disk does not work, because browsers do not
+load ES modules from `file://` URLs.)
 
-## Testing
+## Tests
 
-- Run the current unit/regression suite with `npm test` or `node tests/run_tests.js`.
-- The main test command includes a dependency-free headless browser smoke pass for responsive panel interactions and backdrop behavior when a local Edge, Chrome, or Chromium executable is available.
-- If no supported local browser executable is found, the browser smoke pass reports a skip and the rest of the suite still runs.
+```sh
+npm test               # unit tests for the core (Node 20+, no install needed)
+npm run test:browser   # headless smoke test; needs Playwright, skips without it
+```
 
-## Repository structure
+Expected values in the unit tests come from exact arithmetic: cents of reference
+ratios, patent vals, odd-limit counts and MOS sizes.
 
-- `index.html` – Page layout and control panel
-- `styles.css` – Layout and visual styling
-- `helpers.js` – Small utilities (color helpers, parsing, etc.)
-- `geometry.js` – Lattice math: coordinate transforms, hit‑testing, period vectors
-- `drawing.js` – Rendering the grid and overlay geometry
-- `overlays.js` – Fixed Up/Down overlay state and panel UI
-- `progression.js` – Ordered triangle path, bass choices, durations and XenRoll handoff
-- `app-rendering.js` – Canvas sizing, drawing, and click-to-anchor rendering behavior
-- `app-persistence.js` – State restore/save and export actions
-- `app-navigation.js` – Adaptive navigation and mobile sheet behavior
-- `app.js` – Bootstrap and event wiring across the controllers
+## How it is built
 
-## Controls overview
+```
+index.html            top bar, lattice, chord dock and popovers
+css/tokens.css        Nick Vuci design-system tokens (light and dark)
+css/app.css           layout and controls
+vendor/               xen-tune-core browser bundle (see xen-tune-core.VERSION)
+src/math/xen.js       adapter over xen-tune-core: parsing, exact ratios, monzos,
+                      patent vals, odd-limit sets, nearest JI
+src/math/mos.js       MOS in an EDO on integer steps
+src/tuning/           EDO, JI and temperament domains behind one interface;
+                      temperaments.js is the rank-2 catalog
+src/lattice/          geometry (coordinates ↔ screen, hit tests) and the scene model
+src/overlays/         chord shapes, progression voicing, XenRoll links, scales and commas
+src/render/           drawing code and two painters (canvas, SVG)
+src/state/            schema, sanitising, legacy migration, share links
+src/audio/            Web Audio engine
+src/ui/               store, lattice view, progression editor, exporter
+src/main.js           UI wiring and start-up
+```
 
-Navigation:
-- Wide view uses a left rail; narrow view uses a bottom tab bar.
-- Settings, Chords, Scale, and More each open a dedicated panel.
+All tuning math comes from **xen-tune-core** (exact `BigRational`
+arithmetic). The rest of the app does not convert an exact value to a float and
+back. Cents are worked out only for display and sound. To update the library,
+rebuild it in its own repo (`npm run build:web`) and copy
+`public/xen-tune-core.browser.js` into `vendor/`.
 
-Settings panel:
-- EDO – integer divisions of the octave; changing it auto-sets axes from 5-limit approximations
-- Directional axes → / ↗ / ↘ – steps along the three lattice directions; → approximates `3/2`, ↗ approximates `5/4`, and ↘ derives from those by default
-- Canvas size and orientation (A4/A3/Letter/Legal/Custom)
-- Triangle size
-- Colors: axis strokes, background, labels, highlight for note 0
+PDF export loads the bundled jsPDF 4.2.1 on first use. Local Montserrat and IBM Plex Mono font files come from Fontsource. Their licenses and the jsPDF license are included in `vendor/`.
 
-More panel:
-- Copy Link, Save PNG, Save PDF, Reset
-Copy Link uses the browser clipboard API when available and falls back to a manual copy prompt otherwise.
+## Not yet included
 
-Chord overlays panel:
-- Up row – fixed red overlay for up-facing triangles
-- Down row – fixed blue overlay for down-facing triangles
-- Anchors – number of placed anchors; Clear removes all anchors for that row
-
-## Click behavior
-
-- Clicking an up-facing triangle toggles the Up overlay anchor; clicking a down-facing triangle toggles the Down overlay anchor.
-- Clicks are only accepted when they land inside the corresponding overlay triangle.
-
-## Fixed Overlays
-
-- Up uses `[0, ↗, →]` and Down uses `[0, ↘, →]`.
-- Overlay steps update from the current axes; only Up/Down anchor positions are saved.
-
-## Export
-
-- Save PNG – exports the rendered canvas at the current size
-- Save PDF – uses jsPDF (CDN) to write a PDF sized to the canvas
-
-## Tips
-
-- If the canvas size is large, a preview scale is used internally for responsiveness while maintaining crisp output.
-- Increase Triangle Size for presentations or high‑DPI export.
-- Use the fixed Up/Down overlays to layer major/minor triangle analyses.
-
-## Development notes
-
-- The lattice math is axial‑like on a triangular grid. Key utilities:
-  - `qrToPixel` / `pixelToQR`
-  - `solveStepToUV` – express a musical step as lattice offsets
-  - `findPeriodVectors` – fundamental translations for repeating patterns
-- Strict triangle hit‑testing is barycentric; no nearest‑vertex fallbacks for overlays that draw triangles.
+- Temperaments outside the core set (the xen-core catalog has 46). Each needs
+  only one line in `src/tuning/temperaments.js`.
+- Higher-rank temperaments (rank 3 and up).
 
 ## License
 
-This project is released under a Non‑Commercial license. You are free to use, copy, modify, and distribute this software for personal, educational, or academic research purposes. Commercial use of any kind requires prior written permission from the copyright holder.
-
-See `LICENSE.md` for full terms.
+Non-commercial. You are free to use, copy, modify and distribute this software
+for personal, educational or academic research purposes. Commercial use of any
+kind needs written permission from the copyright holder. See `LICENSE.md`.

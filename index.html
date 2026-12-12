@@ -1,273 +1,274 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Interactive generalized Tonnetz lattice visualizer for any equal-division tuning system.">
-    <title>Generalized Tonnetz</title>
-    <link rel="stylesheet" type="text/css" href="styles.css?v=sequence1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Generalized Tonnetz</title>
+<meta name="description" content="Explore 2D and 3D lattices in equal divisions, just intonation and regular temperaments. Build a chord progression and play it in XenRoll.">
+<script>(function(){try{var t=localStorage.getItem('theme');if(!t){var o=localStorage.getItem('tonnetz-theme');if(o==='light'||o==='dark'){t=o;localStorage.setItem('theme',o);}}if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230C1230'/%3E%3Cpolyline points='22,392 116,148 208,392 300,148 392,392 490,148' fill='none' stroke='%237393FF' stroke-width='40' stroke-linejoin='miter'/%3E%3C/svg%3E">
 </head>
 <body>
+<div class="app" id="app">
+  <header class="bar">
+    <a class="home" href="https://nickvuci.com" target="_blank" rel="noopener" aria-label="Nick Vuci — nickvuci.com" title="nickvuci.com">
+      <svg class="mark" viewBox="-9.89 0 209.79 80" aria-hidden="true"><defs><clipPath id="mkc"><rect x="-29.89" y="0" width="249.79" height="80"/></clipPath><linearGradient id="mkg" gradientUnits="userSpaceOnUse" x1="110" y1="0" x2="118" y2="0"><stop offset="0" style="stop-color:var(--brand-blue)"/><stop offset="1" style="stop-color:var(--gold)"/></linearGradient></defs><polyline clip-path="url(#mkc)" points="-17.74,102.14 0,72.14 38,7.86 76,72.14 114,7.86 152,72.14 190,7.86 207.74,-22.14" fill="none" stroke="url(#mkg)" stroke-width="10" stroke-linejoin="miter" stroke-miterlimit="10"/></svg>
+    </a>
 
-<div id="controls">
-    <div class="controls-header">
-        <div class="header-home">
-            <a class="header-home-link" href="https://www.nickvuci.com">Home</a>
-        </div>
-        <div class="title-section">
-            <h1 class="main-title">Generalized Tonnetz</h1>
-            <h3 class="subtitle">By Nick Vuci</h3>
-        </div>
-        <div class="header-actions">
-            <button id="toggleControls" class="toggle-btn" title="Toggle settings" aria-controls="controlsContent" aria-expanded="false">
-                <svg class="toggle-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M6 9l6 6 6-6"/>
-                </svg>
-                <span class="settings-label">Settings</span>
-            </button>
-            <div class="action-btns" id="actionBtns">
-                <div class="mobile-sheet-handle" data-sheet-handle aria-hidden="true">
-                    <span class="mobile-sheet-handle-bar"></span>
-                </div>
-                <button id="copyLinkBtn" class="secondary-action" title="Copy shareable link to clipboard">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                    Copy Link
-                </button>
-                <button id="saveImageButton" class="secondary-action">Save PNG</button>
-                <button id="savePdfButton" class="secondary-action">Save PDF</button>
-                <button id="resetBtn" class="secondary-action" title="Reset all settings to defaults">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-                    Reset
-                </button>
-            </div>
-            <button id="themeToggle" class="theme-toggle" type="button" title="Switch to light mode" aria-label="Switch to light mode" aria-pressed="false">
-                <svg class="theme-icon theme-icon-moon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M20.5 15.4A8.2 8.2 0 0 1 8.6 3.5a8.8 8.8 0 1 0 11.9 11.9Z" fill="#f7faf7"/>
-                    <path d="M17.7 15.2A8.2 8.2 0 0 1 10.8 4.1 8.8 8.8 0 0 0 20.5 15.4a8.2 8.2 0 0 1-2.8-.2Z" fill="#f4c85a"/>
-                </svg>
-                <svg class="theme-icon theme-icon-sun" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4"/>
-                    <path d="M12 2v2"/>
-                    <path d="M12 20v2"/>
-                    <path d="m4.93 4.93 1.41 1.41"/>
-                    <path d="m17.66 17.66 1.41 1.41"/>
-                    <path d="M2 12h2"/>
-                    <path d="M20 12h2"/>
-                    <path d="m6.34 17.66-1.41 1.41"/>
-                    <path d="m19.07 4.93-1.41 1.41"/>
-                </svg>
-            </button>
-        </div>
-    </div>
-    <div class="controls-content desktop-collapsed" id="controlsContent">
-        <div class="mobile-sheet-handle" data-sheet-handle aria-hidden="true">
-            <span class="mobile-sheet-handle-bar"></span>
-        </div>
-        <div class="controls-scroll-body">
-        <div class="control-card">
-            <div class="settings-lattice">
-                <div class="param-group">
-                    <label for="edo">EDO</label>
-                    <input type="number" id="edo" value="12" min="1" max="72">
-                </div>
-                <div class="param-group axis-direction axis-direction-right">
-                    <label class="axis-color-trigger" for="colorX" title="Right axis color">
-                        <span aria-hidden="true">&rarr;</span>
-                        <input class="axis-arrow-color-input" type="color" id="colorX" aria-label="Right axis color">
-                    </label>
-                    <input type="number" id="axisRight" value="7" min="0" max="11" aria-label="Right axis value">
-                </div>
-                <div class="param-group axis-direction">
-                    <label class="axis-color-trigger" for="colorY" title="Up-right axis color">
-                        <span aria-hidden="true">&nearr;</span>
-                        <input class="axis-arrow-color-input" type="color" id="colorY" aria-label="Up-right axis color">
-                    </label>
-                    <input type="number" id="axisUpRight" value="4" min="0" max="11" aria-label="Up-right axis value">
-                </div>
-                <div class="param-group axis-direction">
-                    <label class="axis-color-trigger" for="colorZ" title="Down-right axis color">
-                        <span aria-hidden="true">&searr;</span>
-                        <input class="axis-arrow-color-input" type="color" id="colorZ" aria-label="Down-right axis color">
-                    </label>
-                    <input type="number" id="axisDownRight" value="3" min="0" max="11" aria-label="Down-right axis value">
-                </div>
-            </div>
-            <div class="lattice-color-row">
-                <div class="color-pair">
-                    <label for="backgroundColor">Background</label>
-                    <input type="color" id="backgroundColor">
-                </div>
-                <div class="color-pair">
-                    <label for="labelColor">Labels</label>
-                    <input type="color" id="labelColor">
-                </div>
-                <div class="color-pair">
-                    <div class="note-zero-label">
-                        <label for="highlightZeroColor">Note-0</label>
-                        <input type="checkbox" id="highlightZero" title="Toggle Note-0 highlight">
-                    </div>
-                    <input type="color" id="highlightZeroColor">
-                </div>
-            </div>
-        </div>
-        <div class="control-card size-shape-card">
-            <div class="field-panel">
-                <div class="control-group control-group-2col">
-                    <label for="canvasSize">Canvas Size</label>
-                    <select id="canvasSize">
-                        <option value="A4">A4</option>
-                        <option value="A3">A3</option>
-                        <option value="Letter">Letter</option>
-                        <option value="Legal">Legal</option>
-                        <option value="Custom" selected>Custom</option>
-                    </select>
-                    <label for="orientation">Orientation</label>
-                    <select id="orientation">
-                        <option value="portrait">Vertical</option>
-                        <option value="landscape">Horizontal</option>
-                    </select>
-                </div>
-                <div class="control-group control-group-2col" id="customSizeGroup">
-                    <label for="canvasWidth">Width (px)</label>
-                    <input type="number" id="canvasWidth" value="1000" min="100" max="2000">
-                    <label for="canvasHeight">Height (px)</label>
-                    <input type="number" id="canvasHeight" value="1000" min="100" max="2000">
-                </div>
-                <div class="control-group">
-                    <label for="triangleSize">Triangle Size</label>
-                    <input type="number" id="triangleSize" value="75" min="10" max="200">
-                </div>
-            </div>
-        </div>
-
-        </div><!-- /.controls-scroll-body -->
+    <div class="group tuning-group">
+      <input class="field num mono" type="number" id="edoInput" min="1" max="311" step="1" inputmode="numeric" aria-label="Divisions of the octave" title="Divisions of the octave">
+      <button type="button" class="btn menu-btn" id="tuningBtn" data-pop="tuningPop" aria-haspopup="dialog" title="Tuning"><span id="tuningName">EDO</span><svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
     </div>
 
-    <div class="scale-content" id="scaleContent">
-        <div class="mobile-sheet-handle" data-sheet-handle aria-hidden="true">
-            <span class="mobile-sheet-handle-bar"></span>
-        </div>
-        <div class="controls-scroll-body">
-            <div class="control-card scale-card">
-                <div class="field-panel">
-                    <div class="control-group">
-                        <label for="scaleDegrees">Scale degrees</label>
-                        <textarea id="scaleDegrees" rows="2" placeholder="e.g. 0,2,4,5,7,9,11"></textarea>
-                    </div>
-                    <div class="control-group">
-                        <label for="scaleSize">Label size</label>
-                        <input type="number" id="scaleSize" value="1.5" min="0.5" max="4" step="0.1">
-                    </div>
-                    <div class="control-group checkbox-row">
-                        <label for="scaleDots">Show dots</label>
-                        <input type="checkbox" id="scaleDots" checked>
-                    </div>
-                    <div class="control-group">
-                        <label for="scaleDotColor">Dot color</label>
-                        <input type="color" id="scaleDotColor" value="#000000">
-                    </div>
-                    <div class="control-group">
-                        <label for="scaleDotSize">Dot size</label>
-                        <input type="number" id="scaleDotSize" value="6" min="1" max="50" step="1">
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="group axes" id="axes">
+      <label class="axis" id="axis0Wrap"><span class="axis-name" data-axis-name="0">→</span><input id="axis0" class="mono" autocomplete="off" spellcheck="false" aria-label="First axis"><span class="axis-val mono" id="axis0Val"></span></label>
+      <label class="axis" id="axis1Wrap"><span class="axis-name" data-axis-name="1">↗︎</span><input id="axis1" class="mono" autocomplete="off" spellcheck="false" aria-label="Second axis"><span class="axis-val mono" id="axis1Val"></span></label>
+      <span class="axis derived" id="derivedChip" title="Third direction of the Tonnetz: → minus ↗"><span class="axis-name fall">→</span><span class="axis-val mono" id="derivedVal"></span></span>
+      <label class="axis" id="axis2Wrap"><span class="axis-name" data-axis-name="2">↑</span><input id="axis2" class="mono" autocomplete="off" spellcheck="false" aria-label="Third axis"><span class="axis-val mono" id="axis2Val"></span></label>
     </div>
+
+    <div class="group seg layout" role="radiogroup" aria-label="Layout">
+      <button type="button" role="radio" data-geometry="triangular" title="Tonnetz" aria-label="Tonnetz"><svg viewBox="0 0 24 24"><path d="M3 19h18M7.5 11h9M12 3L3 19M12 3l9 16M7.5 11L12 19l4.5-8"/></svg></button>
+      <button type="button" role="radio" data-geometry="square" title="Square grid" aria-label="Square grid"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg></button>
+      <button type="button" role="radio" data-geometry="prismatic" title="3D prism" aria-label="3D prism"><svg viewBox="0 0 24 24"><path d="M4 9l8-5 8 5-8 5zM4 9v8l8 5 8-5V9M12 14v8"/></svg></button>
+      <button type="button" role="radio" data-geometry="tetrahedral" title="3D tetrahedral" aria-label="3D tetrahedral"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 3l1.5 11M3 19l10.5-5L21 19"/></svg></button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="group menus">
+      <button type="button" class="btn menu-btn" data-pop="scalePop" id="scaleBtn" aria-haspopup="dialog">Scale<span class="dot" id="scaleDot" hidden></span></button>
+      <button type="button" class="btn menu-btn" data-pop="viewPop" aria-haspopup="dialog">View</button>
+      <button type="button" class="btn menu-btn" data-pop="exportPop" aria-haspopup="dialog">Export</button>
+      <button type="button" class="btn icon" data-pop="helpPop" aria-haspopup="dialog" aria-label="Shortcuts" title="Shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></button>
+      <button type="button" class="btn icon theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Switch to dark theme" title="Switch to dark theme">
+        <svg class="ti ti-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.2A7.5 7.5 0 0 1 9.8 4.5a7.5 7.5 0 1 0 9.7 9.7Z"/></svg>
+        <svg class="ti ti-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>
+      </button>
+    </div>
+    <div class="break" aria-hidden="true"></div>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="lattice" tabindex="0" role="img" aria-label="Pitch lattice"></canvas>
+    <div class="readout mono" id="readout" hidden></div>
+    <div class="view-tools">
+      <div class="tool-group">
+        <button type="button" class="btn icon" id="zoomInBtn" aria-label="Zoom in" title="Zoom in">+</button>
+        <button type="button" class="btn icon" id="zoomOutBtn" aria-label="Zoom out" title="Zoom out">−</button>
+        <button type="button" class="btn icon" id="resetViewBtn" aria-label="Recentre" title="Recentre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      </div>
+      <div class="tool-group" id="planeTools" hidden>
+        <button type="button" class="btn icon" id="topViewBtn" aria-label="Look down on the plane" title="Look down on the plane"><svg viewBox="0 0 24 24"><path d="M12 3v7M9 7l3 3 3-3"/><path d="M4 15l8-3 8 3-8 3z"/></svg></button>
+        <button type="button" class="btn icon" id="layerUpBtn" aria-label="Plane above" title="Plane above · Page Up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+        <span class="plane-val mono" id="planeVal" title="Focused plane">0</span>
+        <button type="button" class="btn icon" id="layerDownBtn" aria-label="Plane below" title="Plane below · Page Down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+      <div class="tool-group">
+        <button type="button" class="btn icon" id="undoBtn" aria-label="Undo" title="Undo · Ctrl+Z" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+        <button type="button" class="btn icon" id="redoBtn" aria-label="Redo" title="Redo · Ctrl+Shift+Z" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+      </div>
+    </div>
+    <div class="dock">
+      <button class="chip" id="compose" aria-pressed="false" aria-controls="progression" title="Build a progression for XenRoll">Progression <span id="seqCount" class="count"></span></button>
+      <span class="sep"></span>
+      <div id="dock" role="toolbar" aria-label="Click tools"></div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <section id="progression" aria-label="Chord progression" hidden>
+    <div id="seqList" aria-label="Progression steps"></div>
+    <div id="seqControls">
+      <div class="seqGroup" id="seqEdit">
+        <label>Bass <select class="field mono" id="seqBass"></select></label>
+        <label>Beats <select class="field mono" id="seqBeats"></select></label>
+        <button class="btn icon" id="seqLeft" aria-label="Move earlier" title="Move earlier">←</button>
+        <button class="btn icon" id="seqRight" aria-label="Move later" title="Move later">→</button>
+        <button class="btn icon" id="seqDelete" aria-label="Remove step" title="Remove step"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+      </div>
+      <div class="seqGroup">
+        <button class="btn danger" id="seqClear">Clear</button>
+        <label>BPM <input class="field mono" id="seqTempo" type="number" inputmode="numeric" min="30" max="300" step="1" required></label>
+        <button class="btn" id="seqPreview">Preview</button>
+        <a class="btn primary" id="seqOpen" target="_blank" rel="noopener" title="Open Bass and Chords in XenRoll, then press Play">XenRoll <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+      </div>
+    </div>
+    <div id="seqMessage" role="status" hidden></div>
+  </section>
+
+  <!-- Tuning -->
+  <section class="pop wide" id="tuningPop" role="dialog" aria-label="Tuning" hidden>
+    <div class="seg full" role="radiogroup" aria-label="Domain">
+      <button type="button" role="radio" data-domain="edo">EDO</button>
+      <button type="button" role="radio" data-domain="ji">Just intonation</button>
+      <button type="button" role="radio" data-domain="temperament">Temperament</button>
+    </div>
+    <div class="rows" id="tuningRows">
+      <label class="row" id="temperamentRow"><span>Temperament</span><select class="field" id="temperamentSelect"></select></label>
+      <label class="row" id="generatorRow"><span>Generator</span><span class="inline"><input class="field mono" type="number" id="generatorInput" min="0.001" max="1199.999" step="0.0001"><span class="unit">¢</span><button type="button" class="link" id="generatorResetBtn" title="Use the catalog tuning">Reset</button></span></label>
+      <div class="info mono" id="temperamentInfo"></div>
+    </div>
+    <h3 class="first-if-bare">Presets</h3>
+    <div class="preset-list" id="presetList"></div>
+    <h3>Saved</h3>
+    <div class="save-row"><input class="field" id="saveName" maxlength="40" placeholder="Name this lattice" aria-label="Name for the saved lattice" autocomplete="off"><button type="button" class="btn" id="saveBtn">Save</button></div>
+    <div class="saved-list" id="savedList"></div>
+    <details class="advanced" id="equaveRow">
+      <summary>Advanced</summary>
+      <label class="row"><span>Equave</span><input class="field mono" id="equaveInput" autocomplete="off" spellcheck="false" placeholder="2/1"></label>
+    </details>
+  </section>
+
+  <!-- Scale -->
+  <section class="pop" id="scalePop" role="dialog" aria-label="Scale" hidden>
+    <div class="seg full" role="radiogroup" aria-label="Scale source">
+      <button type="button" role="radio" data-source="none">Off</button>
+      <button type="button" role="radio" data-source="degrees">Degrees</button>
+      <button type="button" role="radio" data-source="mos">MOS</button>
+      <button type="button" role="radio" data-source="odd" title="Odd limit">Odd limit</button>
+    </div>
+    <div class="rows" id="scaleRows">
+      <input class="field mono" id="scaleDegreesInput" data-src="degrees" spellcheck="false" autocomplete="off" placeholder="0 2 4 5 7 9 11" aria-label="Scale degrees">
+      <label class="row" data-src="mos" id="mosGeneratorRow"><span>Generator</span><input class="field mono" id="mosGeneratorInput" spellcheck="false" autocomplete="off"></label>
+      <label class="row" data-src="mos"><span>Size</span><select class="field mono" id="mosSizeSelect"></select></label>
+      <label class="row" data-src="mos"><span>Mode</span><select class="field mono" id="mosRotationSelect"></select></label>
+      <label class="row" data-src="odd"><span>Odd limit</span><input class="field mono num" type="number" id="oddLimitInput" min="1" max="31" step="2"></label>
+      <div class="seg full" role="radiogroup" aria-label="Notes outside the scale" id="displaySeg">
+        <button type="button" role="radio" data-display="highlight">Highlight</button>
+        <button type="button" role="radio" data-display="dim">Dim rest</button>
+        <button type="button" role="radio" data-display="hide">Hide rest</button>
+      </div>
+      <div class="summary mono" id="scaleSummary"></div>
+    </div>
+    <h3 id="commasHead">Commas</h3>
+    <div class="rows">
+      <label class="toggle"><span id="commaEnabledLabel">Find commas</span><input type="checkbox" class="switch" id="commaEnabled"></label>
+      <div class="row" id="commaRange"><span>Range</span><span class="inline"><input class="field mono num" type="number" id="commaMin" min="0" max="600" step="0.1" aria-label="From (cents)"><span class="unit">–</span><input class="field mono num" type="number" id="commaMax" min="0" max="600" step="0.1" aria-label="To (cents)"><span class="unit">¢</span></span></div>
+      <label class="toggle" id="commaInverseRow"><span>Include inversions</span><input type="checkbox" class="switch" id="commaInverse"></label>
+      <label class="toggle"><span>Hide other notes</span><input type="checkbox" class="switch" id="commaHide"></label>
+      <ol class="comma-list mono" id="commaList"></ol>
+    </div>
+  </section>
+
+  <!-- View -->
+  <section class="pop" id="viewPop" role="dialog" aria-label="View" hidden>
+    <h3 class="first">Notes</h3>
+    <div class="rows">
+      <label class="row"><span>Labels</span><select class="field" id="labelSelect"></select></label>
+      <div class="row"><span>Style</span><div class="seg" role="radiogroup" aria-label="Note style">
+        <button type="button" role="radio" data-nodestyle="circles">Circles</button>
+        <button type="button" role="radio" data-nodestyle="labels">Text</button>
+      </div></div>
+      <label class="row slider"><span>Size</span><input type="range" id="nodeSizeInput" min="0.08" max="0.48" step="0.01"><output class="val mono" id="nodeSizeVal"></output></label>
+      <label class="toggle"><span>Edges</span><input type="checkbox" class="switch" id="edgesInput"></label>
+      <label class="toggle"><span>Mark 1/1 in gold</span><input type="checkbox" class="switch" id="unisonInput"></label>
+    </div>
+    <h3>Camera</h3>
+    <div class="rows">
+      <label class="row slider"><span>Zoom</span><input type="range" id="spacingInput" min="12" max="400" step="1"><output class="val mono" id="spacingVal"></output></label>
+      <label class="row slider" id="rotationRow"><span>Rotation</span><input type="range" id="rotationInput" min="-180" max="180" step="1"><output class="val mono" id="rotationVal"></output></label>
+      <label class="row slider" data-3d><span>Block</span><input type="range" id="radiusInput" min="1" max="6" step="1"><output class="val mono" id="radiusVal"></output></label>
+      <label class="row slider" data-3d><span>Turn</span><input type="range" id="yawInput" min="-180" max="180" step="1"><output class="val mono" id="yawVal"></output></label>
+      <label class="row slider" data-3d><span>Tilt</span><input type="range" id="pitchInput" min="-89" max="89" step="1"><output class="val mono" id="pitchVal"></output></label>
+      <label class="toggle" data-3d><span>Fade other planes</span><input type="checkbox" class="switch" id="layersInput"></label>
+    </div>
+    <h3>Sound</h3>
+    <div class="rows">
+      <label class="toggle"><span>Play on click</span><input type="checkbox" class="switch" id="soundInput"></label>
+      <label class="row"><span>1/1 pitch</span><span class="inline"><input class="field mono" type="number" id="baseHzInput" min="20" max="2000" step="0.01"><span class="unit">Hz</span></span></label>
+      <label class="row"><span>Timbre</span><select class="field" id="timbreSelect">
+        <option value="mellow">Mellow</option><option value="bright">Bright</option><option value="organ">Organ</option><option value="sine">Sine</option>
+      </select></label>
+    </div>
+  </section>
+
+  <!-- Export -->
+  <section class="pop" id="exportPop" role="dialog" aria-label="Export" hidden>
+    <div class="preview-wrap" id="previewWrap"><canvas id="exportPreview" aria-label="Export preview" role="img"></canvas></div>
+    <div class="rows">
+      <label class="row"><span>Page</span><span class="inline">
+        <select class="field" id="paperSelect"></select>
+        <select class="field" id="orientationSelect" aria-label="Orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select>
+      </span></label>
+      <label class="row"><span>Resolution</span><select class="field" id="dpiSelect"><option value="96">96 dpi</option><option value="150">150 dpi</option><option value="300">300 dpi</option></select></label>
+      <label class="toggle"><span>Light theme</span><input type="checkbox" class="switch" id="exportLight"></label>
+      <label class="toggle"><span>Transparent background</span><input type="checkbox" class="switch" id="exportTransparent"></label>
+      <label class="toggle"><span>Caption</span><input type="checkbox" class="switch" id="exportCaption"></label>
+      <div class="btn-row">
+        <button type="button" class="btn primary" id="pngBtn">PNG</button>
+        <button type="button" class="btn primary" id="svgBtn">SVG</button>
+        <button type="button" class="btn primary" id="pdfBtn">PDF</button>
+      </div>
+    </div>
+    <h3>Share</h3>
+    <div class="rows">
+      <div class="btn-row">
+        <button type="button" class="btn" id="copyLinkBtn">Copy link</button>
+        <button type="button" class="btn" id="saveJsonBtn">Save preset</button>
+        <button type="button" class="btn" id="openJsonBtn">Open…</button>
+        <input type="file" id="openJsonInput" accept=".json,application/json" hidden>
+      </div>
+      <input class="field mono link-out" id="linkOut" readonly hidden aria-label="Share link">
+    </div>
+    <div class="pop-foot"><small>Generalized Tonnetz 1.0.0</small><button type="button" class="btn danger" id="resetAllBtn">Reset everything</button></div>
+  </section>
+
+  <!-- Shortcuts -->
+  <section class="pop" id="helpPop" role="dialog" aria-label="Shortcuts" hidden>
+    <h3 class="first">Move</h3>
+    <dl class="keys">
+      <div><dt>Drag</dt><dd><span data-2d>Pan</span><span data-3d>Turn</span></dd></div>
+      <div data-3d><dt>Shift + drag</dt><dd>Pan</dd></div>
+      <div><dt>Scroll · pinch</dt><dd>Zoom</dd></div>
+      <div><dt>Double-click</dt><dd><span data-2d>Centre on a note</span><span data-3d>Fly to a note</span></dd></div>
+      <div><dt>Arrows</dt><dd><span data-2d>Pan</span><span data-3d>Walk the plane</span></dd></div>
+      <div data-3d><dt>Shift + arrows</dt><dd>Turn</dd></div>
+      <div data-3d><dt>Page Up · Down</dt><dd>Change plane</dd></div>
+      <div data-3d><dt>F</dt><dd>Fly to the note under the pointer</dd></div>
+    </dl>
+    <h3>Work</h3>
+    <dl class="keys">
+      <div><dt>Progression</dt><dd>Tap shapes in order, choose a bass and duration, then preview or open XenRoll and press Play.</dd></div>
+      <div><dt>0 – 9</dt><dd>Pick a dock tool</dd></div>
+      <div><dt>Right-click chord</dt><dd>Edit it</dd></div>
+      <div><dt>↑ ↓ in an axis</dt><dd>Step it</dd></div>
+      <div><dt>Ctrl Z</dt><dd>Undo</dd></div>
+      <div><dt>Ctrl Shift Z</dt><dd>Redo</dd></div>
+      <div><dt>Esc</dt><dd>Close menu · clear note</dd></div>
+    </dl>
+  </section>
+
+  <!-- Chord editor -->
+  <section class="pop" id="chordPop" role="dialog" aria-label="Chord" hidden>
+    <div class="rows">
+      <div class="inline chord-head">
+        <input type="color" id="chordColor" aria-label="Colour">
+        <input class="field" id="chordName" maxlength="40" placeholder="Name" aria-label="Name">
+      </div>
+      <input class="field mono" id="chordPitches" spellcheck="false" autocomplete="off" placeholder="0 4 7 · 4:5:6 · 1/1 6/5 3/2" aria-label="Pitches">
+      <div class="quick" id="chordQuick" aria-label="Starters">
+        <button type="button" data-name="Major" data-pitches="4:5:6">Major</button>
+        <button type="button" data-name="Minor" data-pitches="10:12:15">Minor</button>
+        <button type="button" data-name="7th" data-pitches="4:5:6:7">7th</button>
+        <button type="button" data-name="Minor 7th" data-pitches="10:12:15:18">Minor 7th</button>
+      </div>
+      <div class="summary mono" id="chordInfo"></div>
+      <label class="toggle" id="chordRepeatRow"><input type="checkbox" id="chordRepeat">Repeat everywhere</label>
+      <div class="btn-row" id="chordEditActions">
+        <button type="button" class="btn" id="chordFillBtn">Fill scale</button>
+        <button type="button" class="btn" id="chordClearBtn">Clear</button>
+        <button type="button" class="btn danger" id="chordDeleteBtn">Delete</button>
+      </div>
+      <div class="btn-row" id="chordAddActions">
+        <button type="button" class="btn primary" id="chordAddBtn">Add chord</button>
+      </div>
+    </div>
+  </section>
 </div>
-
-<!-- Backdrop for mobile panels -->
-<div id="controlsBackdrop" class="controls-backdrop"></div>
-
-<!-- Workspace: overlay sidebar on the left, canvas on the right -->
-<div class="workspace">
-    <aside id="overlaySidebar" class="overlay-sidebar">
-        <div class="mobile-sheet-handle" data-sheet-handle aria-hidden="true">
-            <span class="mobile-sheet-handle-bar"></span>
-        </div>
-        <div class="overlay-header">
-            <div class="overlay-header-title">
-                <h3>Chord Overlays</h3>
-                <span class="overlay-summary">Up / Down anchors</span>
-            </div>
-            <div class="overlay-header-actions">
-                <button id="toggleSidebarBtn" class="sidebar-toggle" title="Collapse sidebar">⟨</button>
-            </div>
-        </div>
-        <div id="overlayList" class="overlay-list"></div>
-    </aside>
-    <div class="canvas-wrap">
-        <canvas id="tonnetzCanvas" width="600" height="600" role="img" aria-label="Tonnetz lattice (interactive)" tabindex="0"></canvas>
-    </div>
-</div>
-
-<section id="sequence" aria-label="Chord progression">
-    <div class="seq-bar">
-        <div class="seq-modes" role="group" aria-label="Triangle tap action">
-            <button id="seq-overlay" aria-pressed="true">Overlays</button>
-            <button id="seq-compose" aria-pressed="false">Progression <span id="seq-count"></span></button>
-        </div>
-        <span id="seq-summary"></span>
-        <button id="seq-zoom" hidden aria-pressed="false" aria-label="Enlarge lattice" title="Enlarge lattice">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/><path id="seq-plus" d="M10 7v6"/></svg>
-        </button>
-        <a id="seq-open" aria-label="Open progression in XenRoll in a new tab" target="_blank" rel="noopener" aria-disabled="true" hidden>XenRoll ↗︎</a>
-    </div>
-    <div id="seq-body" hidden>
-        <div id="seq-list" role="group" aria-label="Progression in playback order"></div>
-        <div class="seq-options">
-            <div id="seq-editor">
-                <label>Bass<select id="seq-bass" aria-label="Bass degree"></select></label>
-                <label>Beats<select id="seq-length" aria-label="Chord duration in beats">
-                    <option value="1">½</option><option value="2">1</option><option value="3">1½</option>
-                    <option value="4">2</option><option value="6">3</option><option value="8">4</option><option value="16">8</option>
-                </select></label>
-                <button id="seq-left" title="Move earlier" aria-label="Move chord earlier">←</button>
-                <button id="seq-right" title="Move later" aria-label="Move chord later">→</button>
-                <button id="seq-remove" title="Remove selected chord" aria-label="Remove chord">Delete</button>
-            </div>
-            <div class="seq-global">
-                <label>BPM<input type="number" id="seq-tempo" min="30" max="300" value="100" inputmode="numeric"></label>
-                <label>0 =<input type="number" id="seq-root" aria-label="Degree zero frequency in Hz" min="60" max="1000" step="any" value="261.626" inputmode="decimal">Hz</label>
-                <button id="seq-clear" disabled>Clear</button>
-            </div>
-        </div>
-        <span id="seq-message" role="status"></span>
-    </div>
-</section>
-
-<!-- Mobile bottom navigation bar (≤768px only) -->
-<nav id="mobileNav" class="mobile-nav" aria-label="Navigation">
-    <button class="mobile-nav-tab" id="mobileNavSettings" aria-pressed="false" aria-label="Settings">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Settings</span>
-    </button>
-    <button class="mobile-nav-tab" id="mobileNavChords" aria-pressed="false" aria-label="Chord overlays">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 22 21 2 21"/><line x1="12" y1="8" x2="12" y2="14"/></svg>
-        <span>Chords</span>
-    </button>
-    <button class="mobile-nav-tab" id="mobileNavScale" aria-pressed="false" aria-label="Scale highlight">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M6 16l3-8 3 4 3-6 3 10"/></svg>
-        <span>Scale</span>
-    </button>
-    <button class="mobile-nav-tab" id="mobileNavMore" aria-pressed="false" aria-label="More actions">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>
-        <span>More</span>
-    </button>
-</nav>
-
-<!-- Include jsPDF library for PDF saving -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<!-- App scripts split for maintainability; order matters (helpers -> geometry -> drawing -> overlays -> app controllers -> app) -->
-<script src="helpers.js"></script>
-<script src="geometry.js"></script>
-<script src="drawing.js"></script>
-<script src="overlays.js"></script>
-<script src="progression.js"></script>
-<script src="app-rendering.js?v=sequence1"></script>
-<script src="app-persistence.js?v=sequence1"></script>
-<script src="app-navigation.js"></script>
-<script src="app.js?v=sequence1"></script>
-
+<div id="lightProbe" data-theme="light" hidden></div>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

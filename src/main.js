@@ -1,0 +1,1165 @@
+// Generalized Tonnetz — start-up and UI wiring.
+// Layout: a top bar (tuning, axes, layout, menus), the lattice, a chord dock
+// at the bottom of the lattice, and popovers for tuning, scale, view, export
+// and chord editing.
+
+import { createProgression } from './ui/progression.js';
+import { createStore } from './ui/store.js';
+import { createLatticeView } from './ui/latticeView.js';
+import {
+  exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview,
+} from './ui/exporter.js';
+import { createTuning, LABEL_FORMATS } from './tuning/tuning.js';
+import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js';
+import {
+  encodeStateToHash, decodeStateFromHash, loadStoredState,
+  createPresetDocument, parsePresetDocument, loadSavedSetups, saveSavedSetups,
+} from './state/share.js';
+import { BUILTIN_SHAPES, CHORD_PALETTE, togglePlacement, rootsInScale, findPlacementIndex, resolveChordTypes } from './overlays/chords.js';
+import { mosOptions, listCommas } from './overlays/scale.js';
+import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
+import { getGeometry, coordId, pointInPolygon, polygonArea } from './lattice/geometry.js';
+import { playFrequencies } from './audio/audio.js';
+import { mod } from './math/mos.js';
+
+const $ = id => document.getElementById(id);
+
+const PRESETS = [
+  ['EDO', '12-EDO', '3/2 × 5/4', { domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '19-EDO', '3/2 × 5/4', { domain: 'edo', edo: 19, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '22-EDO', '3/2 × 5/4', { domain: 'edo', edo: 22, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '31-EDO', '3/2 × 5/4', { domain: 'edo', edo: 31, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '31-EDO', '3/2 × 7/4', { domain: 'edo', edo: 31, axes: ['3/2', '7/4', '5/4'] }],
+  ['EDO', '41-EDO', '3/2 × 5/4', { domain: 'edo', edo: 41, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '53-EDO', '3/2 × 5/4', { domain: 'edo', edo: 53, axes: ['3/2', '5/4', '7/4'] }],
+  ['EDO', '72-EDO', '3/2 × 7/4', { domain: 'edo', edo: 72, axes: ['3/2', '7/4', '5/4'] }],
+  ['Just intonation', '5-limit', '3/2 × 5/4', { domain: 'ji', equave: '2/1', axes: ['3/2', '5/4', '7/4'] }],
+  ['Just intonation', '2.3.7', '3/2 × 7/4', { domain: 'ji', equave: '2/1', axes: ['3/2', '7/4', '5/4'] }],
+  ['Just intonation', '2.5.7', '5/4 × 7/4', { domain: 'ji', equave: '2/1', axes: ['5/4', '7/4', '3/2'] }],
+  ['Just intonation', '2.3.11', '3/2 × 11/8', { domain: 'ji', equave: '2/1', axes: ['3/2', '11/8', '7/4'] }],
+  ['Just intonation', 'Tritave 3.5.7', '5/3 × 7/3', { domain: 'ji', equave: '3/1', axes: ['5/3', '7/3', '9/1'] }],
+  ['Temperament', 'Meantone', '3/2 × 5/4', { domain: 'temperament', temperament: 'meantone', axes: ['3/2', '5/4', '7/4'] }],
+  ['Temperament', 'Superpyth', '3/2 × 7/4', { domain: 'temperament', temperament: 'superpyth', axes: ['3/2', '7/4', '5/4'] }],
+  ['Temperament', 'Mavila', '3/2 × 5/4', { domain: 'temperament', temperament: 'mavila', axes: ['3/2', '5/4', '7/4'] }],
+  ['Temperament', 'Porcupine', '3/2 × 5/4', { domain: 'temperament', temperament: 'porcupine', axes: ['3/2', '5/4', '7/4'] }],
+  ['Temperament', 'Magic', '3/2 × 5/4', { domain: 'temperament', temperament: 'magic', axes: ['3/2', '5/4', '7/4'] }],
+  ['Temperament', 'Pajara', '3/2 × 7/4', { domain: 'temperament', temperament: 'pajara7', axes: ['3/2', '7/4', '5/4'] }],
+  ['Temperament', 'Orwell', '3/2 × 7/4', { domain: 'temperament', temperament: 'orwell', axes: ['3/2', '7/4', '5/4'] }],
+  ['3D', '12-EDO', '3/2 5/4 7/4', { domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', '31-EDO', '3/2 5/4 7/4', { domain: 'edo', edo: 31, axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', '7-limit JI', '3/2 5/4 7/4', { domain: 'ji', equave: '2/1', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', 'Septimal', '3/2 5/4 7/4', { domain: 'temperament', temperament: 'septimal', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+  ['3D', 'Miracle', '3/2 5/4 7/4', { domain: 'temperament', temperament: 'miracle7', axes: ['3/2', '5/4', '7/4'] }, 'tetrahedral'],
+].map(([group, name, axes, tuning, geometry]) => ({ group, name, axes, tuning: { generator: null, ...tuning }, geometry }));
+
+// ── state ──
+const params = new URLSearchParams(location.search);
+const embed = params.get('embed') === '1';
+const demo = params.get('demo') === '22edo';
+const ui = {
+  tool: 'chord',      // 'play', 'scale' (pick scale notes) or 'chord' (place the active chord type)
+  ghost: null,        // preview of what a click would do, under the mouse
+  selected: null,     // node id
+  hover: null,        // node
+  sounding: new Set(),
+  soundTimer: 0,
+  pop: null,          // open popover id
+  popAnchor: null,
+  chordEdit: null,    // chord type id being edited, or 'new'
+};
+
+const store = createStore(await initialState(), { persist: !embed && !demo });
+
+async function initialState() {
+  let state = null;
+  if (location.hash.length > 1) {
+    const decoded = await decodeStateFromHash(location.hash);
+    if (decoded) state = decoded.state;
+    else if (/^#[sj]=|^#[A-Za-z0-9+/=_-]{16,}$/.test(location.hash)) setTimeout(() => toast('That link could not be opened'), 0);
+  }
+  if (!state && demo) {
+    state = defaultState();
+    state.tuning.edo = 22;
+    state.progression.composing = true;
+    state.progression.steps = [
+      ['up', 0, 0], ['down', -1, 1], ['up', -1, 0], ['up', 1, 0], ['up', 0, 0],
+    ].map(([id, x, y], i) => {
+      const { name, color } = state.chords.types.find(t => t.id === id);
+      const coords = BUILTIN_SHAPES[id].offsets.map(([dx, dy]) => [x + dx, y + dy, 0]);
+      return { name, color, coords, bass: 0, ticks: i === 4 ? 8 : 4 };
+    });
+  }
+  if (!state && !embed) state = loadStoredState();
+  return applyUrlParams(state || defaultState());
+}
+
+function applyUrlParams(state) {
+  const s = structuredClone(state);
+  if (params.get('mode') === 'progression') s.progression.composing = true;
+  if (params.has('domain')) s.tuning.domain = params.get('domain');
+  if (params.has('edo')) s.tuning.edo = Number(params.get('edo'));
+  if (params.has('equave')) s.tuning.equave = params.get('equave');
+  if (params.has('axes')) params.get('axes').split(',').slice(0, 3).forEach((a, k) => { s.tuning.axes[k] = a; });
+  if (params.has('radius')) s.view.radius = Number(params.get('radius'));
+  if (params.has('geometry')) s.view.geometry = params.get('geometry');
+  if (params.has('temperament')) s.tuning.temperament = params.get('temperament');
+  if (params.has('generator')) s.tuning.generator = Number(params.get('generator'));
+  if (params.has('labels')) s.view.labels[s.tuning.domain] = params.get('labels');
+  if (params.has('scale')) { s.scale.source = 'degrees'; s.scale.degrees = params.get('scale').replace(/,/g, ' '); }
+  return sanitizeState(s);
+}
+
+let bundleKey = '';
+let bundle = null;
+function getBundle() {
+  const t = store.get().tuning;
+  const key = JSON.stringify(t);
+  if (key !== bundleKey) { bundle = createTuning(t); bundleKey = key; }
+  return bundle;
+}
+
+const is3d = () => getGeometry(store.get().view.geometry).dims === 3;
+
+// ── lattice ──
+const view = createLatticeView({
+  canvas: $('lattice'),
+  getState: store.get,
+  getBundle,
+  onViewChange: patch => store.update(s => { Object.assign(s.view, patch); }, { source: 'view' }),
+  onHover: node => { ui.hover = node; updateReadout(); view.requestRender(); },
+  onPointer: (x, y) => { ui.pointer = x === null ? null : { x, y }; queueGhost(); },
+  onClick: handleCanvasClick,
+  getOverlayOptions: (scene, screen) => {
+    afterRender(scene);
+    const opts = { selected: ui.selected, sounding: ui.sounding, ghost: ui.ghost, hovered: ui.hover?.id || null };
+    if (store.get().progression.composing && progression.current()) {
+      const step = progression.current();
+      opts.sounding = new Set([...ui.sounding, ...step.coords.map(coordId)]);
+      opts.selected = coordId(step.coords[step.bass]);
+    }
+    if (ui.pop === 'exportPop') opts.frame = exportFrame(store.get().export, screen);
+    return opts;
+  },
+});
+
+const progression = createProgression({
+  store, getBundle, toast, undoToast: text => undoToast(text), redraw: view.requestRender,
+  activate: () => { closePop(); ui.tool = 'chord'; },
+});
+
+store.subscribe((state, meta) => {
+  if (state.progression.composing) ui.tool = 'chord';
+  view.requestRender();
+  $('undoBtn').disabled = !store.canUndo();
+  $('redoBtn').disabled = !store.canRedo();
+  if (meta.source === 'view') syncViewControls();
+  else syncAll();
+});
+
+// Things that depend on the scene (resolved chords, comma list) refresh after each frame.
+let afterTimer = 0;
+function afterRender() {
+  clearTimeout(afterTimer);
+  afterTimer = setTimeout(() => {
+    renderDock();
+    if (ui.pop === 'scalePop') renderScaleResult();
+    if (ui.pop === 'chordPop') renderChordPop();
+    if (ui.pop === 'exportPop') drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
+    updateReadout();
+  }, 60);
+}
+
+// ── clicking the lattice ──
+// One function decides what a click at a point would do; the click handler and
+// the hover preview both use it, so the preview always matches the click.
+function placedShapeAt(px, py) {
+  const scene = view.getScene();
+  let best = null;
+  for (const c of scene?.chordShapes || []) {
+    const hull = c.hull.length >= 3 ? c.hull : null;
+    if (!hull || !pointInPolygon(px, py, hull)) continue;
+    const area = polygonArea(hull);
+    if (!best || area < best.area) best = { shape: c, area };
+  }
+  return best?.shape || null;
+}
+
+function clickTarget(px, py) {
+  const s = store.get();
+  const b = getBundle();
+  const scene = view.getScene();
+  if (!scene) return null;
+  if (ui.tool === 'scale') {
+    const n = view.nodeAt(px, py, 1.8);
+    return n ? { kind: 'scale', node: n } : null;
+  }
+  if (ui.tool === 'play') {
+    const n = view.nodeAt(px, py, 1.2);
+    if (n) return { kind: 'note', node: n };
+    const shape = placedShapeAt(px, py);
+    if (shape) return { kind: 'playChord', shape };
+    const n2 = view.nodeAt(px, py, 2.2);
+    return n2 ? { kind: 'note', node: n2 } : null;
+  }
+  const any = s.chords.active === 'any' || scene.resolvedChords.get(s.chords.active)?.needs3d;
+  // With "Any", clicking right on a note plays it; the shapes are between the notes.
+  if (any) {
+    const n = view.nodeAt(px, py, 1);
+    if (n) return { kind: 'note', node: n };
+  }
+  const usable = s.chords.types.filter(t => !scene.resolvedChords.get(t.id)?.error).map(t => t.id);
+  const ids = any ? usable : usable.filter(id => id === s.chords.active);
+  let hit = view.chordAt(px, py, ids);
+  if (!hit && !any && ids.length) {
+    const n = view.nodeAt(px, py, 2.2);
+    if (n) hit = { typeId: ids[0], root: n.c };
+  }
+  if (hit) {
+    const type = s.chords.types.find(t => t.id === hit.typeId);
+    const removes = !s.progression.composing && findPlacementIndex(s.chords.placements, type, hit.root, b.tuning, b.gens) >= 0;
+    return { kind: 'place', type, root: hit.root, removes };
+  }
+  const n = view.nodeAt(px, py, 2.2);
+  return n ? { kind: 'note', node: n } : null;
+}
+
+const addOffset = (root, o) => [root[0] + o[0], root[1] + o[1], (root[2] || 0) + (o[2] || 0)];
+
+function handleCanvasClick(px, py) {
+  const t = clickTarget(px, py);
+  const b = getBundle();
+  if (!t) {
+    ui.selected = null;
+  } else if (t.kind === 'note') {
+    ui.selected = t.node.id;
+    playCoords([t.node.c]);
+  } else if (t.kind === 'playChord') {
+    playCoords(t.shape.coords);
+  } else if (t.kind === 'scale') {
+    toggleScaleNote(t.node);
+  } else if (t.kind === 'place') {
+    const s = store.get();
+    if (s.progression.composing) {
+      progression.append(t.type, view.getScene().resolvedChords.get(t.type.id).offsets.map(o => addOffset(t.root, o)));
+      return;
+    }
+    const { placements, added } = togglePlacement(s.chords.placements, t.type, t.root, b.tuning, b.gens);
+    store.update(st => { st.chords.placements = placements; });
+    if (added) playCoords(view.getScene().resolvedChords.get(t.type.id).offsets.map(o => addOffset(t.root, o)));
+  }
+  updateGhost();
+  updateReadout();
+  view.requestRender();
+}
+
+let ghostRaf = 0;
+function queueGhost() {
+  if (!ghostRaf) ghostRaf = requestAnimationFrame(() => { ghostRaf = 0; updateGhost(); });
+}
+function updateGhost() {
+  const prev = ui.ghost;
+  ui.ghost = null;
+  const scene = view.getScene();
+  if (ui.pointer && scene) {
+    const t = clickTarget(ui.pointer.x, ui.pointer.y);
+    if (t?.kind === 'place') {
+      const res = scene.resolvedChords.get(t.type.id);
+      const coords = res.offsets.map(o => addOffset(t.root, o));
+      const pts = coords.map(c => scene.projector.project(c));
+      ui.ghost = { points: pts.length >= 3 ? convexHullPts(pts) : pts, color: t.type.color, removes: t.removes, type: t.type, coords };
+    } else if (t?.kind === 'playChord') {
+      ui.ghost = { points: t.shape.hull, color: t.shape.color, removes: false, type: store.get().chords.types.find(x => x.id === t.shape.typeId), coords: t.shape.coords };
+    }
+  }
+  // A pointer cursor over anything a click acts on.
+  const target = ui.pointer && scene ? clickTarget(ui.pointer.x, ui.pointer.y) : null;
+  $('lattice').style.cursor = target ? 'pointer' : '';
+  const key = g => (g ? `${g.type?.id}|${g.coords.map(c => c.join(',')).join(';')}|${g.removes}` : '');
+  if (key(prev) !== key(ui.ghost)) { view.requestRender(); updateReadout(); }
+}
+function convexHullPts(pts) {
+  const sorted = pts.map(q => ({ x: q.x, y: q.y })).sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lo = [], up = [];
+  for (const q of sorted) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let k = sorted.length - 1; k >= 0; k--) { const q = sorted[k]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  up.pop(); lo.pop();
+  return lo.concat(up);
+}
+
+// ── picking scale notes on the lattice ──
+function scaleToken(p) {
+  const t = getBundle().tuning;
+  if (t.domain === 'edo') return String(p);
+  if (t.domain === 'ji') return p.toFractionString();
+  return p.m ? `${p.m}p${p.g < 0 ? '-' : '+'}${Math.abs(p.g)}g` : `${p.g}g`;
+}
+function toggleScaleNote(node) {
+  const b = getBundle();
+  const s = store.get();
+  const scene = view.getScene();
+  // Start from the scale on screen, so a MOS or odd-limit set can be edited note by note.
+  let tokens = s.scale.source === 'degrees'
+    ? s.scale.degrees.split(/[\s,;]+/).filter(Boolean)
+    : (scene?.scale.pitches || []).map(scaleToken);
+  const keyOf = tok => { try { return b.tuning.key(b.tuning.resolveInterval(tok)); } catch { return null; } };
+  const centsOf = tok => { try { return b.tuning.cents(b.tuning.resolveInterval(tok)); } catch { return Infinity; } };
+  const has = tokens.some(tok => keyOf(tok) === node.key);
+  tokens = has ? tokens.filter(tok => keyOf(tok) !== node.key) : [...tokens, scaleToken(node.pitch)];
+  tokens = [...new Set(tokens)].sort((x, y) => centsOf(x) - centsOf(y));
+  store.update(st => { st.scale.source = 'degrees'; st.scale.degrees = tokens.join(' '); }, { group: 'scalePick' });
+  if (!has) playCoords([node.c]);
+}
+
+function playCoords(coords) {
+  const state = store.get();
+  const { tuning, gens } = getBundle();
+  ui.sounding = new Set(coords.map(coordId));
+  clearTimeout(ui.soundTimer);
+  ui.soundTimer = setTimeout(() => { ui.sounding = new Set(); view.requestRender(); }, 900);
+  view.requestRender();
+  if (!state.audio.enabled) return;
+  progression.stop();
+  const rootCents = tuning.cents(tuning.pitchAt(coords[0], gens));
+  const freqs = coords.map(c => {
+    // close voicing above the first note
+    let rel = tuning.cents(tuning.pitchAt(c, gens)) - rootCents;
+    rel = ((rel % tuning.equaveCents) + tuning.equaveCents) % tuning.equaveCents;
+    return state.audio.baseHz * 2 ** ((rootCents + rel) / 1200);
+  });
+  playFrequencies(freqs, { timbre: state.audio.timbre });
+}
+
+function updateReadout() {
+  const el = $('readout');
+  const scene = view.getScene();
+  // Read notes and their tuning from the same scene: after a tuning change the
+  // previous scene's notes must not be described with the new tuning.
+  if (!scene) { el.hidden = true; return; }
+  const b = { tuning: scene.tuning, gens: scene.gens };
+  const n = (ui.hover && scene.nodeIndex.get(ui.hover.id)) || (!ui.ghost && ui.selected && scene.nodeIndex.get(ui.selected)) || null;
+  if (!n && ui.ghost?.type) {
+    const labels = ui.ghost.coords.map(c => b.tuning.label(b.tuning.pitchAt(c, b.gens), b.tuning.defaultLabel));
+    el.textContent = `${ui.ghost.type.name} · ${labels.join(' ')}`;
+    el.hidden = false;
+    return;
+  }
+  if (!n) { el.hidden = true; return; }
+  const hz = b.tuning.frequency(n.pitch, store.get().audio.baseHz);
+  el.textContent = `${b.tuning.describe(n.pitch)} · ${hz.toFixed(2)} Hz`;
+  el.hidden = false;
+}
+
+// ── toast ──
+let toastTimer = 0;
+function toast(text, action = null) {
+  const el = $('toast');
+  el.textContent = text;
+  if (action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => { action.run(); el.classList.remove('is-visible', 'has-action'); });
+    el.append(btn);
+  }
+  el.classList.toggle('has-action', !!action);
+  el.classList.add('is-visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('is-visible', 'has-action'), action ? 5000 : 2200);
+}
+const undoToast = text => toast(text, { label: 'Undo', run: () => store.undo() });
+
+// ── popovers ──
+// On phones each popover is a bottom sheet with a title and a close button.
+for (const pop of document.querySelectorAll('.pop')) {
+  const head = document.createElement('div');
+  head.className = 'pop-head';
+  head.innerHTML = '<b></b><button type="button" class="pop-x" aria-label="Close">×</button>';
+  head.firstChild.textContent = pop.getAttribute('aria-label');
+  head.querySelector('.pop-x').addEventListener('click', () => closePop());
+  pop.prepend(head);
+}
+function openPop(id, anchor) {
+  if (ui.pop === id && ui.popAnchor === anchor) { closePop(); return; }
+  closePop();
+  const pop = $(id);
+  ui.pop = id;
+  ui.popAnchor = anchor;
+  anchor?.setAttribute('aria-expanded', 'true');
+  pop.hidden = false;
+  if (id === 'scalePop') renderScaleResult();
+  if (id === 'chordPop') renderChordPop();
+  if (id === 'exportPop') drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
+  positionPop();
+  // Keyboard users land inside the menu; Tab then reaches its first control.
+  pop.setAttribute('tabindex', '-1');
+  pop.focus({ preventScroll: true });
+  view.requestRender();
+}
+function closePop() {
+  if (!ui.pop) return;
+  const pop = $(ui.pop);
+  const hadFocus = pop.contains(document.activeElement);
+  pop.hidden = true;
+  if (hadFocus && ui.popAnchor?.isConnected) ui.popAnchor.focus({ preventScroll: true });
+  ui.popAnchor?.setAttribute('aria-expanded', 'false');
+  ui.pop = null;
+  ui.popAnchor = null;
+  ui.chordEdit = null;
+  view.requestRender();
+}
+function positionPop() {
+  if (!ui.pop || !ui.popAnchor) return;
+  const pop = $(ui.pop);
+  if (window.matchMedia('(max-width: 760px)').matches) { pop.style.left = ''; pop.style.top = ''; return; }
+  const app = $('app').getBoundingClientRect();
+  const a = ui.popAnchor.getBoundingClientRect();
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  const left = Math.max(8, Math.min(a.left - app.left, app.width - w - 8));
+  const below = a.top - app.top < app.height / 2;
+  const top = below ? a.bottom - app.top + 6 : Math.max(8, a.top - app.top - h - 6);
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+window.addEventListener('resize', positionPop);
+for (const btn of document.querySelectorAll('[data-pop]')) {
+  btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-controls', btn.dataset.pop);
+  btn.addEventListener('click', () => openPop(btn.dataset.pop, btn));
+}
+document.addEventListener('pointerdown', e => {
+  if (!ui.pop) return;
+  const t = e.target;
+  // Working on the lattice keeps the popover open (pan to frame an export, try a scale).
+  if (t.closest('.pop') || t === $('lattice') || t.closest('.view-tools') || ui.popAnchor?.contains(t)) return;
+  if (t.closest('[data-pop]') || t.closest('.chip')) return; // their own click handlers decide
+  closePop();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (ui.pop) closePop();
+    else if (ui.selected) { ui.selected = null; updateReadout(); view.requestRender(); }
+    return;
+  }
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { if (store.undo()) e.preventDefault(); return; }
+    if ((k === 'z' && e.shiftKey) || k === 'y') { if (store.redo()) e.preventDefault(); return; }
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if ((e.key === 'f' || e.key === 'F') && (ui.hover || ui.selected)) {
+    // F: fly to the hovered (or selected) note
+    const n = ui.hover || view.getScene()?.nodeIndex.get(ui.selected);
+    if (n && is3d()) { view.focusOn(n.c); e.preventDefault(); }
+    return;
+  }
+  if (is3d() && (e.key === 'PageUp' || e.key === 'PageDown')) {
+    view.stepFocus(0, 0, e.key === 'PageUp' ? 1 : -1);
+    e.preventDefault();
+    return;
+  }
+  if (/^[0-9]$/.test(e.key)) {
+    const chips = [...$('dock').querySelectorAll('[data-tool]')];
+    const chip = chips[e.key === '0' ? 0 : Number(e.key)];
+    if (chip) { chip.click(); e.preventDefault(); }
+  }
+});
+
+// ── controls: helpers ──
+function setVal(id, value) {
+  const el = $(id);
+  if (!el || document.activeElement === el) return;
+  if (el.type === 'checkbox') el.checked = !!value;
+  else if (String(el.value) !== String(value)) el.value = value;
+}
+function bindSeg(attr, apply) {
+  for (const btn of document.querySelectorAll(`[data-${attr}]`)) btn.addEventListener('click', () => apply(btn.dataset[attr]));
+}
+function syncSeg(attr, value) {
+  for (const btn of document.querySelectorAll(`[data-${attr}]`)) btn.setAttribute('aria-checked', String(btn.dataset[attr] === value));
+}
+// Typing in one field collapses into one undo step.
+const onInput = (id, fn, opts) => $(id).addEventListener('input', e => store.update(s => fn(s, e.target), opts || { group: id }));
+const onChange = (id, fn, opts) => $(id).addEventListener('change', e => store.update(s => fn(s, e.target), opts));
+
+// ── tuning ──
+bindSeg('domain', domain => {
+  const s = store.get();
+  if (s.tuning.domain === domain) return;
+  const b = getBundle();
+  store.update(st => {
+    // Ratios carry across domains; step and generator counts become the ratio they stand for.
+    st.tuning.axes = st.tuning.axes.map((text, i) => (/[/:]/.test(text) ? text : (b.tuning.ratioTextOfAxis(b.gens[i]) || ['3/2', '5/4', '7/4'][i])));
+    st.tuning.domain = domain;
+  });
+});
+$('edoInput').addEventListener('input', e => {
+  const n = Number(e.target.value);
+  if (Number.isInteger(n) && n >= 1 && n <= 311) store.update(s => { s.tuning.edo = n; });
+});
+$('edoInput').addEventListener('blur', e => { e.target.value = store.get().tuning.edo; });
+for (const k of [0, 1, 2]) {
+  onInput(`axis${k}`, (s, el) => { s.tuning.axes[k] = el.value; });
+  // ↑/↓ step an axis by one step (EDO) or one generator (temperament).
+  $(`axis${k}`).addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    const b = getBundle();
+    const d = b.tuning.domain;
+    if (d === 'ji') return;
+    e.preventDefault();
+    const dir = e.key === 'ArrowUp' ? 1 : -1;
+    const v = b.axes[k].value;
+    let text;
+    if (d === 'edo') text = String(mod(v + dir, b.tuning.edo));
+    else { const g = v[1] + dir; text = v[0] ? `${v[0]}p${g < 0 ? '-' : '+'}${Math.abs(g)}g` : `${g}g`; }
+    e.target.value = text;
+    store.update(s => { s.tuning.axes[k] = text; }, { group: `axis${k}` });
+  });
+}
+$('temperamentSelect').innerHTML = TEMPERAMENTS.map(t => `<option value="${t.key}">${t.name}</option>`).join('');
+onChange('temperamentSelect', (s, el) => { s.tuning.temperament = el.value; s.tuning.generator = null; });
+onChange('generatorInput', (s, el) => { s.tuning.generator = el.value.trim() === '' ? null : Number(el.value); });
+$('generatorResetBtn').addEventListener('click', () => store.update(s => { s.tuning.generator = null; }));
+onChange('equaveInput', (s, el) => { s.tuning.equave = el.value.trim() || '2/1'; });
+
+$('presetList').innerHTML = ['EDO', 'Just intonation', 'Temperament', '3D'].map(g => `<div class="group-label" data-group="${g}">${g}</div>${
+  PRESETS.map((p, k) => (p.group === g ? `<button type="button" data-group="${g}" data-preset="${k}" title="${p.name} · ${p.axes}"><span>${p.name}</span><small>${p.axes}</small></button>` : '')).join('')}`).join('');
+// Show the current domain's presets, plus the 3D ones.
+function filterPresets() {
+  const mine = { edo: 'EDO', ji: 'Just intonation', temperament: 'Temperament' }[store.get().tuning.domain];
+  $('presetList').querySelectorAll('[data-group]').forEach(el => { el.hidden = el.dataset.group !== mine && el.dataset.group !== '3D'; });
+}
+function markCurrentPreset() {
+  const s = store.get();
+  const t = s.tuning;
+  const three = is3d();
+  PRESETS.forEach((p, k) => {
+    const q = p.tuning;
+    const same = q.domain === t.domain
+      && (q.domain !== 'edo' || q.edo === t.edo)
+      && (q.domain !== 'temperament' || q.temperament === t.temperament)
+      && (q.domain !== 'ji' || (q.equave || '2/1') === t.equave)
+      && q.axes[0] === t.axes[0] && q.axes[1] === t.axes[1]
+      && (p.group !== '3D' || (three && p.geometry === s.view.geometry));
+    $('presetList').querySelector(`[data-preset="${k}"]`).classList.toggle('is-current', same);
+  });
+}
+$('presetList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-preset]');
+  if (!btn) return;
+  const p = PRESETS[Number(btn.dataset.preset)];
+  store.update(s => {
+    s.tuning = { ...s.tuning, equave: '2/1', ...structuredClone(p.tuning) };
+    if (p.geometry) s.view.geometry = p.geometry;
+    else if (getGeometry(s.view.geometry).dims === 3) s.view.geometry = 'triangular';
+  });
+  closePop();
+});
+
+// ── saved setups ──
+let saved = loadSavedSetups();
+function setupSummary(state) {
+  const t = state.tuning;
+  const base = t.domain === 'edo' ? `${t.edo}-EDO` : t.domain === 'ji' ? 'JI' : getTemperament(t.temperament).name;
+  return `${base}${state.progression.steps.length ? ' · ' + state.progression.steps.length + ' steps' : ''}${state.chords.placements.length ? ` · ${state.chords.placements.length} chords` : ''}`;
+}
+function renderSaved() {
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  $('savedList').innerHTML = saved.map((x, k) =>
+    `<div class="saved-item"><button type="button" class="open" data-saved="${k}" title="Open ${esc(x.name)}">${esc(x.name)}${setupSummary(x.state) === x.name ? '' : `<small>${esc(setupSummary(x.state))}</small>`}</button><button type="button" class="del" data-del="${k}" aria-label="Delete ${esc(x.name)}" title="Delete">×</button></div>`).join('');
+}
+function saveCurrent() {
+  const input = $('saveName');
+  const name = input.value.trim() || setupSummary(store.get());
+  saved = [{ name, state: structuredClone(store.get()) }, ...saved.filter(x => x.name !== name)].slice(0, 24);
+  if (!saveSavedSetups(saved)) toast('Could not save in this browser');
+  else toast(`Saved “${name}”`);
+  input.value = '';
+  renderSaved();
+}
+$('saveBtn').addEventListener('click', saveCurrent);
+$('saveName').addEventListener('keydown', e => { if (e.key === 'Enter') saveCurrent(); });
+$('savedList').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const gone = saved[Number(del.dataset.del)];
+    saved = saved.filter((_, k) => k !== Number(del.dataset.del));
+    saveSavedSetups(saved);
+    renderSaved();
+    toast(`Deleted “${gone.name}”`, { label: 'Undo', run: () => { saved = [gone, ...saved]; saveSavedSetups(saved); renderSaved(); } });
+    return;
+  }
+  const open = e.target.closest('[data-saved]');
+  if (!open) return;
+  const item = saved[Number(open.dataset.saved)];
+  store.replace(item.state);
+  closePop();
+  undoToast(`Opened “${item.name}”`);
+});
+renderSaved();
+
+// ── layout and view ──
+bindSeg('geometry', g => store.update(s => { s.view.geometry = g; }));
+bindSeg('nodestyle', v => store.update(s => { s.view.nodeStyle = v; }));
+onChange('labelSelect', (s, el) => { s.view.labels[s.tuning.domain] = el.value; });
+onInput('spacingInput', (s, el) => { s.view[is3d() ? 'spacing3d' : 'spacing'] = Number(el.value); }, { source: 'view' });
+onInput('nodeSizeInput', (s, el) => { s.view.nodeSize = Number(el.value); }, { source: 'view' });
+onInput('rotationInput', (s, el) => { s.view.rotation = Number(el.value); }, { source: 'view' });
+onInput('radiusInput', (s, el) => { s.view.radius = Number(el.value); }, { source: 'view' });
+onInput('yawInput', (s, el) => { s.view.yaw = Number(el.value); }, { source: 'view' });
+onInput('pitchInput', (s, el) => { s.view.pitch = Number(el.value); }, { source: 'view' });
+onChange('edgesInput', (s, el) => { s.view.showEdges = el.checked; });
+onChange('layersInput', (s, el) => { s.view.layers = el.checked ? 'focus' : 'all'; });
+$('layerUpBtn').addEventListener('click', () => view.stepFocus(0, 0, 1));
+$('layerDownBtn').addEventListener('click', () => view.stepFocus(0, 0, -1));
+$('topViewBtn').addEventListener('click', () => store.update(s => {
+  // Toggle between looking straight down on the focused plane (oriented like the
+  // 2D Tonnetz) and the default angled view.
+  if (s.view.pitch >= 85) Object.assign(s.view, { yaw: -30, pitch: 25 });
+  else Object.assign(s.view, { yaw: 0, pitch: 89 });
+}, { source: 'view' }));
+onChange('unisonInput', (s, el) => { s.view.markUnison = el.checked; });
+onChange('soundInput', (s, el) => { s.audio.enabled = el.checked; });
+onChange('baseHzInput', (s, el) => { s.audio.baseHz = Number(el.value); });
+onChange('timbreSelect', (s, el) => { s.audio.timbre = el.value; });
+
+$('resetViewBtn').addEventListener('click', () => store.update(s => {
+  if (is3d()) Object.assign(s.view, { yaw: -30, pitch: 25, panX: 0, panY: 0, focus: [0, 0, 0] });
+  else Object.assign(s.view, { cx: 0, cy: 0, rotation: 0 });
+}, { source: 'view' }));
+$('undoBtn').addEventListener('click', () => store.undo());
+$('redoBtn').addEventListener('click', () => store.redo());
+$('zoomInBtn').addEventListener('click', () => view.zoomCentre(1.2));
+$('zoomOutBtn').addEventListener('click', () => view.zoomCentre(1 / 1.2));
+
+// ── chord dock ──
+const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
+const ANY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18L12 4z"/><path d="M7.5 12h9"/></svg>';
+const EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
+const SCALE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="7" r="2.2"/></svg>';
+const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+
+let dockKey = '';
+function renderDock() {
+  const s = store.get();
+  const scene = view.getScene();
+  const types = s.chords.types.filter(t => !scene?.resolvedChords.get(t.id)?.needs3d);
+  const counts = new Map();
+  for (const p of s.chords.placements) counts.set(p.typeId, (counts.get(p.typeId) || 0) + 1);
+  const key = JSON.stringify([ui.tool, s.progression.composing, s.chords.active, types.map(t => [t.id, t.name, t.color, scene?.resolvedChords.get(t.id)?.error || '']), [...counts]]);
+  if (key === dockKey) return;
+  dockKey = key;
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const chip = (tool, label, pressed, extra = '', title = '') =>
+    `<button type="button" class="chip${extra}" data-tool="${tool}" aria-pressed="${pressed}"${title ? ` title="${esc(title)}"` : ''}>${label}</button>`;
+  let html = chip('play', `${PLAY_ICON}Play`, ui.tool === 'play', '', 'Hear notes and placed chords · 0');
+  html += chip('scale', `${SCALE_ICON}Scale`, ui.tool === 'scale', '', 'Click notes to add or remove them from the scale · 1');
+  html += '<span class="sep"></span>';
+  html += chip('any', `${ANY_ICON}Any`, ui.tool === 'chord' && (s.chords.active === 'any' || !types.some(t => t.id === s.chords.active)), '', 'Place the shape you click inside · 2');
+  for (const t of types) {
+    const err = scene?.resolvedChords.get(t.id)?.error;
+    const c = counts.get(t.id) || 0;
+    const on = ui.tool === 'chord' && s.chords.active === t.id;
+    html += chip(t.id, `<span class="swatch" style="background:${esc(t.color)}"></span>${esc(t.name)}${c ? `<span class="count">${c}</span>` : ''}`, on, err ? ' is-broken' : '', err || '');
+    if (on) html += `<button type="button" class="chip edit" data-edit="${t.id}" title="Edit ${esc(t.name)}" aria-label="Edit ${esc(t.name)}">${EDIT_ICON}</button>`;
+  }
+  html += `<button type="button" class="chip" data-edit="new" title="New chord" aria-label="New chord">+</button>`;
+  if (s.chords.placements.length) {
+    html += `<span class="sep"></span><button type="button" class="chip" id="clearAllChip" title="Remove all placed chords" aria-label="Remove all placed chords">${TRASH_ICON}</button>`;
+  }
+  $('dock').classList.toggle('composing', s.progression.composing);
+  $('dock').innerHTML = html;
+  const dock = $('dock');
+  dock.classList.toggle('is-overflowing', dock.scrollWidth > dock.clientWidth + 2);
+  dock.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+window.addEventListener('resize', () => { const d = $('dock'); d.classList.toggle('is-overflowing', d.scrollWidth > d.clientWidth + 2); });
+
+$('dock').addEventListener('click', e => {
+  const edit = e.target.closest('[data-edit]');
+  if (edit) {
+    const target = edit.dataset.edit;
+    const reopen = !(ui.pop === 'chordPop' && ui.chordEdit === target);
+    closePop();
+    if (reopen) { ui.chordEdit = target; openPop('chordPop', edit); }
+    return;
+  }
+  if (e.target.closest('#clearAllChip')) {
+    const n = store.get().chords.placements.length;
+    store.update(s => { s.chords.placements = []; });
+    undoToast(`Removed ${n} chord${n === 1 ? '' : 's'}`);
+    return;
+  }
+  const chip = e.target.closest('[data-tool]');
+  if (!chip) return;
+  const tool = chip.dataset.tool;
+  if (ui.pop === 'chordPop') closePop();
+  if (tool === 'play' || tool === 'scale') {
+    ui.tool = tool;
+    if (store.get().progression.composing) store.update(s => { s.progression.composing = false; });
+    renderDock();
+    updateGhost();
+    return;
+  }
+  ui.tool = 'chord';
+  if (store.get().chords.active === tool) { dockKey = ''; renderDock(); return; }
+  store.update(s => { s.chords.active = tool; });
+});
+$('dock').addEventListener('contextmenu', e => {
+  const chip = e.target.closest('[data-tool]');
+  if (!chip || ['play', 'scale', 'any'].includes(chip.dataset.tool)) return;
+  e.preventDefault();
+  ui.tool = 'chord';
+  store.update(s => { s.chords.active = chip.dataset.tool; });
+  requestAnimationFrame(() => { const ed = $('dock').querySelector(`[data-edit="${chip.dataset.tool}"]`); if (ed) ed.click(); });
+});
+
+// ── chord editor ──
+function editedType() {
+  return store.get().chords.types.find(t => t.id === ui.chordEdit) || null;
+}
+function renderChordPop() {
+  const isNew = ui.chordEdit === 'new';
+  const t = editedType();
+  if (!isNew && !t) { closePop(); return; }
+  const scene = view.getScene();
+  $('chordPop').querySelector('.pop-head b').textContent = isNew ? 'New chord' : t.name;
+  $('chordAddActions').hidden = !isNew;
+  $('chordEditActions').hidden = isNew;
+  $('chordRepeatRow').hidden = isNew;
+  $('chordPitches').hidden = !isNew && !!t.shape;
+  $('chordQuick').hidden = !isNew;
+  if (isNew) {
+    if (!$('chordColor').dataset.touched) $('chordColor').value = CHORD_PALETTE[(store.get().chords.types.length + 2) % CHORD_PALETTE.length];
+    previewNewChord();
+    return;
+  }
+  setVal('chordColor', t.color);
+  setVal('chordName', t.name);
+  setVal('chordPitches', t.pitches);
+  setVal('chordRepeat', t.repeat);
+  const res = scene?.resolvedChords.get(t.id);
+  $('chordInfo').textContent = res?.error || (res?.pitchLabels || []).join(' · ');
+  $('chordInfo').classList.toggle('is-error', !!res?.error);
+  const count = store.get().chords.placements.filter(p => p.typeId === t.id).length;
+  $('chordClearBtn').textContent = count ? `Clear ${count}` : 'Clear';
+  $('chordClearBtn').disabled = !count;
+  $('chordDeleteBtn').hidden = !!t.shape;
+  $('chordFillBtn').disabled = !scene?.scale.keys || !!res?.error;
+  $('chordFillBtn').title = scene?.scale.keys ? 'Place this chord on every root where it fits the scale' : 'Choose a scale first';
+}
+const updateEdited = (fn, group) => { const id = ui.chordEdit; if (id && id !== 'new') store.update(s => { const t = s.chords.types.find(x => x.id === id); if (t) fn(t); }, { group }); };
+$('chordColor').addEventListener('input', e => { e.target.dataset.touched = '1'; updateEdited(t => { t.color = e.target.value; }, 'chordColor'); });
+$('chordName').addEventListener('change', e => updateEdited(t => { t.name = e.target.value.trim() || t.name; }));
+$('chordPitches').addEventListener('change', e => updateEdited(t => { t.pitches = e.target.value; }));
+$('chordRepeat').addEventListener('change', e => updateEdited(t => { t.repeat = e.target.checked; }));
+$('chordClearBtn').addEventListener('click', () => {
+  const id = ui.chordEdit;
+  store.update(s => { s.chords.placements = s.chords.placements.filter(p => p.typeId !== id); });
+});
+$('chordDeleteBtn').addEventListener('click', () => {
+  const id = ui.chordEdit;
+  const name = editedType()?.name || 'Chord';
+  closePop();
+  undoToast(`Deleted ${name}`);
+  store.update(s => {
+    s.chords.types = s.chords.types.filter(t => t.id !== id);
+    s.chords.placements = s.chords.placements.filter(p => p.typeId !== id);
+    if (s.chords.active === id) s.chords.active = 'any';
+  });
+});
+$('chordFillBtn').addEventListener('click', () => {
+  const scene = view.getScene();
+  const b = getBundle();
+  const type = editedType();
+  if (!type || !scene?.scale.keys) return;
+  // One placement per pitch class, drawn everywhere with Repeat, so the pattern follows panning.
+  const roots = rootsInScale({ ...type, repeat: true }, scene.resolvedChords.get(type.id), scene.nodes, scene.scale.keys, b.tuning, b.gens);
+  store.update(st => {
+    st.chords.types.find(t => t.id === type.id).repeat = true;
+    const keyOf = r => b.tuning.key(b.tuning.pitchAt(r, b.gens));
+    const existing = new Set(st.chords.placements.filter(p => p.typeId === type.id).map(p => keyOf(p.root)));
+    for (const r of roots) if (!existing.has(keyOf(r))) st.chords.placements.push({ typeId: type.id, root: r });
+  });
+  toast(roots.length ? `${type.name} × ${roots.length}` : `${type.name} does not fit this scale`);
+});
+// Live check of the pitches being typed: what they resolve to here, or why not.
+function previewNewChord() {
+  if (ui.chordEdit !== 'new') return;
+  const scene = view.getScene();
+  const text = $('chordPitches').value.trim();
+  const info = $('chordInfo');
+  let ok = false;
+  if (!text || !scene) {
+    info.textContent = '';
+    info.classList.remove('is-error');
+  } else {
+    const b = getBundle();
+    const res = resolveChordTypes([{ id: 'tmp', name: '', shape: '', pitches: text }], b.tuning, b.gens, scene.projector.toLayout, scene.dims).get('tmp');
+    ok = !res.error;
+    info.textContent = res.error || res.pitchLabels.join(' · ');
+    info.classList.toggle('is-error', !!res.error);
+  }
+  $('chordAddBtn').disabled = !ok;
+}
+$('chordPitches').addEventListener('input', previewNewChord);
+$('chordQuick').addEventListener('click', e => {
+  const b = e.target.closest('[data-pitches]');
+  if (!b) return;
+  $('chordPitches').value = b.dataset.pitches;
+  $('chordName').value = b.dataset.name;
+  previewNewChord();
+  $('chordPitches').focus();
+});
+function addChord() {
+  const pitches = $('chordPitches').value.trim();
+  if (!pitches || $('chordAddBtn').disabled) { $('chordPitches').focus(); return; }
+  const s = store.get();
+  let n = 1;
+  while (s.chords.types.some(t => t.id === `c${n}`)) n++;
+  const id = `c${n}`;
+  store.update(st => {
+    st.chords.types.push({ id, name: $('chordName').value.trim() || pitches, shape: '', pitches, color: $('chordColor').value, repeat: false });
+    st.chords.active = id;
+  });
+  ui.tool = 'chord';
+  $('chordName').value = '';
+  $('chordPitches').value = '';
+  delete $('chordColor').dataset.touched;
+  closePop();
+}
+$('chordAddBtn').addEventListener('click', addChord);
+$('chordPitches').addEventListener('keydown', e => { if (e.key === 'Enter' && ui.chordEdit === 'new') addChord(); });
+
+// ── scale and commas ──
+bindSeg('source', src => {
+  if (src === 'mos' && store.get().tuning.domain === 'ji') return;
+  store.update(s => { s.scale.source = src; });
+});
+bindSeg('display', d => store.update(s => { s.scale.display = d; }));
+onInput('scaleDegreesInput', (s, el) => { s.scale.degrees = el.value; });
+onInput('mosGeneratorInput', (s, el) => { s.scale.mosGenerator = el.value; });
+onChange('mosSizeSelect', (s, el) => { s.scale.mosSize = Number(el.value); s.scale.mosRotation = 0; });
+onChange('mosRotationSelect', (s, el) => { s.scale.mosRotation = Number(el.value); });
+$('oddLimitInput').addEventListener('input', e => {
+  const n = Number(e.target.value);
+  if (Number.isInteger(n) && n >= 1) store.update(s => { s.scale.oddLimit = n; });
+});
+onChange('commaEnabled', (s, el) => { s.commas.enabled = el.checked; });
+onInput('commaMin', (s, el) => { s.commas.min = Number(el.value); });
+onInput('commaMax', (s, el) => { s.commas.max = Number(el.value); });
+onChange('commaInverse', (s, el) => { s.commas.inverse = el.checked; });
+onChange('commaHide', (s, el) => { s.commas.hideOthers = el.checked; });
+$('commaList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-coords]');
+  if (!btn) return;
+  const c = btn.dataset.coords.split(',').map(Number);
+  ui.selected = coordId(c);
+  playCoords([[0, 0, 0], c]);
+  updateReadout();
+});
+
+function renderScaleResult() {
+  const scene = view.getScene();
+  if (!scene) return;
+  const s = store.get();
+  const r = scene.scale;
+  $('scaleSummary').textContent = s.scale.source === 'none' ? '' : (r.error || r.summary);
+  $('scaleSummary').classList.toggle('is-error', !!r.error);
+  const list = $('commaList');
+  if (!s.commas.enabled) { list.innerHTML = ''; return; }
+  const items = listCommas(scene.nodes, scene.tuning, scene.axes);
+  list.innerHTML = items.length
+    ? items.map(x => `<li><button type="button" data-coords="${x.coords.join(',')}">${x.ratio.toFractionString()}<span>${x.sizeLabel}</span></button></li>`).join('')
+    : '<li class="empty">None in view</li>';
+}
+
+// ── export and share ──
+$('paperSelect').innerHTML = Object.entries(PAPER_SIZES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+onChange('paperSelect', (s, el) => { s.export.paper = el.value; });
+onChange('orientationSelect', (s, el) => { s.export.orientation = el.value; });
+onChange('dpiSelect', (s, el) => { s.export.dpi = Number(el.value); });
+onChange('exportLight', (s, el) => { s.export.light = el.checked; });
+onChange('exportTransparent', (s, el) => { s.export.transparent = el.checked; });
+onChange('exportCaption', (s, el) => { s.export.caption = el.checked; });
+
+async function doExport(kind, btn) {
+  const s = store.get();
+  const b = getBundle();
+  const screen = view.size();
+  btn.disabled = true;
+  try {
+    await document.fonts?.ready;
+    if (kind === 'png') {
+      const { blob, out } = await renderPngBlob(s, b, screen);
+      await download(blob, `${fileStem(b)}.png`);
+      toast(`PNG · ${out.w} × ${out.h}`);
+    } else if (kind === 'svg') {
+      await download(new Blob([renderSvgText(s, b, screen)], { type: 'image/svg+xml' }), `${fileStem(b)}.svg`);
+      toast('SVG saved');
+    } else {
+      await download(await renderPdfBlob(s, b, screen), `${fileStem(b)}.pdf`);
+      toast(`PDF · ${PAPER_SIZES[s.export.paper].label}`);
+    }
+  } catch (err) {
+    toast(err.message || 'Export failed');
+  } finally {
+    btn.disabled = false;
+  }
+}
+for (const kind of ['png', 'svg', 'pdf']) $(`${kind}Btn`).addEventListener('click', e => doExport(kind, e.currentTarget));
+
+$('copyLinkBtn').addEventListener('click', async () => {
+  const hash = await encodeStateToHash(store.get());
+  const url = new URL(location.href);
+  url.hash = hash;
+  // Link to this snapshot, without stale launch parameters overriding it.
+  url.search = '';
+  try { history.replaceState(null, '', url.toString()); } catch { /* sandboxed */ }
+  try {
+    await navigator.clipboard.writeText(url.toString());
+    $('linkOut').hidden = true;
+    toast('Link copied');
+  } catch {
+    // Clipboard refused: show the link selected, ready to copy by hand.
+    const out = $('linkOut');
+    out.value = url.toString();
+    out.hidden = false;
+    out.focus();
+    out.select();
+  }
+});
+$('saveJsonBtn').addEventListener('click', async () => {
+  const b = getBundle();
+  const g = getGeometry(store.get().view.geometry);
+  try {
+    await download(new Blob([JSON.stringify(createPresetDocument(store.get(), captionFor(b, g.axisNames, g.dims)), null, 2)], { type: 'application/json' }), `${fileStem(b)}.json`);
+  } catch (err) {
+    toast(err.message);
+  }
+});
+$('openJsonBtn').addEventListener('click', () => $('openJsonInput').click());
+$('openJsonInput').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    store.replace(parsePresetDocument(await file.text()));
+    closePop();
+    undoToast(`Opened ${file.name}`);
+  } catch (err) {
+    toast(err.message);
+  }
+});
+$('resetAllBtn').addEventListener('click', () => {
+  try { history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed */ }
+  ui.selected = null;
+  ui.tool = 'chord';
+  closePop();
+  store.replace(defaultState());
+  undoToast('Reset');
+});
+
+// ── syncing controls from state ──
+function syncViewControls() {
+  const v = store.get().view;
+  const three = is3d();
+  const zoom = Math.round(three ? v.spacing3d : v.spacing);
+  const yawDeg = ((Math.round(v.yaw) + 540) % 360) - 180;
+  $('spacingVal').textContent = zoom;
+  $('nodeSizeVal').textContent = v.nodeSize.toFixed(2);
+  $('rotationVal').textContent = `${Math.round(v.rotation)}°`;
+  $('radiusVal').textContent = `${2 * v.radius + 1}³`;
+  $('yawVal').textContent = `${yawDeg}°`;
+  $('pitchVal').textContent = `${Math.round(v.pitch)}°`;
+  setVal('spacingInput', Math.round(three ? v.spacing3d : v.spacing));
+  setVal('nodeSizeInput', v.nodeSize);
+  setVal('rotationInput', v.rotation);
+  setVal('radiusInput', v.radius);
+  setVal('yawInput', ((Math.round(v.yaw) + 540) % 360) - 180);
+  setVal('pitchInput', Math.round(v.pitch));
+  $('planeTools').hidden = !three;
+  const k = v.focus[2];
+  $('planeVal').textContent = `${getGeometry(v.geometry).axisNames[2]}${k > 0 ? '+' : ''}${k}`;
+  $('topViewBtn').setAttribute('aria-pressed', String(v.pitch >= 85));
+}
+
+function axisSuffix(b, a) {
+  if (b.tuning.domain === 'ji') return `${Math.round(b.tuning.cents(b.tuning.resolveInterval(a.value.toFractionString())))}¢`;
+  if (b.tuning.domain === 'edo') return String(mod(a.value, b.tuning.edo));
+  return b.tuning.axisCaption({ value: a.value, text: '', ratio: null });
+}
+
+function syncAll() {
+  const s = store.get();
+  const b = getBundle();
+  const geo = getGeometry(s.view.geometry);
+  const three = geo.dims === 3;
+  const d = s.tuning.domain;
+
+  // Bar
+  $('tuningName').textContent = d === 'ji' ? 'Just intonation' : d === 'edo' ? 'EDO' : b.tuning.name;
+  $('tuningName').classList.toggle('ji-name', d === 'ji');
+  $('edoInput').hidden = d !== 'edo';
+  setVal('edoInput', s.tuning.edo);
+  $('temperamentRow').hidden = d !== 'temperament';
+  setVal('temperamentSelect', s.tuning.temperament);
+  for (const k of [0, 1, 2]) {
+    const a = b.axes[k];
+    setVal(`axis${k}`, s.tuning.axes[k]);
+    $(`axis${k}Wrap`).classList.toggle('is-error', !!a.error);
+    $(`axis${k}Wrap`).title = a.error || b.tuning.describeAxis(a.value);
+    $(`axis${k}Val`).textContent = a.error ? '!' : axisSuffix(b, a);
+  }
+  $('axis2Wrap').hidden = !three;
+  $('axes').classList.toggle('three', three);
+  document.querySelectorAll('[data-axis-name]').forEach(el => {
+    const arrow = geo.axisNames[Number(el.dataset.axisName)];
+    el.textContent = arrow === '↗' ? '→' : arrow;
+    el.classList.toggle('rise', arrow === '↗');
+  });
+  $('derivedChip').hidden = geo.id !== 'triangular';
+  if (geo.id === 'triangular') {
+    const dv = b.tuning.subAxis(b.gens[0], b.gens[1]);
+    $('derivedVal').textContent = b.tuning.axisCaption({ value: dv, text: '', ratio: null }).replace(/\\\d+$/, '');
+    $('derivedChip').title = b.tuning.describeAxis(dv);
+  }
+  syncSeg('geometry', s.view.geometry);
+  $('scaleDot').hidden = s.scale.source === 'none' && !s.commas.enabled;
+
+  // Tuning popover
+  markCurrentPreset();
+  filterPresets();
+  syncSeg('domain', d);
+  $('tuningRows').hidden = d !== 'temperament';
+  $('tuningPop').classList.toggle('bare', d !== 'temperament');
+  $('generatorRow').hidden = d !== 'temperament';
+  $('temperamentInfo').hidden = d !== 'temperament';
+  $('equaveRow').hidden = d === 'temperament';
+  setVal('equaveInput', s.tuning.equave);
+  if (d === 'temperament') {
+    const t = getTemperament(s.tuning.temperament);
+    setVal('generatorInput', s.tuning.generator ?? '');
+    $('generatorInput').placeholder = t.generator.toFixed(4);
+    $('temperamentInfo').textContent = `${b.tuning.info} · ${b.tuning.periodCents.toFixed(2)}¢ period · ${b.tuning.generatorCents.toFixed(4)}¢ ${s.tuning.generator === null ? `(${t.tuning})` : '(custom)'}`;
+  }
+
+  // View popover
+  syncSeg('nodestyle', s.view.nodeStyle);
+  const fmts = LABEL_FORMATS[d];
+  const ls = $('labelSelect');
+  const want = fmts.map(f => f.id).join(',');
+  if (ls.dataset.formats !== want) {
+    ls.innerHTML = fmts.map(f => `<option value="${f.id}">${f.label}</option>`).join('');
+    ls.dataset.formats = want;
+  }
+  ls.value = s.view.labels[d];
+  $('rotationRow').hidden = three;
+  document.querySelectorAll('[data-3d]').forEach(el => { el.hidden = !three; });
+  document.querySelectorAll('[data-2d]').forEach(el => { el.hidden = three; });
+  syncViewControls();
+  setVal('edgesInput', s.view.showEdges);
+  setVal('layersInput', s.view.layers === 'focus');
+  setVal('unisonInput', s.view.markUnison);
+  setVal('soundInput', s.audio.enabled);
+  setVal('baseHzInput', s.audio.baseHz);
+  setVal('timbreSelect', s.audio.timbre);
+
+  // Scale popover
+  syncSeg('source', s.scale.source);
+  document.querySelector('[data-source="mos"]').disabled = d === 'ji';
+  document.querySelectorAll('[data-src]').forEach(el => { el.hidden = el.dataset.src !== s.scale.source; });
+  $('displaySeg').hidden = s.scale.source === 'none';
+  $('scaleRows').hidden = s.scale.source === 'none';
+  setVal('scaleDegreesInput', s.scale.degrees);
+  $('scaleDegreesInput').placeholder = d === 'ji' ? '1/1 9/8 5/4 4/3 3/2 5/3 15/8' : d === 'edo' ? '0 2 4 5 7 9 11' : '1/1 9/8 5/4 4/3 3/2 5/3 15/8';
+  setVal('mosGeneratorInput', s.scale.mosGenerator);
+  $('mosGeneratorInput').placeholder = s.tuning.axes[0] || '3/2';
+  $('mosGeneratorRow').hidden = s.scale.source !== 'mos' || d === 'temperament';
+  setVal('oddLimitInput', s.scale.oddLimit);
+  syncSeg('display', s.scale.display);
+  if (s.scale.source === 'mos' && d !== 'ji') {
+    const { options } = mosOptions(b.tuning, s.scale.mosGenerator || s.tuning.axes[0] || '3/2');
+    $('mosSizeSelect').innerHTML = options.map(o => `<option value="${o.size}">${o.size} · ${o.label}</option>`).join('');
+    const pick = options.find(o => o.size === s.scale.mosSize)
+      || (d === 'temperament' ? options.find(o => o.size >= 5 && o.size <= 9) : options.find(o => o.size === 7)) || options[0];
+    if (pick) $('mosSizeSelect').value = String(pick.size);
+    const modes = pick ? (pick.perPeriod ?? pick.size) : 1;
+    $('mosRotationSelect').innerHTML = Array.from({ length: modes }, (_, k) => `<option value="${k}">${k + 1}</option>`).join('');
+    $('mosRotationSelect').value = String(s.scale.mosRotation % modes);
+  }
+  $('commaEnabledLabel').textContent = d === 'ji' ? 'Find commas' : 'Vanishing commas';
+  $('commaRange').hidden = d !== 'ji';
+  $('commaInverseRow').hidden = d !== 'ji';
+  setVal('commaEnabled', s.commas.enabled);
+  setVal('commaMin', s.commas.min);
+  setVal('commaMax', s.commas.max);
+  setVal('commaInverse', s.commas.inverse);
+  setVal('commaHide', s.commas.hideOthers);
+
+  // Export popover
+  setVal('paperSelect', s.export.paper);
+  setVal('orientationSelect', s.export.orientation);
+  $('orientationSelect').disabled = s.export.paper === 'Screen' || s.export.paper === 'Square';
+  setVal('dpiSelect', String(s.export.dpi));
+  setVal('exportLight', s.export.light);
+  setVal('exportTransparent', s.export.transparent);
+  setVal('exportCaption', s.export.caption);
+
+  if (ui.pop === 'scalePop') renderScaleResult();
+  if (ui.pop === 'chordPop') renderChordPop();
+  if (ui.pop === 'exportPop') drawExportPreview($('exportPreview'), s, b, view.size());
+  renderDock();
+  progression.render();
+  updateReadout();
+}
+
+// ── theme ──
+const themeBtn = $('themeToggle');
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+const effectiveTheme = () => {
+  const t = document.documentElement.getAttribute('data-theme');
+  return t === 'light' || t === 'dark' ? t : (darkQuery.matches ? 'dark' : 'light');
+};
+function syncThemeButton() {
+  const dark = effectiveTheme() === 'dark';
+  themeBtn.classList.toggle('is-dark', dark);
+  themeBtn.setAttribute('aria-pressed', String(dark));
+  const label = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  themeBtn.setAttribute('aria-label', label);
+  themeBtn.title = label;
+  view.refreshPalette();
+}
+themeBtn.addEventListener('click', () => {
+  const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('theme', next); } catch { /* storage blocked */ }
+});
+new MutationObserver(syncThemeButton).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+darkQuery.addEventListener('change', syncThemeButton);
+
+// ── embedding in lessons ──
+if (embed) {
+  document.documentElement.classList.add('is-embed');
+  if (window.parent !== window) {
+    window.addEventListener('message', e => {
+      if (e.origin !== location.origin) return;
+      if (e.data?.type === 'lesson-theme' && (e.data.theme === 'light' || e.data.theme === 'dark')) {
+        document.documentElement.setAttribute('data-theme', e.data.theme);
+      }
+    });
+    window.parent.postMessage({ type: 'lesson-lab-ready' }, location.origin);
+  }
+}
+
+// ── start ──
+syncThemeButton();
+syncAll();
+document.fonts?.ready.then(() => view.refreshPalette());
+window.addEventListener('hashchange', async () => {
+  const decoded = await decodeStateFromHash(location.hash);
+  if (decoded) store.replace(decoded.state);
+  else if (/^#[sj]=/.test(location.hash)) toast('That link could not be opened');
+});
