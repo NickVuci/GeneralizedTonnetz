@@ -159,7 +159,13 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    const progression = createProgression({
+        intervals: () => renderingController.getCurrentIntervalParams(),
+        redraw: () => drawTonnetz(),
+        save: () => saveStateToStorage()
+    });
     const renderingController = createTonnetzRenderingController({
+        progression,
         canvas,
         ctx,
         canvasSizeSelect,
@@ -189,7 +195,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const DEFAULT_COLORS = renderingController.DEFAULT_COLORS;
     const handleCanvasSizeChange = renderingController.handleCanvasSizeChange;
     let drawTonnetz = renderingController.drawTonnetz;
-    const onIntervalParamsChange = renderingController.onIntervalParamsChange;
+    function onIntervalParamsChange() {
+        renderingController.onIntervalParamsChange();
+        progression.render();
+        saveStateToStorage();
+    }
     const onCanvasClick = renderingController.onCanvasClick;
     const getLastOffscreenCanvas = renderingController.getLastOffscreenCanvas;
 
@@ -215,6 +225,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const persistenceController = createTonnetzPersistenceController({
+        progression,
         canvas,
         controlsBackdrop,
         controlsContent,
@@ -356,26 +367,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }, true);
     canvas.addEventListener('click', onCanvasClick);
 
-    let touchStartX = 0;
-    let touchStartY = 0;
-    canvas.addEventListener('touchstart', function (evt) {
-        if (evt.touches.length === 1) {
-            touchStartX = evt.touches[0].clientX;
-            touchStartY = evt.touches[0].clientY;
-        }
-    }, { passive: true });
-    canvas.addEventListener('touchend', function (evt) {
-        if (evt.changedTouches.length === 1) {
-            const touch = evt.changedTouches[0];
-            const dx = touch.clientX - touchStartX;
-            const dy = touch.clientY - touchStartY;
-            if (Math.hypot(dx, dy) < 10) {
-                evt.preventDefault();
-                onCanvasClick({ clientX: touch.clientX, clientY: touch.clientY });
-            }
-        }
-    }, { passive: false });
-
     toggleControlsBtn?.addEventListener('click', toggleControls);
     toggleSidebarBtn?.addEventListener('click', toggleSidebar);
     themeToggleBtn?.addEventListener('click', toggleTheme);
@@ -383,5 +374,9 @@ document.addEventListener('DOMContentLoaded', function () {
     initializeTheme();
     syncDirectionalAxes();
     initializePersistence();
+    if (new URLSearchParams(location.search).get('mode') === 'progression') {
+        document.getElementById('seq-compose').click();
+    }
+    progression.render();
     syncAxisArrowColors();
 });

@@ -1,5 +1,6 @@
 function createTonnetzPersistenceController(options) {
     const {
+        progression,
         canvas,
         controlsBackdrop,
         controlsContent,
@@ -193,6 +194,7 @@ function createTonnetzPersistenceController(options) {
             scaleDots: !!scaleDotsInput?.checked,
             scaleDotColor: scaleDotColorInput?.value || '#000000',
             scaleDotSize: scaleDotSizeInput?.value || '6',
+            progression: progression?.snapshot(),
             overlayAnchors: getOverlayAnchorsSnapshot(),
             overlayColors: getOverlayColorsSnapshot(),
             overlayRepeatAll: getOverlayRepeatAllSnapshot(),
@@ -247,6 +249,7 @@ function createTonnetzPersistenceController(options) {
             if (scaleDotColorInput) scaleDotColorInput.value = state.scaleDotColor || '#000000';
             if (scaleDotSizeInput) scaleDotSizeInput.value = state.scaleDotSize || '6';
 
+            progression?.restore(state.progression);
             setOverlayAnchors(migrateOverlayAnchors(state));
             setOverlayColors(migrateOverlayColors(state));
             setOverlayRepeatAll(migrateOverlayRepeatAll(state));
