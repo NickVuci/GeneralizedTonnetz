@@ -5,7 +5,7 @@
 // 2D fills the screen with the k = 0 plane. 3D builds a block of
 // coordinates −radius … radius on all three axes and projects it.
 
-import { createProjector, convexHull, coordId } from './geometry.js';
+import { createProjector, convexHull, coordId } from './geometry.js?v=1.1.0';
 import { resolveChordTypes, expandPlacements } from '../overlays/chords.js';
 import { resolveScale, commaTest } from '../overlays/scale.js';
 
@@ -27,6 +27,7 @@ export function buildScene(state, bundle, view) {
   let truncated = false;
 
   function addNode(c) {
+    if (dims === 3 && state.view.layers === 'solo' && c[2] !== proj.focus[2]) return;
     const s = proj.project(c);
     if (dims === 2 && (s.x < -margin || s.y < -margin || s.x > view.width + margin || s.y > view.height + margin)) return;
     const pitch = tuning.pitchAt(c, gens);

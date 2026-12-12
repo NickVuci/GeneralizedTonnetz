@@ -7,10 +7,10 @@
 // dragging a colour) collapse into one step. Undo keeps the current camera
 // (pan, zoom, rotation, turn, tilt and 3D focus) so it never jumps the view.
 
-import { sanitizeState } from '../state/schema.js';
-import { saveStoredState } from '../state/share.js';
+import { sanitizeState } from '../state/schema.js?v=1.1.0';
+import { saveStoredState } from '../state/share.js?v=1.1.0';
 
-const CAMERA_KEYS = ['cx', 'cy', 'spacing', 'spacing3d', 'rotation', 'yaw', 'pitch', 'panX', 'panY', 'focus'];
+const CAMERA_KEYS = ['cx', 'cy', 'spacing', 'spacing3d', 'planeGap', 'layers', 'rotation', 'yaw', 'pitch', 'panX', 'panY', 'focus'];
 const HISTORY_LIMIT = 100;
 const GROUP_MS = 1500;
 

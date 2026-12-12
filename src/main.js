@@ -3,18 +3,19 @@
 // at the bottom of the lattice, and popovers for tuning, scale, view, export
 // and chord editing.
 
-import { createProgression } from './ui/progression.js';
-import { createStore } from './ui/store.js';
-import { createLatticeView } from './ui/latticeView.js?v=1.0.1';
+import { createBuilder } from './ui/builder.js';
+import { createProgression } from './ui/progression.js?v=1.1.0';
+import { createStore } from './ui/store.js?v=1.1.0';
+import { createLatticeView } from './ui/latticeView.js?v=1.1.0';
 import {
   exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview, drawViewPreview,
-} from './ui/exporter.js?v=1.0.1';
+} from './ui/exporter.js?v=1.1.0';
 import { createTuning, LABEL_FORMATS } from './tuning/tuning.js';
-import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js';
+import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js?v=1.1.0';
 import {
   encodeStateToHash, decodeStateFromHash, loadStoredState,
   createPresetDocument, parsePresetDocument, loadSavedSetups, saveSavedSetups,
-} from './state/share.js';
+} from './state/share.js?v=1.1.0';
 import { BUILTIN_SHAPES, CHORD_PALETTE, togglePlacement, rootsInScale, findPlacementIndex, resolveChordTypes } from './overlays/chords.js';
 import { mosOptions, listCommas } from './overlays/scale.js';
 import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
@@ -122,7 +123,10 @@ function getBundle() {
 const is3d = () => getGeometry(store.get().view.geometry).dims === 3;
 
 // ── lattice ──
+let panMode = false;
 const view = createLatticeView({
+  panMode: () => panMode,
+  building: () => !!builder.current(),
   canvas: $('lattice'),
   getState: store.get,
   getBundle,
@@ -133,7 +137,12 @@ const view = createLatticeView({
   getOverlayOptions: (scene, screen) => {
     afterRender(scene);
     const opts = { selected: ui.selected, sounding: ui.sounding, ghost: ui.ghost, hovered: ui.hover?.id || null };
-    if (store.get().progression.composing && progression.current()) {
+    const draft = builder.current();
+    if (draft) {
+      opts.draft = { coords: draft.coords.map(c => [...c]), bass: draft.bass, active: builder.active() };
+      opts.selected = null;
+      opts.ghost = null;
+    } else if (store.get().progression.composing && progression.current()) {
       const step = progression.current();
       opts.sounding = new Set([...ui.sounding, ...step.coords.map(coordId)]);
       opts.selected = coordId(step.coords[step.bass]);
@@ -151,7 +160,23 @@ const progression = createProgression({
   activate: () => { closePop(); ui.tool = 'chord'; },
 });
 
+const builder = createBuilder({ store, view, progression, getBundle, toast, clearHover() {
+  closePop();
+  ui.pointer = ui.hover = ui.ghost = ui.selected = null;
+  ui.sounding = new Set();
+  updateReadout();
+} });
+let geometry = store.get().view.geometry;
 store.subscribe((state, meta) => {
+  if (geometry !== state.view.geometry || meta.replaced || meta.history) {
+    builder.close();
+    panMode = false;
+    geometry = state.view.geometry;
+  }
+  if (builder.current()) {
+    builder.resetHits();
+    if (meta.source !== 'view') builder.render();
+  }
   if (state.progression.composing) ui.tool = 'chord';
   view.requestRender();
   $('undoBtn').disabled = !store.canUndo();
@@ -213,7 +238,9 @@ function clickTarget(px, py) {
   }
   const usable = s.chords.types.filter(t => !scene.resolvedChords.get(t.id)?.error).map(t => t.id);
   const ids = any ? usable : usable.filter(id => id === s.chords.active);
-  let hit = view.chordAt(px, py, ids);
+  // In 3D a tap on a node explicitly sets the root, even inside a nearer face.
+  const root = scene.dims === 3 && !any && ids.length && view.nodeAt(px, py, 1);
+  let hit = root ? { typeId: ids[0], root: root.c } : view.chordAt(px, py, ids);
   if (!hit && !any && ids.length) {
     const n = view.nodeAt(px, py, 2.2);
     if (n) hit = { typeId: ids[0], root: n.c };
@@ -230,6 +257,7 @@ function clickTarget(px, py) {
 const addOffset = (root, o) => [root[0] + o[0], root[1] + o[1], (root[2] || 0) + (o[2] || 0)];
 
 function handleCanvasClick(px, py) {
+  if (builder.current()) return builder.pick(px, py);
   const t = clickTarget(px, py);
   const b = getBundle();
   if (!t) {
@@ -261,6 +289,7 @@ function queueGhost() {
   if (!ghostRaf) ghostRaf = requestAnimationFrame(() => { ghostRaf = 0; updateGhost(); });
 }
 function updateGhost() {
+  if (builder.current()) { $('lattice').style.cursor = ''; return; }
   const prev = ui.ghost;
   ui.ghost = null;
   const scene = view.getScene();
@@ -445,6 +474,7 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (ui.pop) closePop();
+    else if (builder.current()) builder.close();
     else if (ui.selected) { ui.selected = null; updateReadout(); view.requestRender(); }
     return;
   }
@@ -456,18 +486,19 @@ document.addEventListener('keydown', e => {
     if ((k === 'z' && e.shiftKey) || k === 'y') { if (store.redo()) e.preventDefault(); return; }
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key.toLowerCase() === 'b') { if (!e.repeat) $('build').click(); return; }
   if ((e.key === 'f' || e.key === 'F') && (ui.hover || ui.selected)) {
     // F: fly to the hovered (or selected) note
     const n = ui.hover || view.getScene()?.nodeIndex.get(ui.selected);
     if (n && is3d()) { view.focusOn(n.c); e.preventDefault(); }
     return;
   }
-  if (is3d() && (e.key === 'PageUp' || e.key === 'PageDown')) {
+  if (!e.defaultPrevented && is3d() && (e.key === 'PageUp' || e.key === 'PageDown')) {
     view.stepFocus(0, 0, e.key === 'PageUp' ? 1 : -1);
     e.preventDefault();
     return;
   }
-  if (/^[0-9]$/.test(e.key)) {
+  if (!builder.current() && /^[0-9]$/.test(e.key)) {
     const chips = [...$('dock').querySelectorAll('[data-tool]')];
     const chip = chips[e.key === '0' ? 0 : Number(e.key)];
     if (chip) { chip.click(); e.preventDefault(); }
@@ -618,7 +649,11 @@ onInput('radiusInput', (s, el) => { s.view.radius = Number(el.value); }, { sourc
 onInput('yawInput', (s, el) => { s.view.yaw = Number(el.value); }, { source: 'view' });
 onInput('pitchInput', (s, el) => { s.view.pitch = Number(el.value); }, { source: 'view' });
 onChange('edgesInput', (s, el) => { s.view.showEdges = el.checked; });
-onChange('layersInput', (s, el) => { s.view.layers = el.checked ? 'focus' : 'all'; });
+onInput('gapInput', (s, el) => { s.view.planeGap = Number(el.value); }, { source: 'view' });
+for (const button of document.querySelectorAll('[data-depth]')) {
+  button.onclick = () => store.update(s => { s.view.layers = button.dataset.depth; }, { source: 'view' });
+}
+$('panMode').onclick = () => { panMode = !panMode; syncViewControls(); };
 $('layerUpBtn').addEventListener('click', () => view.stepFocus(0, 0, 1));
 $('layerDownBtn').addEventListener('click', () => view.stepFocus(0, 0, -1));
 $('topViewBtn').addEventListener('click', () => store.update(s => {
@@ -999,6 +1034,11 @@ function syncViewControls() {
   setVal('yawInput', ((Math.round(v.yaw) + 540) % 360) - 180);
   setVal('pitchInput', Math.round(v.pitch));
   $('planeTools').hidden = !three;
+  for (const button of document.querySelectorAll('[data-depth]')) button.setAttribute('aria-pressed', String(v.layers === button.dataset.depth));
+  $('panMode').setAttribute('aria-pressed', String(panMode));
+  $('panMode').textContent = panMode ? 'Pan' : 'Orbit';
+  setVal('gapInput', v.planeGap);
+  $('gapVal').textContent = v.planeGap.toFixed(1) + '×';
   const k = v.focus[2];
   $('planeVal').textContent = `${getGeometry(v.geometry).axisNames[2]}${k > 0 ? '+' : ''}${k}`;
   $('topViewBtn').setAttribute('aria-pressed', String(v.pitch >= 85));
@@ -1079,7 +1119,7 @@ function syncAll() {
   document.querySelectorAll('[data-2d]').forEach(el => { el.hidden = three; });
   syncViewControls();
   setVal('edgesInput', s.view.showEdges);
-  setVal('layersInput', s.view.layers === 'focus');
+
   setVal('unisonInput', s.view.markUnison);
   setVal('soundInput', s.audio.enabled);
   setVal('baseHzInput', s.audio.baseHz);

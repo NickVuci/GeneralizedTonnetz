@@ -1,8 +1,8 @@
 // Current view reuses the visible canvas and vector paint operation.
 // Custom output projects the lattice into a separate print frame.
 
-import { buildScene } from '../lattice/scene.js';
-import { drawScene, paletteFromCss } from '../render/draw.js';
+import { buildScene } from '../lattice/scene.js?v=1.1.0';
+import { drawScene, paletteFromCss } from '../render/draw.js?v=1.1.0';
 import { canvasPainter, svgPainter } from '../render/painter.js';
 import { PAPER_SIZES } from '../state/schema.js';
 import { getGeometry } from '../lattice/geometry.js';
@@ -51,7 +51,7 @@ function exportView(state, frame, out, screen, dims) {
     // 3D pans in screen-plane units: move the pan so the frame centre becomes the image centre.
     const s = v.spacing3d;
     return {
-      width: out.w, height: out.h, spacing: s * k, yaw: v.yaw, pitch: v.pitch, radius: v.radius, focus: v.focus,
+      width: out.w, height: out.h, spacing: s * k, planeGap: v.planeGap, yaw: v.yaw, pitch: v.pitch, radius: v.radius, focus: v.focus,
       panX: v.panX - dxPx / s, panY: v.panY + dyPx / s,
     };
   }

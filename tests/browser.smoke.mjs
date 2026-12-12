@@ -360,6 +360,29 @@ try {
     await page.waitForTimeout(300);
     check((await stored(page)).progression.steps.length === 3, name + ' demo preserves working lattice');
 
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(base + '?geometry=tetrahedral&edo=22');
+    await page.click('#build');
+    await page.selectOption('#shapeSeed', 'otonal');
+    const root = await centre();
+    await page.mouse.click(root.x, root.y);
+    await page.click('#voices button:last-child');
+    await page.click('#makeBass');
+    await page.click('[data-move="1"]');
+    await page.click('#commitDraft');
+    await page.waitForSelector('#seqOpen[href]');
+    check(await steps.count() === 1 && await page.inputValue('#seqBass') === '3', name + ' builds a tetrad with a new bass');
+    const built = await page.getAttribute('#seqOpen', 'href');
+    await page.click('[data-depth="solo"]');
+    await page.click('#editStep');
+    await page.click('#removeVoice');
+    await page.click('#buildClose');
+    check(await page.getAttribute('#seqOpen', 'href') === built, name + ' cancelling a draft preserves the chord');
+    await page.click('#editStep');
+    await page.click('#removeVoice');
+    await page.click('#commitDraft');
+    check(await steps.count() === 1 && await page.getAttribute('#seqOpen', 'href') !== built, name + ' edits a chord in place');
+
     check(errors.length === 0, `${name}: console errors: ${errors.join(' | ')}`);
     await page.close();
   }
