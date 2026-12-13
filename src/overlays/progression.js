@@ -32,7 +32,7 @@ export function xenStudioLink(state, bundle, voices) {
   const payload = [2, kind, kind === 'hz' ? '2/1' : period, state.audio.baseHz, bpm, rows];
   const hash = '#tonnetz=' + encodeURIComponent(JSON.stringify(payload));
   if (hash.length > 65536) throw Error('Shorten the progression to fit a XenStudio link.');
-  return 'https://nickvuci.github.io/XenCore/workstation/?from=tonnetz-v2' + hash;
+  return 'https://nickvuci.github.io/XenStudio/?from=tonnetz-v2' + hash;
 }
 
 // Keep existing module consumers working across the product rename.
