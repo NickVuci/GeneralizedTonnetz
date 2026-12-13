@@ -99,8 +99,12 @@ try {
     };
 
     await page.goto(base, { waitUntil: 'load' });
-    await page.waitForFunction(() => document.getElementById('axis0Val').textContent === '7');
-    check((await page.textContent('#derivedVal')) === '3', `${name}: the derived ↘ axis shows 3`);
+    await page.waitForFunction(() => document.getElementById('axis0').value === '7\\12');
+    check(await page.inputValue('#axis1') === '4\\12' && await page.textContent('#derivedMain') === '3\\12',
+      `${name}: all axes show ED steps`);
+    check(await page.isVisible('#derivedChip') && await page.textContent('#axis0Val') === '≈ 3/2'
+      && await page.textContent('#axis1Val') === '≈ 5/4' && await page.textContent('#derivedVal') === '≈ 6/5',
+      `${name}: the fifth, major third and derived minor third show their 5-limit references`);
     check(await page.isHidden('#readout'), `${name}: no readout until a note is hovered or chosen`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-start.png` });
 
@@ -170,10 +174,11 @@ try {
     await page.click('[data-domain="ji"]');
     await close();
     await page.waitForFunction(() => document.getElementById('tuningName').textContent === 'Just intonation');
-    check((await page.inputValue('#axis0')) === '3/2', `${name}: switching to JI keeps 3/2`);
+    check(await page.inputValue('#axis0') === '3/2' && await page.inputValue('#axis1') === '5/4'
+      && await page.textContent('#derivedMain') === '6/5', `${name}: JI shows exact ratios on all three axes`);
     await page.fill('#axis1', '7/4');
     await page.waitForTimeout(100);
-    check((await page.textContent('#axis1Val')) === '969¢', `${name}: a JI axis shows its size`);
+    check((await page.textContent('#axis1Val')).startsWith('≈ '), `${name}: a higher-limit JI axis shows a 5-limit approximation`);
     await page.fill('#axis1', 'nonsense');
     await page.waitForTimeout(100);
     check(await page.locator('#axis1Wrap.is-error').count() === 1, `${name}: a bad axis is flagged`);
@@ -192,7 +197,8 @@ try {
     await page.click('[data-domain="temperament"]');
     await close();
     await page.waitForFunction(() => document.getElementById('tuningName').textContent === 'Meantone');
-    check((await page.textContent('#axis1Val')) === '+4g', `${name}: 5/4 is four generators in meantone`);
+    check(await page.inputValue('#axis1') === '+4g' && await page.textContent('#axis1Val') === '≈ 5/4',
+      `${name}: meantone shows the generator count and 5-limit reference`);
     await open('scalePop');
     await page.check('#commaEnabled');
     await page.waitForTimeout(300);
@@ -286,7 +292,7 @@ try {
     const legacy = Buffer.from(JSON.stringify({ version: 7, edo: 19, axisRight: 11, axisUpRight: 6, axisDownRight: 5, overlayAnchors: { up: [{ q: 1, r: 1 }], down: [] } })).toString('base64');
     await page.goto(`${base}#${legacy}`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.getElementById('edoInput').value === '19');
-    check((await page.textContent('#axis0Val')) === '11', `${name}: an old link restores its axes`);
+    check(await page.inputValue('#axis0') === '11\\19', `${name}: an old link restores its axes`);
 
     // Saved setups: save the current lattice, change it, reopen the saved one, delete it
     await open('tuningPop');
