@@ -4,7 +4,7 @@
 // and chord editing.
 
 import { createBuilder } from './ui/builder.js?v=1.2.0';
-import { createProgression } from './ui/progression.js?v=1.2.0';
+import { createProgression } from './ui/progression.js?v=1.2.1';
 import { createStore } from './ui/store.js?v=1.1.0';
 import { createLatticeView } from './ui/latticeView.js?v=1.1.0';
 import {
