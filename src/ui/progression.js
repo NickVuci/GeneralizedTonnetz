@@ -1,6 +1,6 @@
 import { suggestSteps } from '../overlays/ideas.js';
 import { MAX_STEPS, MAX_VOICES, validCoord } from '../state/schema.js';
-import { voiceStep, xenStudioLink } from '../overlays/progression.js';
+import { voiceStep, xenStudioLink } from '../overlays/progression.js?v=1.2.1';
 import { previewSequence, playFrequencies, stopAll } from '../audio/audio.js?v=1.2.0';
 
 export function createProgression({ store, view, getBundle, toast, undoToast, activate, redraw }) {
