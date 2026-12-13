@@ -22,8 +22,21 @@ import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
 import { getGeometry, coordId, pointInPolygon, polygonArea } from './lattice/geometry.js';
 import { playFrequencies } from './audio/audio.js?v=1.2.0';
 import { mod } from './math/mos.js';
+import { centsOf, formatCents, jiSetWithinOddLimit, OCTAVE, parseRatio, powRatio } from './math/xen.js';
 
 const $ = id => document.getElementById(id);
+const TONNETZ_BASIS = ['3/2', '5/4', '6/5'].map(parseRatio);
+
+function isFiveLimit(ratio) {
+  return [ratio.num, ratio.den].every(part => {
+    for (const prime of [2n, 3n, 5n]) {
+      while (part % prime === 0n) part /= prime;
+    }
+    return part === 1n;
+  });
+}
+
+const simpleFiveLimit = jiSetWithinOddLimit(15).filter(item => isFiveLimit(item.ratio));
 
 const PRESETS = [
   ['EDO', '12-EDO', '3/2 × 5/4', { domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] }],
@@ -540,6 +553,9 @@ $('edoInput').addEventListener('input', e => {
 });
 $('edoInput').addEventListener('blur', e => { e.target.value = store.get().tuning.edo; });
 for (const k of [0, 1, 2]) {
+  const field = $(`axis${k}`);
+  field.addEventListener('focus', () => { field.value = store.get().tuning.axes[k]; });
+  field.addEventListener('blur', () => { field.value = field.dataset.resolved ?? store.get().tuning.axes[k]; });
   onInput(`axis${k}`, (s, el) => { s.tuning.axes[k] = el.value; });
   // ↑/↓ step an axis by one step (EDO) or one generator (temperament).
   $(`axis${k}`).addEventListener('keydown', e => {
@@ -1045,10 +1061,34 @@ function syncViewControls() {
   $('topViewBtn').setAttribute('aria-pressed', String(v.pitch >= 85));
 }
 
-function axisSuffix(b, a) {
-  if (b.tuning.domain === 'ji') return `${Math.round(b.tuning.cents(b.tuning.resolveInterval(a.value.toFractionString())))}¢`;
-  if (b.tuning.domain === 'edo') return String(mod(a.value, b.tuning.edo));
-  return b.tuning.axisCaption({ value: a.value, text: '', ratio: null });
+function nearestSimpleFiveLimit(cents) {
+  const octave = Math.floor(cents / 1200);
+  const withinOctave = cents - 1200 * octave;
+  const closest = simpleFiveLimit.reduce((best, item) =>
+    Math.abs(item.cents - withinOctave) < Math.abs(best.cents - withinOctave) ? item : best);
+  // Extreme step counts can still show a reference pitch class without building a huge ratio.
+  return Math.abs(octave) <= 64 ? closest.ratio.mul(powRatio(OCTAVE, octave)) : closest.ratio;
+}
+
+function axisReading(tuning, value, sourceRatio, basisRatio) {
+  const temperament = tuning.domain === 'temperament';
+  const pitch = temperament ? tuning.pitchAt([1], [value]) : value;
+  const cents = tuning.cents(pitch);
+  const primary = tuning.domain === 'edo' ? tuning.label(value, 'edo')
+    : tuning.axisCaption({ value });
+  let reference = sourceRatio && isFiveLimit(sourceRatio) ? sourceRatio : null;
+  if (!sourceRatio && basisRatio && tuning.domain !== 'ji') {
+    try {
+      const basisValue = tuning.resolveAxis(basisRatio.toFractionString()).value;
+      const basisPitch = temperament ? tuning.pitchAt([1], [basisValue]) : basisValue;
+      if (tuning.key(pitch) === tuning.key(basisPitch)) reference = basisRatio;
+    } catch { /* A temperament may not map one of the basis primes. */ }
+  }
+  reference ??= nearestSimpleFiveLimit(cents);
+  const ratio = reference.toFractionString();
+  const exact = Math.abs(cents - centsOf(reference)) < 1e-6;
+  const secondary = exact && primary === ratio ? '5-limit' : (exact ? ratio : `≈ ${ratio}`);
+  return { primary, secondary, title: `${primary} · ${formatCents(cents)} · 5-limit reference ${ratio}` };
 }
 
 function syncAll() {
@@ -1067,13 +1107,16 @@ function syncAll() {
   setVal('temperamentSelect', s.tuning.temperament);
   for (const k of [0, 1, 2]) {
     const a = b.axes[k];
-    setVal(`axis${k}`, s.tuning.axes[k]);
+    const reading = a.error ? null : axisReading(b.tuning, a.value, a.ratio, k === 2 ? null : TONNETZ_BASIS[k]);
+    const field = $(`axis${k}`);
+    field.dataset.resolved = reading?.primary ?? s.tuning.axes[k];
+    setVal(field.id, field.dataset.resolved);
+    field.setAttribute('aria-invalid', String(!!a.error));
     $(`axis${k}Wrap`).classList.toggle('is-error', !!a.error);
-    $(`axis${k}Wrap`).title = a.error || b.tuning.describeAxis(a.value);
-    $(`axis${k}Val`).textContent = a.error ? '!' : axisSuffix(b, a);
+    $(`axis${k}Wrap`).title = a.error || reading.title;
+    $(`axis${k}Val`).textContent = a.error ? 'Invalid interval' : reading.secondary;
   }
   $('axis2Wrap').hidden = !three;
-  $('axes').classList.toggle('three', three);
   document.querySelectorAll('[data-axis-name]').forEach(el => {
     const arrow = geo.axisNames[Number(el.dataset.axisName)];
     el.textContent = arrow === '↗' ? '→' : arrow;
@@ -1081,9 +1124,15 @@ function syncAll() {
   });
   $('derivedChip').hidden = geo.id !== 'triangular';
   if (geo.id === 'triangular') {
-    const dv = b.tuning.subAxis(b.gens[0], b.gens[1]);
-    $('derivedVal').textContent = b.tuning.axisCaption({ value: dv, text: '', ratio: null }).replace(/\\\d+$/, '');
-    $('derivedChip').title = b.tuning.describeAxis(dv);
+    const [first, second] = b.axes;
+    const sourceRatio = first.ratio && second.ratio ? first.ratio.div(second.ratio) : null;
+    const reading = first.error || second.error ? null
+      : axisReading(b.tuning, b.tuning.subAxis(first.value, second.value), sourceRatio, TONNETZ_BASIS[2]);
+    $('derivedMain').textContent = reading?.primary ?? '—';
+    $('derivedVal').textContent = reading?.secondary ?? '';
+    $('derivedChip').title = reading
+      ? `→ minus ↗ · ${reading.title}`
+      : 'Fix the other axes to calculate this interval';
   }
   syncSeg('geometry', s.view.geometry);
   $('scaleDot').hidden = s.scale.source === 'none' && !s.commas.enabled;
