@@ -332,7 +332,9 @@ try {
     await page.selectOption('#seqBeats', '3');
     await page.click('#seqLeft');
     const href = await page.getAttribute('#seqOpen', 'href');
-    const data = JSON.parse(decodeURIComponent(new URL(href).hash.slice(9)));
+    const studioURL = new URL(href);
+    check(studioURL.origin + studioURL.pathname === 'https://nickvuci.github.io/XenStudio/' && studioURL.searchParams.get('from') === 'tonnetz-v2', name + ' targets standalone XenStudio for Tonnetz import');
+    const data = JSON.parse(decodeURIComponent(studioURL.hash.slice(9)));
     check(JSON.stringify(data[5]) === '[[4,0,0,13,7],[3,2,0,13,7],[4,0,0,13,6]]', name + ' exact link after reordering');
     await page.click('#seqPreview');
     await page.waitForFunction(() => document.querySelector('#seqList button')?.getAttribute('aria-pressed') === 'true');
