@@ -1,6 +1,6 @@
 import { suggestSteps } from '../overlays/ideas.js';
 import { MAX_STEPS, MAX_VOICES, validCoord } from '../state/schema.js';
-import { voiceStep, xenRollLink } from '../overlays/progression.js';
+import { voiceStep, xenStudioLink } from '../overlays/progression.js';
 import { previewSequence, playFrequencies, stopAll } from '../audio/audio.js?v=1.2.0';
 
 export function createProgression({ store, view, getBundle, toast, undoToast, activate, redraw }) {
@@ -230,7 +230,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
       select(Math.max(0, Math.min(steps.length - 1, selected)));
       try {
         if (invalidAxis) throw Error('Fix the highlighted axis to play this progression.');
-        open.href = xenRollLink(state, bundle, voices);
+        open.href = xenStudioLink(state, bundle, voices);
       }
       catch (e) { message(e.message); }
     }

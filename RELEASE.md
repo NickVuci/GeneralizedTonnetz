@@ -12,15 +12,15 @@ Released December 12, 2026
 
 - Explore equal divisions, just intonation and eleven rank-2 temperaments on triangular, square, prismatic and tetrahedral lattices. Try the scale, MOS and comma tools in **Scale**.
 - Tap chords in order. Repeated taps preserve repeated chords. Choose a bass and a duration per step, reorder, audition or undo. Changing the tuning revoices the same vertices.
-- Open **XenRoll** and press **Play**. The two editable parts share the tempo and beat positions. The bass defaults to the first vertex, normally two octaves lower. A non-octave tuning uses a whole number of equaves. The upper part starts at the first vertex and voices the other classes above it.
+- Open **XenStudio** and press **Play**. The two editable parts share the tempo and beat positions. The bass defaults to the first vertex, normally two octaves lower. A non-octave tuning uses a whole number of equaves. The upper part starts at the first vertex and voices the other classes above it.
 - Save a named setup, copy a link, or export a JSON preset. PNG, SVG and PDF export the visible lattice artwork. Fonts and the PDF exporter are bundled locally.
 
 ## Compatibility and limits
 
 - The previous site's triangle links and saved sequences retain bass choices, durations, reference frequency and BPM. The experimental JI branch's ratio axes, period and label mode also import. Legacy page styling and sidebar positions do not transfer to the new design.
 - A progression holds up to 128 steps, each with 1–16 upper vertices and a duration from half a beat to eight beats in half-beat increments. Tempo ranges from 30 to 300 BPM. The default step is two beats.
-- XenRoll receives degree anchors for equal divisions and supported exact JI ratios. Continuous temperament pitches and ratios beyond the link's precision or inventory limits use absolute frequencies with beat anchors. Those pitches can be edited but do not track subsequent tuning changes inside XenRoll. The link describes a one-time import.
-- The [XenRoll importer](https://github.com/NickVuci/XenCore/commit/1108bb3eb96d9772ae948fb746fee7d86bc1c316) also accepts the earlier triangle link format.
+- XenStudio receives degree anchors for equal divisions and supported exact JI ratios. Continuous temperament pitches and ratios beyond the link's precision or inventory limits use absolute frequencies with beat anchors. Those pitches can be edited but do not track subsequent tuning changes inside XenStudio. The link describes a one-time import.
+- The [XenStudio importer](https://github.com/NickVuci/XenCore/commit/1108bb3eb96d9772ae948fb746fee7d86bc1c316) also accepts the earlier triangle link format.
 
 ## Verification
 

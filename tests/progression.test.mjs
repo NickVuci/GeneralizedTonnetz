@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { defaultState, sanitizeState, migrateLegacyTonnetz } from '../src/state/schema.js';
 import { encodeStateToHash, decodeStateFromHash, createPresetDocument, parsePresetDocument } from '../src/state/share.js';
 import { createTuning } from '../src/tuning/tuning.js';
-import { voiceStep, xenRollLink } from '../src/overlays/progression.js';
+import { voiceStep, xenStudioLink } from '../src/overlays/progression.js';
 import { BUILTIN_SHAPES } from '../src/overlays/chords.js';
 
 function resolve(s) {
   const b = createTuning(s.tuning);
   const voices = s.progression.steps.map(step => voiceStep(step, b, s.audio.baseHz));
-  const url = new URL(xenRollLink(s, b, voices));
+  const url = new URL(xenStudioLink(s, b, voices));
   assert.equal(url.origin, 'https://nickvuci.github.io');
   return { voices, data: JSON.parse(decodeURIComponent(url.hash.slice(9))) };
 }

@@ -12,9 +12,9 @@ export function voiceStep(step, { tuning, gens }, baseHz) {
   return { labels, classes, frequencies: [bassHz, ...new Set(upper)] };
 }
 
-// Use native scale-degree anchors where XenRoll can express this tuning.
+// Use native scale-degree anchors where XenStudio can express this tuning.
 // Continuous generators and very large JI ratios travel as unrounded Hz.
-export function xenRollLink(state, bundle, voices) {
+export function xenStudioLink(state, bundle, voices) {
   const { tuning } = bundle;
   const { steps, bpm } = state.progression;
   if (!steps.length) return null;
@@ -31,6 +31,9 @@ export function xenRollLink(state, bundle, voices) {
     : [s.ticks, s.bass, ...voices[i].classes]);
   const payload = [2, kind, kind === 'hz' ? '2/1' : period, state.audio.baseHz, bpm, rows];
   const hash = '#tonnetz=' + encodeURIComponent(JSON.stringify(payload));
-  if (hash.length > 65536) throw Error('Shorten the progression to fit a XenRoll link.');
+  if (hash.length > 65536) throw Error('Shorten the progression to fit a XenStudio link.');
   return 'https://nickvuci.github.io/XenCore/workstation/?from=tonnetz-v2' + hash;
 }
+
+// Keep existing module consumers working across the product rename.
+export { xenStudioLink as xenRollLink };
