@@ -21,7 +21,7 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 2. Select a step and open **Ideas**. Tap a suggestion to hear the transition. **Add after** inserts it and offers the next set of ideas. Close with × to keep the progression unchanged.
 3. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches, or use the arrows to reorder steps.
 4. Set **Bass** and **Beats** per step. The blue outline shows the chord and the gold ring marks the bass. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
-5. Open **XenRoll** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
+5. Open **XenStudio** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
 
 Ideas use your current tuning and chord shapes, including custom shapes. They share a lattice vertex with the selected chord and favour chords within your scale, then common pitch classes. Hidden scale notes are excluded. The audition uses one beat per chord so you can compare changes quickly. Added ideas inherit the selected step's duration.
 
@@ -136,7 +136,7 @@ src/math/mos.js       MOS in an EDO on integer steps
 src/tuning/           EDO, JI and temperament domains behind one interface;
                       temperaments.js is the rank-2 catalog
 src/lattice/          geometry (coordinates ↔ screen, hit tests) and the scene model
-src/overlays/         chord shapes, progression voicing, XenRoll links, scales and commas
+src/overlays/         chord shapes, progression voicing, XenStudio links, scales and commas
 src/render/           drawing code and two painters (canvas, SVG)
 src/state/            schema, sanitising, legacy migration, share links
 src/audio/            Web Audio engine

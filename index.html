@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Generalized Tonnetz</title>
-<meta name="description" content="Explore 2D and 3D lattices in equal divisions, just intonation and regular temperaments. Build a chord progression and play it in XenRoll.">
+<meta name="description" content="Explore 2D and 3D lattices in equal divisions, just intonation and regular temperaments. Build a chord progression and play it in XenStudio.">
 <script>(function(){try{var t=localStorage.getItem('theme');if(!t){var o=localStorage.getItem('tonnetz-theme');if(o==='light'||o==='dark'){t=o;localStorage.setItem('theme',o);}}if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/app.css?v=1.2.0">
@@ -81,7 +81,7 @@
       </div>
     </div>
     <div class="dock">
-      <button class="chip" id="compose" aria-pressed="false" aria-controls="progression" title="Build a progression for XenRoll">Progression <span id="seqCount" class="count"></span></button>
+      <button class="chip" id="compose" aria-pressed="false" aria-controls="progression" title="Build a progression for XenStudio">Progression <span id="seqCount" class="count"></span></button>
       <span class="sep"></span>
       <div id="dock" role="toolbar" aria-label="Click tools"></div>
     </div>
@@ -140,7 +140,7 @@
         <button class="btn" id="seqLoop" aria-pressed="false" title="Loop the entire progression">Loop</button>
         <label>BPM <input class="field mono" id="seqTempo" type="number" inputmode="numeric" min="30" max="300" step="1" required></label>
         <span id="seqLength" title="Total beats"></span>
-        <a class="btn primary" id="seqOpen" target="_blank" rel="noopener" title="Open Bass and Chords in XenRoll, then press Play">XenRoll <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+        <a class="btn primary" id="seqOpen" target="_blank" rel="noopener" title="Open Bass and Chords in XenStudio, then press Play">XenStudio <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
       </div>
     </div>
     <div id="seqMessage" role="status" hidden></div>
