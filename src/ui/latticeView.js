@@ -1,10 +1,13 @@
 // The interactive lattice canvas: sizing, drawing, pan/zoom/orbit, hover and click.
 //   2D: drag pans, wheel or pinch zooms about the pointer.
-//   3D: drag orbits, Shift-drag (or right-drag, or two fingers) pans, wheel or pinch zooms;
+//   3D: drag orbits freely (turn and tilt both go all the way round), Shift-drag (or
+//       right-drag, or two fingers) moves through the lattice: the block of notes follows,
+//       re-centred on the note nearest the middle of the view; wheel or pinch zooms;
 //       double-click (or F) flies to a note; arrows walk the focused plane,
 //       Page Up/Down change plane, Shift+arrows orbit.
 
 import { pickNodes } from '../lattice/picking.js';
+import { MAX_FOCUS } from '../state/schema.js?v=1.3.0';
 import { buildScene } from '../lattice/scene.js?v=1.3.0';
 import { drawScene, paletteFromCss } from '../render/draw.js?v=1.3.0';
 import { canvasPainter } from '../render/painter.js';
@@ -274,19 +277,57 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
     if (!scene) return;
     const v = getState().view;
     if (is3d()) {
-      onViewChange({ panX: v.panX + dx / v.spacing3d, panY: v.panY - dy / v.spacing3d });
+      const patch = { panX: v.panX + dx / v.spacing3d, panY: v.panY - dy / v.spacing3d };
+      // Moving through the lattice: once another note of the focused plane is clearly nearer
+      // the middle of the view, it becomes the focus, so the block of notes travels with you.
+      // The new focus stays where it is on screen.
+      const near = scene.dims === 3 && !flight ? nearestToMiddle(dx, dy) : null;
+      if (near) {
+        Object.assign(patch, {
+          focus: [...near.node.c],
+          panX: (near.x - cssW / 2) / v.spacing3d,
+          panY: -(near.y - cssH / 2) / v.spacing3d,
+        });
+      }
+      onViewChange(patch);
     } else {
       const dl = scene.projector.screenDelta(dx, dy);
       onViewChange({ cx: v.cx - dl.x, cy: v.cy - dl.y });
     }
   }
 
+  // The focused plane's note nearest the middle of the view after moving by (dx, dy) px,
+  // if it is clearly nearer than the current focus (a little slack stops flickering).
+  function nearestToMiddle(dx, dy) {
+    const v = getState().view;
+    const fk = v.focus;
+    // The last drawn frame may be a few moves behind: allow for the pan since, and wait for
+    // the next frame if the focus or zoom has changed in between.
+    const sv = scene.view;
+    if (sv.spacing !== v.spacing3d || scene.projector.focus.some((x, i) => x !== fk[i])) return null;
+    const ox = (v.panX - (sv.panX || 0)) * sv.spacing + dx, oy = -(v.panY - (sv.panY || 0)) * sv.spacing + dy;
+    const mx = cssW / 2, my = cssH / 2;
+    let best = null, current = Infinity;
+    for (const n of scene.nodes) {
+      if (n.k !== fk[2] || Math.abs(n.i) > MAX_FOCUS || Math.abs(n.j) > MAX_FOCUS) continue;
+      const x = n.x + ox, y = n.y + oy;
+      const d = Math.hypot(x - mx, y - my);
+      if (n.i === fk[0] && n.j === fk[1]) current = d;
+      else if (!best || d < best.d) best = { node: n, x, y, d };
+    }
+    return best && best.d < current - scene.view.spacing * 0.15 ? best : null;
+  }
+
+  // Both angles wrap around, so the lattice can be turned and tilted any way, with no stops.
+  const wrap = a => ((a + 540) % 360 + 360) % 360 - 180;
   function orbitBy(dx, dy) {
     const v = getState().view;
+    // Upside down (tilted past straight up or down), a sideways drag turns the other way,
+    // so the lattice still follows the finger.
+    const flip = Math.abs(v.pitch) > 90 ? -1 : 1;
     onViewChange({
-      // turning wraps around, so it never runs into a limit
-      yaw: ((v.yaw - dx * ORBIT_DEG_PER_PX + 540) % 360 + 360) % 360 - 180,
-      pitch: Math.max(-89, Math.min(89, v.pitch + dy * ORBIT_DEG_PER_PX)),
+      yaw: wrap(v.yaw - flip * dx * ORBIT_DEG_PER_PX),
+      pitch: wrap(v.pitch + dy * ORBIT_DEG_PER_PX),
     });
   }
 

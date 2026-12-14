@@ -56,8 +56,9 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   - double-click a note (or press F over it) to fly there;
   - arrow keys walk the focused plane, Page Up/Down (or ▲/▼ on the right) change
     plane, and the top-view button looks straight down on the plane;
-  - drag to turn, Shift-drag, right-drag or two fingers to move, scroll or pinch
-    to zoom; a small gizmo bottom-left shows where →, ↗ and ↑ point.
+  - drag to turn and tilt, all the way round in any direction; Shift-drag,
+    right-drag or two fingers move through the lattice (the block of notes
+    follows the middle of the view); scroll or pinch to zoom; a small gizmo bottom-left shows where →, ↗ and ↑ point.
   The 3D view is drawn by the app itself (perspective, back to front), so it needs
   no 3D library and exports to SVG and PDF like the 2D views.
 - **One chord model.** The Up and Down triangles from the original Tonnetz, the

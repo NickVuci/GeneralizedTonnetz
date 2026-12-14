@@ -287,6 +287,26 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(400);
     check(Math.abs((await stored(page)).view.yaw - yaw0) > 10, `${name}: dragging turns the 3D lattice`);
+    // Shift-drag moves through the lattice: the block's focus follows the middle of the view
+    if (name === 'desktop') {
+      const focus0 = JSON.stringify((await stored(page)).view.focus);
+      await page.keyboard.down('Shift');
+      await page.mouse.move(b3.x + b3.width * 0.5, b3.y + b3.height * 0.5);
+      await page.mouse.down();
+      await page.mouse.move(b3.x + b3.width * 0.5 - 260, b3.y + b3.height * 0.5, { steps: 12 });
+      await page.mouse.up();
+      await page.keyboard.up('Shift');
+      await page.waitForTimeout(300);
+      check(JSON.stringify((await stored(page)).view.focus) !== focus0, `${name}: moving the 3D view walks the block through the lattice`);
+      await page.click('#resetViewBtn');
+    }
+    // tilting goes past straight down without stopping
+    await page.mouse.move(b3.x + b3.width * 0.3, b3.y + b3.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(b3.x + b3.width * 0.3, b3.y + b3.height * 0.3 + 300, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    check((await stored(page)).view.pitch > 89 || (await stored(page)).view.pitch < -89, `${name}: tilting goes all the way over (pitch ${(await stored(page)).view.pitch})`);
     await page.click('[data-tool="otonal"]');
     await page.click('#resetViewBtn');
     await page.waitForTimeout(150);

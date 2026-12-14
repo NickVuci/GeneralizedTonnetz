@@ -144,7 +144,8 @@ export function sanitizeState(raw) {
       cy: numIn(v.cy, 0, -MAX_PAN, MAX_PAN),
       // an angle: wrapped into −180…180, never clamped (clamping stopped the turning)
       yaw: Number.isFinite(Number(v.yaw)) ? ((Number(v.yaw) + 540) % 360 + 360) % 360 - 180 : d.view.yaw,
-      pitch: numIn(v.pitch, d.view.pitch, -89, 89),
+      // tilt wraps around too, so the lattice can be seen from any side
+      pitch: Number.isFinite(Number(v.pitch)) ? ((Number(v.pitch) + 540) % 360 + 360) % 360 - 180 : d.view.pitch,
       radius: intIn(v.radius, d.view.radius, 1, 6),
       // planes above and below the focus in 3D (older states used radius for both)
       planes: intIn(v.planes ?? v.radius, d.view.planes, 0, 6),
