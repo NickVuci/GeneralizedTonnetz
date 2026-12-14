@@ -443,34 +443,31 @@ svg .fill { fill: currentColor; fill-opacity: .22; }
   .dock :is([data-tool], #build) { width: 34px; justify-content: center; }
 }
 
-.dock { bottom: 10px; }
+/* Keep the lattice fixed as chords appear and disappear. */
 #progression {
-  flex: none; padding: 9px max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-bottom));
-  background: var(--surface-raised); border-top: 1px solid var(--hairline);
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: max(6px, env(safe-area-inset-bottom)); width: max-content;
+  max-width: min(1050px, calc(100% - 24px));
+  background: var(--surface-raised); border: 1px solid var(--hairline);
+  border-radius: 11px; box-shadow: 0 3px 12px rgb(0 0 0 / .12);
 }
-#seqList, #seqControls, .seqGroup, .seqGroup label {
-  display: flex; align-items: center; gap: 7px; min-width: 0;
-}
-#seqList, #seqControls { max-width: 1050px; margin: 0 auto; }
-#seqList { overflow-x: auto; height: 44px; flex: none; font-size: 13px; color: var(--ink-muted); padding: 5px; gap: 5px; }
-#seqList:has(>span) { justify-content: center; text-align: center; }
-/* A step's width follows its length in beats. Drag a step to move it. */
+main:has(#progression:not([hidden])) .dock { bottom: calc(56px + env(safe-area-inset-bottom)); }
+main:has(#progression:not([hidden])) .toast { bottom: calc(108px + env(safe-area-inset-bottom)); }
+#seqList { display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 6px; gap: 7px; }
 /* Each step looks like its chord on the lattice: a wash of the chord's colour with a
    solid edge, holding only its notes (bass first, in bold). */
 #seqList .chip { display: block; height: 32px; padding: 0 9px; gap: 0; justify-content: center; text-align: center; max-width: min(60vw, 240px);
   overflow: hidden; text-overflow: ellipsis; font: 400 13px/30px var(--font-mono); color: var(--ink);
   background: color-mix(in srgb, var(--step) 28%, var(--surface-raised)); border: 1.5px solid var(--step); border-radius: 6px;
-  min-width: calc(30px + var(--beats, 2) * 14px); touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  min-width: 44px; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #seqList .chip b { font-weight: 700; }
 #seqList .chip:hover { background: color-mix(in srgb, var(--step) 40%, var(--surface-raised)); }
 #seqList .chip.is-dragging { opacity: .95; z-index: 1; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); position: relative; }
 #seqList.is-sorting .chip:not(.is-dragging) { transition: transform .12s; }
-/* An empty track shows its controls disabled, so the first tap never moves the lattice. */
 #seqList .chip[aria-pressed=true] { background: color-mix(in srgb, var(--step) 45%, var(--surface-raised)); box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--blue); }
-#seqControls { justify-content: space-between; gap: 8px; margin-top: 7px; }
-.seqGroup { font: 500 12px var(--font-sans); }
-.seqGroup .field { font-size: 14px; width: 70px; padding-left: 6px; }
-#seqBass { width: 100px; }
+#seqPrompt { position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 85vw; background: var(--surface-raised); border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; font-size: 12px; }
+#stepTools .btn-row { flex-wrap: wrap; margin-top: 6px; }
+#stepTools .btn { flex: 1; justify-content: center; padding-inline: 6px; }
 /* Playback menu */
 #seqTempo { width: 72px; }
 #seqTransport .btn { flex: 1; justify-content: center; }
@@ -484,26 +481,11 @@ svg .fill { fill: currentColor; fill-opacity: .22; }
   #playBtn .play-ico { margin-right: 0; }
 }
 @media(max-width: 790px) {
-  #seqControls { flex-direction: column; }
-  .seqGroup { width: 100%; justify-content: space-between; max-width: 480px; gap: 4px; }
-  .seqGroup label { gap: 4px; }
-  .seqGroup .btn:not(.icon) { padding: 0 8px; }
-  .seqGroup .field { width: 60px; padding-right: 18px; background-position: right 4px center; }
-  #seqBass { width: 76px; }
   .chip { padding: 0 8px; }
   .dock :is([data-tool], #build) svg { display: none; }
 }
-@media(max-width: 365px) {
-  .seqGroup, .seqGroup .btn:not(.icon) { font-size: 11px; }
-  .seqGroup .btn:not(.icon) { padding: 0 4px; }
-  #seqBass { width: 60px; }
-}
 @media(max-height: 500px) and (orientation: landscape) {
-  #progression { padding-block: 3px; }
-  #seqControls { flex-direction: row; margin-top: 2px; overflow-x: auto; }
-  .seqGroup { width: max-content; flex: none; }
   #seqList .chip { height: 30px; line-height: 28px; }
-  #seqList { height: 40px; }
   .view-tools { flex-direction: row; }
   .view-tools .tool-group { flex-direction: row; }
   .tool-group .btn + .btn, .tool-group .btn + .plane-val, .tool-group .plane-val + .btn { border-top: 0; border-left: 1px solid var(--hairline); }
@@ -587,81 +569,14 @@ svg .fill { fill: currentColor; fill-opacity: .22; }
   #builder { padding:6px 8px max(6px,env(safe-area-inset-bottom)); gap:4px; }
   #builder .build-line { gap:4px; }
   .nudges button { width:clamp(28px,8.3vw,35px); }
-  #seqEdit .btn.icon { width:29px; }
-  #seqEdit .field { padding-left:3px; width:51px; }
-  #seqEdit #seqBass { width:65px; }
-  #seqEdit #editStep { padding-inline:5px; }
 }
 @media(max-width:365px){
   #builder .btn:not(.icon) { padding-inline:5px; }
   #location { font-size:10px; }
-  #seqEdit #seqBass { width:48px; }
-  #seqEdit .btn.icon { width:26px; }
 }
 @media(max-height:500px) and (orientation:landscape){
   #builder { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:3px 16px; padding-block:4px; }
   .nudges button { width:27px; }
 }
-
-/* The timeline stays in place when the first chord is added. */
-#progression { --tray: 1050px; }
-#seqActions, #seqPrompt, #ideaPanel { max-width:var(--tray); margin:6px auto 0; }
-#seqActions, #seqPrompt, #ideaBar, #ideaList { display:flex; gap:6px; align-items:center; }
-#seqActions { width:100%; }
-#seqActions #seqIdeas { background:var(--blue-soft); color:var(--blue); border-color:var(--blue); font-weight:600; }
-#seqClear, #seqCancel, #addIdea { margin-left:auto; }
-#seqPrompt, #ideaBar { font-size:13px; color:var(--blue); }
 #seqLength { white-space:nowrap; color:var(--ink-muted); }
 #seqLoop[aria-pressed=true] { color:var(--on-blue); background:var(--blue); border-color:var(--blue); }
-#ideaList { overflow-x:auto; padding:0 2px; min-height:34px; font-size:13px; }
-#ideaList .chip { max-width:min(68vw,320px); display:grid; text-align:left; height:34px; padding:1px 8px; gap:1px;
-  border-color:var(--hairline); border-left:4px solid var(--step); }
-#ideaList .chip[aria-pressed=true] { border-color:var(--blue); border-left-color:var(--step); }
-#ideaList strong { overflow:hidden; text-overflow:ellipsis; }
-#ideaList small { color:var(--ink-muted); font-size:11px; }
-#progression .btn:disabled { opacity:.45; cursor:default; }
-#seqList:has(>span) { line-height:1.3; }
-#seqList, #seqControls, #ideaPanel, #seqActions, #seqPrompt { min-width:0; }
-#seqList:has(>span) { background:var(--surface); border:1px dashed var(--hairline); border-radius:8px; padding:4px 12px; }
-#ideaList strong { font-size:13px; }
-@media(max-width:940px) and (min-height:501px) {
-  #seqControls { flex-direction:column; }
-  #seqActions, #seqEdit { margin-inline:auto; width:100%; max-width:540px; justify-content:space-between; gap:4px; }
-  #seqClear { margin-left:0; }
-  #ideaPanel { max-width:540px; }
-  #ideaList { margin-top:8px; }
-}
-@media(max-width:540px) {
-  #progression { padding:6px 8px max(6px,env(safe-area-inset-bottom)); }
-  #seqControls { margin-top:5px; gap:5px; }
-  #seqActions, #seqPrompt { margin-top:4px; }
-  #seqActions .btn { font-size:12px; padding-inline:8px; }
-  #seqPrompt { font-size:12px; }
-  #ideaPanel { margin-top:4px; }
-  #ideaList { margin-top:5px; }
-}
-@media(max-width:365px) {
-  #seqActions .btn { padding-inline:5px; font-size:11px; }
-}
-@media(max-height:500px) and (orientation:landscape) {
-  #progression { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:6px; }
-  #seqList { width:100%; }
-  #seqActions,#seqPrompt { margin:0; width:auto; gap:3px; overflow-x:auto; }
-  #seqControls,#ideaPanel { grid-column:1/-1; width:100%; }
-  #ideaPanel { grid-row:1; grid-column:2; display:flex; margin:0; gap:6px; min-width:0; }
-  #ideaBar { flex:none; }
-  #ideaTitle { display:none; }
-  #ideaList { margin:0; }
-  #ideaList .chip { height:36px; }
-  #seqControls { gap:5px; }
-  #seqEdit .field { width:53px; padding-right:17px; background-position:right 4px center; }
-  #seqEdit #seqBass { width:65px; }
-  #seqEdit .btn.icon { width:30px; }
-  #seqActions .btn { padding-inline:6px; font-size:12px; }
-  #seqList:has(>span) { padding:0 3px; font-size:11px; }
-}
-@media(min-width:941px) and (min-height:501px) {
-  #ideaPanel { display:flex; align-items:center; gap:12px; }
-  #ideaBar { flex:none; gap:10px; }
-  #ideaList { flex:1; }
-}

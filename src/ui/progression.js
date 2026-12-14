@@ -1,4 +1,3 @@
-import { suggestSteps } from '../overlays/ideas.js';
 import { MAX_STEPS, MAX_VOICES, validCoord } from '../state/schema.js?v=1.3.0';
 import { coordId } from '../lattice/geometry.js?v=1.3.0';
 import { voiceStep, xenStudioLink } from '../overlays/progression.js?v=1.2.1';
@@ -7,18 +6,15 @@ import { previewSequence, playFrequencies, stopAll } from '../audio/audio.js?v=1
 export function createProgression({ store, view, getBundle, toast, undoToast, activate, redraw }) {
   const $ = id => document.getElementById(id);
   const seq = () => store.get().progression;
-  const list = $('seqList'), bass = $('seqBass'), beats = $('seqBeats');
+  const list = $('seqList');
   const tempo = $('seqTempo'), open = $('seqOpen'), preview = $('seqPreview');
   let selected = seq().steps.length - 1, voices = [], cancel = null;
-  let mode = '', loop = false, idea = null, showingIdea = false, lastSteps;
+  let mode = '', loop = false, lastSteps;
   const stepAtCursor = () => seq().steps[selected];
-  const current = () => showingIdea && idea ? idea.step : stepAtCursor();
   const full = () => seq().steps.length >= MAX_STEPS;
-  const panel = $('ideaPanel'), ideas = $('ideaList'), add = $('addIdea');
   const loopButton = $('seqLoop');
   const playLabel = 'Play';
   const change = fn => store.update(s => fn(s.progression));
-  for (let i = 1; i <= 16; i++) beats.add(new Option(String(i / 2), String(i)));
 
   function stop() {
     cancel?.();
@@ -28,7 +24,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   }
   function audition() {
     const audio = store.get().audio;
-    if (preview.disabled || !current()) return;
+    if (preview.disabled || !stepAtCursor()) return;
     stopAll();
     playFrequencies(voices[selected].frequencies, { timbre: audio.timbre });
   }
@@ -40,9 +36,6 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     if (!step) return;
     item.setAttribute('aria-pressed', 'true');
     item.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-    bass.replaceChildren(...voices[i].labels.map((p, k) => new Option(p, String(k))));
-    bass.value = step.bass;
-    beats.value = step.ticks;
     $('seqLeft').disabled = i === 0;
     $('seqRight').disabled = i === voices.length - 1;
     redraw();
@@ -77,11 +70,9 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   }
 
   function controls() {
-    const trying = !panel.hidden, empty = !stepAtCursor();
-    $('seqActions').hidden = trying || !!mode;
+    const empty = !stepAtCursor();
+    $('stepTools').hidden = empty;
     $('seqPrompt').hidden = !mode;
-    $('seqEdit').hidden = trying;
-    $('seqIdeas').setAttribute('aria-expanded', trying);
     $('seqInsert').disabled = $('seqRepeat').disabled = empty || full();
     $('seqReplace').disabled = empty;
     $('seqClear').disabled = empty;
@@ -92,78 +83,19 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     redraw();
   }
   function cancelAction() {
-    if (!mode && panel.hidden && !cancel) return false;
+    if (!mode && !cancel) return false;
     stop();
     mode = '';
-    panel.hidden = true;
-    showingIdea = false;
-    idea = null;
     controls();
     return true;
   }
   function arm(action) {
     cancelAction();
+    activate();
     mode = action;
     controls();
   }
-  function tryIdea(option, button) {
-    stop();
-    idea = option;
-    showingIdea = true;
-    for (const el of ideas.children) el.setAttribute('aria-pressed', el === button);
-    add.disabled = full();
-    add.textContent = full() ? 'Full' : stepAtCursor() ? 'Add after ' + (selected + 1) : 'Add step';
-    locate(idea.step);
-    redraw();
-    const audio = store.get().audio;
-    if (!audio.enabled || (stepAtCursor() && preview.disabled)) return;
-    const rows = [voices[selected], idea.voice].filter(Boolean).map(v => ({ frequencies: v.frequencies, ticks: 2 }));
-    cancel = previewSequence(rows, seq().bpm, audio.timbre, i => {
-      showingIdea = i === rows.length - 1;
-      redraw();
-    }, () => { cancel = null; showingIdea = true; redraw(); });
-  }
-  function showIdeas(starters = false) {
-    cancelAction();
-    const scene = view.getScene();
-    if (!scene) return;
-    const options = suggestSteps(store.get(), getBundle(), scene, stepAtCursor());
-    if (!options.length && !starters) return toast('No nearby shapes. Try Build or adjust the scale.');
-    panel.hidden = false;
-    $('closeIdeas').hidden = starters;
-    add.hidden = !options.length;
-    controls();
-    $('ideaTitle').textContent = stepAtCursor() ? 'Try after step ' + (selected + 1) : 'Try a starting chord';
-    add.textContent = 'Add';
-    add.disabled = true;
-    ideas.replaceChildren();
-    for (const option of options) {
-      const button = document.createElement('button');
-      button.className = 'chip';
-      button.style.setProperty('--step', option.step.color);
-      const title = document.createElement('strong'), info = document.createElement('small');
-      title.textContent = option.step.name + '  ' + option.voice.labels.join(' ');
-      info.textContent = stepAtCursor() ? option.shared + ' shared' : 'Bass ' + option.voice.labels[option.step.bass];
-      if (option.outside) info.textContent += ' · ' + option.outside + ' outside scale';
-      button.append(title, info);
-      button.setAttribute('aria-pressed', 'false');
-      button.onclick = () => tryIdea(option, button);
-      ideas.append(button);
-    }
-    if (!options.length) {
-      $('ideaTitle').textContent = 'No matching shapes';
-      ideas.textContent = 'Use Build to pick notes or adjust the scale.';
-    }
-    ideas.scrollLeft = 0;
-  }
-  $('seqIdeas').onclick = () => showIdeas();
-  $('closeIdeas').onclick = $('seqCancel').onclick = cancelAction;
-  add.onclick = () => {
-    if (!idea || full()) return;
-    const step = idea.step;
-    commitStep(step, false, 'insert');
-    if (!full()) showIdeas();
-  };
+  $('seqCancel').onclick = cancelAction;
   $('seqInsert').onclick = () => arm('insert');
   $('seqReplace').onclick = () => arm('replace');
   $('seqRepeat').onclick = () => commitStep(structuredClone(stepAtCursor()), false, 'insert');
@@ -179,42 +111,31 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   function render() {
     stop();
     const { steps, bpm } = seq();
-    if (!panel.hidden || (mode && JSON.stringify(lastSteps) !== JSON.stringify(steps))) cancelAction();
+    if (mode && JSON.stringify(lastSteps) !== JSON.stringify(steps)) cancelAction();
     lastSteps = steps;
     $('seqLength').textContent = steps.reduce((sum, step) => sum + step.ticks, 0) / 2 + ' ♩';
     const state = store.get(), bundle = getBundle();
     voices = steps.map(s => voiceStep(s, bundle, state.audio.baseHz));
     const empty = !steps.length;
-    $('progression').classList.toggle('is-empty', empty);
+    $('progression').hidden = empty;
     list.replaceChildren();
-    if (empty) {
-      selected = -1;
-      const hint = document.createElement('span');
-      hint.textContent = 'Tap a shape on the lattice to start a progression.';
-      list.append(hint);
-    }
+    if (empty) selected = -1;
     steps.forEach((s, i) => {
       const button = document.createElement('button');
       button.className = 'chip';
       button.style.setProperty('--step', s.color);
-      button.style.setProperty('--beats', s.ticks / 2);
       // Just the notes, in the chord's overlay colour: the bass first and bold, then the rest.
       const labels = voices[i].labels;
       const bassNote = document.createElement('b');
       bassNote.textContent = labels[s.bass];
       const rest = labels.filter((_, k) => k !== s.bass);
       button.append(bassNote, ...(rest.length ? [' ' + rest.join(' ')] : []));
-      button.title = `${i + 1} · ${s.name} · bass ${labels[s.bass]} · ${s.ticks / 2} ♩`;
+      button.title = `${i + 1} · ${s.name} · ${labels.join(' ')}`;
       button.setAttribute('aria-label', `Step ${button.title}`);
       button.setAttribute('aria-pressed', 'false');
       button.onclick = () => selectStep(i);
       list.append(button);
     });
-    for (const el of $('seqEdit').querySelectorAll('button, select')) el.disabled = empty;
-    if (empty) {
-      bass.replaceChildren(new Option('–'));
-      beats.value = '4';
-    }
     const invalidAxis = bundle.axes.some((a, k) => a.error && steps.some(s => s.coords.some(c => c[k])));
     preview.disabled = empty || !state.audio.enabled || invalidAxis;
     preview.title = state.audio.enabled ? 'Play from the beginning' : 'Enable sound in View to preview';
@@ -349,14 +270,12 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     change(p => { p.steps = []; });
     undoToast('Progression cleared');
   };
-  bass.onchange = () => { change(p => { p.steps[selected].bass = Number(bass.value); }); audition(); };
-  beats.onchange = () => change(p => { p.steps[selected].ticks = Number(beats.value); });
   tempo.onchange = () => {
     if (!tempo.validity.valid) { tempo.value = seq().bpm; toast('Use 30–300 whole BPM'); return; }
     change(p => { p.bpm = Number(tempo.value); });
   };
   preview.onclick = () => {
-    if (cancel && panel.hidden) return stop();
+    if (cancel) return stop();
     cancelAction();
     const rows = voices.map((v, i) => ({ frequencies: v.frequencies, ticks: seq().steps[i].ticks }));
     cancel = previewSequence(rows, seq().bpm, store.get().audio.timbre, select, stop, () => loop);
@@ -367,8 +286,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   open.onclick = stop;
   window.addEventListener('pagehide', stop);
   return {
-    append, commitStep, removeSteps, render, stop, current, selectStep, cancelAction, action: () => mode,
-    // The selected step; while an idea is tried, none (-1).
-    selectedIndex: () => (showingIdea && idea ? -1 : stepAtCursor() ? selected : null),
+    append, commitStep, removeSteps, render, stop, current: stepAtCursor, selectStep, cancelAction, action: () => mode,
+    selectedIndex: () => stepAtCursor() ? selected : null,
   };
 }
