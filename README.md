@@ -41,6 +41,11 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   ratios map to steps through the patent val, and each axis shows
   `7\12 · 700.00¢ · ≈ 3/2 (−1.96¢)`. On the Tonnetz the third direction (↘) is
   always derived as → minus ↗, so the triangles always close.
+  Click the ratio under a tempered interval to choose a JI reference or restore **Auto**.
+  The menu lists ratios within 50 cents, with prime factors no larger than 13
+  and odd numerator and denominator parts up to 127. The signed difference is
+  the tempered interval minus the ratio. The choice changes only the reference
+  and travels with saved setups and links.
 - **Layouts.** Triangular (Tonnetz) or square, any rotation, with pan, zoom and pinch.
   The bottom button on the right shows the current layout and opens to switch.
 - **3D.** A third axis (default 7/4) in two layouts: *prism* (Tonnetz planes

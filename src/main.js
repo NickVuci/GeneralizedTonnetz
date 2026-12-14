@@ -6,18 +6,18 @@
 
 import { createBuilder } from './ui/builder.js?v=1.3.0';
 import { createProgression } from './ui/progression.js?v=1.3.1';
-import { createStore } from './ui/store.js?v=1.3.2';
+import { createStore } from './ui/store.js?v=1.3.3';
 import { createLatticeView } from './ui/latticeView.js?v=1.3.2';
 import { createFlyout, closeFlyout } from './ui/flyout.js?v=1.3.2';
 import {
   exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview, drawViewPreview,
 } from './ui/exporter.js?v=1.3.2';
 import { createTuning, LABEL_FORMATS } from './tuning/tuning.js';
-import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js?v=1.3.2';
+import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js?v=1.3.3';
 import {
   encodeStateToHash, decodeStateFromHash, loadStoredState,
   createPresetDocument, parsePresetDocument, loadSavedSetups, saveSavedSetups,
-} from './state/share.js?v=1.3.2';
+} from './state/share.js?v=1.3.3';
 import { BUILTIN_SHAPES, CHORD_PALETTE, rootsInScale, resolveChordTypes, placementsToSteps } from './overlays/chords.js';
 import { mosOptions, listCommas } from './overlays/scale.js';
 import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
@@ -25,7 +25,8 @@ import { getGeometry, coordId, pointInPolygon, polygonArea } from './lattice/geo
 import { MIN_DISTANCE } from './lattice/camera.js?v=1.3.0';
 import { playFrequencies } from './audio/audio.js?v=1.2.0';
 import { mod } from './math/mos.js';
-import { centsOf, formatCents, jiSetWithinOddLimit, OCTAVE, parseRatio, powRatio } from './math/xen.js';
+import { jiReferences } from './tuning/jiReferences.js';
+import { centsOf, formatSignedCents, formatCents, jiSetWithinOddLimit, OCTAVE, parseRatio, powRatio } from './math/xen.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1234,7 +1235,47 @@ function axisReading(tuning, value, sourceRatio, basisRatio) {
   const ratio = reference.toFractionString();
   const exact = Math.abs(cents - centsOf(reference)) < 1e-6;
   const secondary = exact && primary === ratio ? '5-limit' : (exact ? ratio : `≈ ${ratio}`);
-  return { primary, secondary, title: `${primary} · ${formatCents(cents)} · 5-limit reference ${ratio}` };
+  return { primary, secondary, cents, ratio, title: `${primary} · ${formatCents(cents)} · 5-limit reference ${ratio}` };
+}
+
+// The reference is a display preference. Keep the typed axis and its mapping intact.
+const referenceNames = ['axis0', 'axis1', 'axis2', 'derived'];
+for (const [i, name] of referenceNames.entries()) {
+  const select = $(name + 'Ref');
+  select.onchange = () => {
+    const choice = select.value;
+    store.update(s => { s.view.jiRefs[i] = choice ? select.dataset.cents + ':' + choice : ''; });
+  };
+}
+
+function syncReference(i, reading, state) {
+  const name = referenceNames[i];
+  const select = $(name + 'Ref');
+  const label = $(name + 'Val');
+  label.textContent = reading?.secondary ?? (i === 3 ? '' : 'Invalid interval');
+  select.hidden = !reading || state.tuning.domain === 'ji';
+  if (select.hidden) return;
+  const { cents, ratio, primary } = reading;
+  const key = String(cents);
+  if (select.dataset.cents !== key || select.dataset.auto !== ratio) {
+    select.dataset.cents = key;
+    select.dataset.auto = ratio;
+    select.replaceChildren(new Option('Auto · ' + ratio, ''));
+    for (const item of jiReferences(cents)) {
+      select.add(new Option(item.ratio + ' · ' + formatSignedCents(item.error), item.ratio));
+    }
+  }
+  select.hidden = select.options.length < 2;
+  const saved = state.view.jiRefs[i];
+  select.value = saved.startsWith(key + ':') ? saved.slice(key.length + 1) : '';
+  if (select.selectedIndex < 0) select.value = '';
+  if (select.value) {
+    const exact = Math.abs(cents - centsOf(parseRatio(select.value))) < 1e-6;
+    label.textContent = (exact ? '' : '≈ ') + select.value;
+  }
+  const wrap = $(i === 3 ? 'derivedChip' : name + 'Wrap');
+  wrap.title = (i === 3 ? '→ minus ↗ · ' : '') + primary + ' · ' + formatCents(cents)
+    + ' · JI reference ' + (select.value || ratio) + ' · Errors show tempered minus just';
 }
 
 function syncAll() {
@@ -1260,7 +1301,7 @@ function syncAll() {
     field.setAttribute('aria-invalid', String(!!a.error));
     $(`axis${k}Wrap`).classList.toggle('is-error', !!a.error);
     $(`axis${k}Wrap`).title = a.error || reading.title;
-    $(`axis${k}Val`).textContent = a.error ? 'Invalid interval' : reading.secondary;
+    syncReference(k, reading, s);
   }
   $('axis2Wrap').hidden = !three;
   document.querySelectorAll('[data-axis-name]').forEach(el => {
@@ -1275,10 +1316,10 @@ function syncAll() {
     const reading = first.error || second.error ? null
       : axisReading(b.tuning, b.tuning.subAxis(first.value, second.value), sourceRatio, TONNETZ_BASIS[2]);
     $('derivedMain').textContent = reading?.primary ?? '—';
-    $('derivedVal').textContent = reading?.secondary ?? '';
     $('derivedChip').title = reading
       ? `→ minus ↗ · ${reading.title}`
       : 'Fix the other axes to calculate this interval';
+    syncReference(3, reading, s);
   }
   syncSeg('geometry', s.view.geometry);
   showChoice($('layoutToggle'), $('layoutMenu').querySelector(`[data-geometry="${s.view.geometry}"]`), 'Lattice');

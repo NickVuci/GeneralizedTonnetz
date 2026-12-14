@@ -7,7 +7,7 @@
 <meta name="description" content="Explore 2D and 3D lattices in equal divisions, just intonation and regular temperaments. Build a chord progression and play it in XenStudio.">
 <script>(function(){try{var t=localStorage.getItem('theme');if(!t){var o=localStorage.getItem('tonnetz-theme');if(o==='light'||o==='dark'){t=o;localStorage.setItem('theme',o);}}if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/app.css?v=1.3.2">
+<link rel="stylesheet" href="css/app.css?v=1.3.3">
 <link rel="icon" href="https://nickvuci.com/favicon/favicon.ico?v=2" sizes="any">
 <link rel="icon" type="image/png" sizes="16x16" href="https://nickvuci.com/favicon/favicon-16x16.png?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="https://nickvuci.com/favicon/favicon-32x32.png?v=2">
@@ -28,10 +28,10 @@
     </div>
 
     <div class="group axes" id="axes">
-      <label class="axis" id="axis0Wrap"><span class="axis-name" data-axis-name="0">→</span><input id="axis0" class="axis-main mono" aria-describedby="axis0Val" autocomplete="off" spellcheck="false" aria-label="First axis"><span class="axis-val mono" id="axis0Val"></span></label>
-      <label class="axis" id="axis1Wrap"><span class="axis-name" data-axis-name="1">↗︎</span><input id="axis1" class="axis-main mono" aria-describedby="axis1Val" autocomplete="off" spellcheck="false" aria-label="Second axis"><span class="axis-val mono" id="axis1Val"></span></label>
-      <span class="axis" id="derivedChip" role="group" aria-label="Derived axis"><span class="axis-name fall" aria-hidden="true">→</span><span class="axis-main mono" id="derivedMain"></span><span class="axis-val mono" id="derivedVal"></span></span>
-      <label class="axis" id="axis2Wrap"><span class="axis-name" data-axis-name="2">↑</span><input id="axis2" class="axis-main mono" aria-describedby="axis2Val" autocomplete="off" spellcheck="false" aria-label="Third axis"><span class="axis-val mono" id="axis2Val"></span></label>
+      <div class="axis" id="axis0Wrap"><span class="axis-name" data-axis-name="0">→</span><input id="axis0" class="axis-main mono" aria-describedby="axis0Val" autocomplete="off" spellcheck="false" aria-label="First axis"><span class="axis-ref"><span class="axis-val mono" id="axis0Val"></span><select id="axis0Ref" aria-label="First axis JI reference" hidden></select></span></div>
+      <div class="axis" id="axis1Wrap"><span class="axis-name" data-axis-name="1">↗︎</span><input id="axis1" class="axis-main mono" aria-describedby="axis1Val" autocomplete="off" spellcheck="false" aria-label="Second axis"><span class="axis-ref"><span class="axis-val mono" id="axis1Val"></span><select id="axis1Ref" aria-label="Second axis JI reference" hidden></select></span></div>
+      <span class="axis" id="derivedChip" role="group" aria-label="Derived axis"><span class="axis-name fall" aria-hidden="true">→</span><span class="axis-main mono" id="derivedMain"></span><span class="axis-ref"><span class="axis-val mono" id="derivedVal"></span><select id="derivedRef" aria-label="Derived axis JI reference" hidden></select></span></span>
+      <div class="axis" id="axis2Wrap"><span class="axis-name" data-axis-name="2">↑</span><input id="axis2" class="axis-main mono" aria-describedby="axis2Val" autocomplete="off" spellcheck="false" aria-label="Third axis"><span class="axis-ref"><span class="axis-val mono" id="axis2Val"></span><select id="axis2Ref" aria-label="Third axis JI reference" hidden></select></span></div>
     </div>
 
     <div class="spacer"></div>
@@ -363,6 +363,6 @@
   </section>
 </div>
 <div id="lightProbe" data-theme="light" hidden></div>
-<script type="module" src="src/main.js?v=1.3.2"></script>
+<script type="module" src="src/main.js?v=1.3.3"></script>
 </body>
 </html>
