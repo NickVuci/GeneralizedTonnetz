@@ -1,6 +1,8 @@
 /* Generalized Tonnetz — layout and controls, built on css/tokens.css.
-   One top bar (tuning, axes, layout, menus), the lattice filling the rest,
-   a chord dock at the bottom of the lattice, and popovers for the details. */
+   One top bar (tuning, axes, menus), the lattice filling the rest with
+   map-style controls on the right, a dock at the bottom of the lattice that
+   picks what a click does, and popovers for the details. Choices that rarely
+   change are flyouts: one button shows the current choice and extends. */
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -65,7 +67,7 @@ select.field {
 .btn.danger { color: var(--alert); border-color: transparent; padding: 0 4px; }
 .btn.danger:hover { background: transparent; border-color: transparent; text-decoration: underline; }
 .btn.icon { width: 34px; padding: 0; justify-content: center; font: 500 18px/1 var(--font-mono); }
-.btn.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.btn.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .menu-btn { position: relative; }
 .caret { width: 10px; height: 6px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
@@ -103,8 +105,6 @@ select.field {
 }
 .seg button:hover { color: var(--ink); background: var(--blue-soft); }
 .seg button[aria-checked="true"] { background: var(--blue); color: var(--on-blue); box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
-.layout button { width: 34px; padding: 0; display: grid; place-items: center; }
-.layout svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 
 .theme-toggle { position: relative; }
 .ti { position: absolute; inset: 0; margin: auto; transition: opacity .25s, transform .25s; }
@@ -129,13 +129,12 @@ select.field {
 
 .dock {
   position: absolute; width: max-content; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  display: flex; gap: 4px; padding: 4px; max-width: calc(100% - 24px); overflow-x: auto;
+  display: flex; align-items: center; gap: 4px; padding: 4px; max-width: calc(100% - 24px); overflow-x: auto;
   background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: 12px;
   box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px rgb(0 0 0 / .14);
   scrollbar-width: none;
 }
-#dock.is-overflowing { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); }
-#dock::-webkit-scrollbar { display: none; }
+.dock::-webkit-scrollbar { display: none; }
 .chip {
   appearance: none; flex: none; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px;
   border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink);
@@ -147,8 +146,7 @@ select.field {
 .chip .swatch { width: 12px; height: 12px; border-radius: 2px; flex: none; }
 .chip .count { font: 500 11px/1 var(--font-mono); color: var(--ink-muted); }
 .chip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.chip.edit { padding: 0 6px; color: var(--ink-muted); }
-.dock .sep { width: 1px; background: var(--hairline); margin: 4px 2px; flex: none; }
+.dock .sep { width: 1px; height: 24px; background: var(--hairline); margin: 0 2px; flex: none; }
 
 .toast {
   position: absolute; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
@@ -288,9 +286,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   .menus { order: 3; gap: 4px; }
   .break { order: 4; flex-basis: 100%; height: 0; }
   .axes { order: 5; flex: 1 1 0; min-width: 0; flex-wrap: nowrap; }
-  .layout { order: 6; }
   .axis { flex: 1 1 0; min-width: 0; }
-  .layout button { width: 30px; }
   .menus .btn.menu-btn { padding: 0 9px; }
   .pop, .pop.wide {
     position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto;
@@ -325,7 +321,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   .bar { gap: 6px 8px; }
   .axis { width: 88px; }
   .menus .btn.menu-btn { padding: 0 9px; }
-  .layout button { width: 32px; }
 }
 
 @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
@@ -354,12 +349,101 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   .tool-group .plane-val { min-width: 34px; }
 }
 .menus { margin-left: auto; }
+.tool-group .btn[aria-expanded="true"] { background: var(--blue-soft); color: var(--blue); }
 
-/* Keep Progression accessible while scrolling through chord types. */
-#dock { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-#compose { color: var(--blue); font-weight: 600; }
-#seqCount:empty { display: none; }
-.app:has(#compose[aria-pressed=true]) .dock { bottom: 10px; }
+/* A flyout button carries a small corner notch: it opens to show more choices. */
+#layoutToggle, #depthToggle { position: relative; }
+#layoutToggle::after, #depthToggle::after {
+  content: ""; position: absolute; left: 4px; bottom: 4px; width: 0; height: 0;
+  border-style: solid; border-width: 4px 0 0 4px; border-color: transparent transparent transparent currentColor; opacity: .4;
+}
+/* Depth icons: faded neighbouring planes, a tinted focused plane. */
+svg .faint { opacity: .35; }
+svg .fill { fill: currentColor; fill-opacity: .22; }
+/* One-finger drag: the icon shows what a drag does now. */
+#panMode .ico-pan, #panMode[aria-pressed="true"] .ico-orbit { display: none; }
+#panMode[aria-pressed="true"] .ico-pan { display: block; }
+
+/* ── Flyouts ── */
+.flyout-menu {
+  position: absolute; z-index: 8;
+  background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px rgb(0 0 0 / .16);
+  animation: .14s ease-out both;
+}
+.flyout-menu[data-side="left"] { transform-origin: right center; animation-name: fly-left; }
+.flyout-menu[data-side="below"] { transform-origin: top right; animation-name: fly-below; }
+.flyout-menu[data-side="above"] { transform-origin: bottom left; animation-name: fly-above; }
+@keyframes fly-left { from { opacity: 0; transform: translateX(14px) scaleX(.82); } }
+@keyframes fly-below { from { opacity: 0; transform: translateY(-8px) scaleY(.9); } }
+@keyframes fly-above { from { opacity: 0; transform: translateY(8px) scaleY(.94); } }
+
+/* A strip of icons with names, for the rail. */
+.strip { display: flex; gap: 2px; padding: 4px; }
+.strip button {
+  appearance: none; border: 0; background: transparent; color: var(--ink); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  min-width: 58px; height: 54px; padding: 0 8px; border-radius: 8px;
+  font: 500 11px/1 var(--font-sans); white-space: nowrap;
+}
+.strip button:hover { background: var(--blue-soft); }
+.strip button[aria-checked="true"] { background: var(--blue); color: var(--on-blue); }
+.strip svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The chord-shape button and its list. */
+#chordToggle { max-width: 200px; min-width: 0; }
+#chordToggle .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#chordToggle.is-active { border-color: var(--blue); background: var(--blue-soft); }
+#chordToggle[aria-expanded="true"] { background: var(--blue-soft); }
+#chordToggle.is-broken .name { text-decoration: line-through; color: var(--ink-muted); }
+#chordToggle .caret { width: 10px; height: 6px; flex: none; stroke-width: 1.5; color: var(--ink-muted); transition: transform .15s; }
+#chordToggle[aria-expanded="true"] .caret { transform: rotate(180deg); }
+.chord-menu {
+  width: 248px; max-width: calc(100% - 16px); max-height: min(62vh, calc(100% - 80px)); overflow-y: auto;
+  padding: 5px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent;
+}
+.chord-row { display: flex; align-items: center; gap: 2px; }
+.chord-opt {
+  appearance: none; flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 10px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer;
+  font: 500 13px/1 var(--font-sans); text-align: left;
+}
+.chord-opt:hover { background: var(--blue-soft); }
+.chord-opt[aria-pressed="true"] { background: var(--blue); color: var(--on-blue); }
+.chord-opt .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chord-opt .swatch { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+.chord-opt[aria-pressed="true"] .swatch { box-shadow: 0 0 0 1.5px var(--on-blue); }
+.chord-opt svg, .chord-edit svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.chord-opt .count { font: 500 11px/1 var(--font-mono); color: var(--ink-muted); }
+.chord-opt kbd { font: 500 10px/1 var(--font-mono); color: var(--ink-muted); border: 1px solid var(--hairline); border-radius: 4px; padding: 2px 4px; }
+.chord-opt[aria-pressed="true"] :is(.count, kbd) { color: inherit; border-color: currentColor; opacity: .75; }
+.chord-opt.is-broken .name { text-decoration: line-through; opacity: .6; }
+.chord-edit {
+  appearance: none; flex: none; display: grid; place-items: center; width: 32px; height: 32px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--ink-muted); cursor: pointer;
+}
+.chord-edit:hover { background: var(--blue-soft); color: var(--ink); }
+.chord-foot { display: flex; gap: 2px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--hairline); }
+.chord-foot .chord-opt { color: var(--blue); }
+.chord-foot .chord-opt.danger { flex: none; color: var(--alert); }
+@media (pointer: coarse) { .chord-opt kbd { display: none; } .chord-opt { height: 42px; } .chord-edit { width: 40px; height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .flyout-menu { animation: none; } #chordToggle .caret { transition: none; } }
+
+/* Phones: the whole dock fits without scrolling. Below 350px the tools keep
+   their icons and their names stay available to screen readers. */
+@media (max-width: 480px) {
+  .dock { gap: 2px; padding: 3px; }
+  .dock .chip { padding: 0 6px; font-size: 12px; gap: 5px; }
+  .dock .sep { margin: 0 1px; }
+  #chordToggle { max-width: 120px; }
+}
+@media (max-width: 350px) {
+  .dock :is([data-tool], #build) svg { display: block; }
+  .dock :is([data-tool], #build) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dock :is([data-tool], #build) { width: 34px; justify-content: center; }
+}
+
+.dock { bottom: 10px; }
 #progression {
   flex: none; padding: 9px max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-bottom));
   background: var(--surface-raised); border-top: 1px solid var(--hairline);
@@ -368,20 +452,37 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   display: flex; align-items: center; gap: 7px; min-width: 0;
 }
 #seqList, #seqControls { max-width: 1050px; margin: 0 auto; }
-#seqList { overflow-x: auto; min-height: 51px; font-size: 13px; color: var(--ink-muted); padding: 2px; }
+#seqList { overflow-x: auto; height: 44px; flex: none; font-size: 13px; color: var(--ink-muted); padding: 5px; gap: 5px; }
 #seqList:has(>span) { justify-content: center; text-align: center; }
-#seqList .chip { display: grid; gap: 4px; height: 47px; text-align: left; max-width: min(75vw, 320px); border-color: var(--hairline); border-left: 4px solid var(--step); }
-#seqList .chip[aria-pressed=true] { border-color: var(--blue); border-left-color: var(--step); }
-#seqList .chip > * { overflow: hidden; text-overflow: ellipsis; }
-#seqList small { font: 400 12px/1 var(--font-mono); color: var(--ink-muted); }
+/* A step's width follows its length in beats. Drag a step to move it. */
+/* Each step looks like its chord on the lattice: a wash of the chord's colour with a
+   solid edge, holding only its notes (bass first, in bold). */
+#seqList .chip { display: block; height: 32px; padding: 0 9px; gap: 0; justify-content: center; text-align: center; max-width: min(60vw, 240px);
+  overflow: hidden; text-overflow: ellipsis; font: 400 13px/30px var(--font-mono); color: var(--ink);
+  background: color-mix(in srgb, var(--step) 28%, var(--surface-raised)); border: 1.5px solid var(--step); border-radius: 6px;
+  min-width: calc(30px + var(--beats, 2) * 14px); touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#seqList .chip b { font-weight: 700; }
+#seqList .chip:hover { background: color-mix(in srgb, var(--step) 40%, var(--surface-raised)); }
+#seqList .chip.is-dragging { opacity: .95; z-index: 1; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); position: relative; }
+#seqList.is-sorting .chip:not(.is-dragging) { transition: transform .12s; }
+/* An empty track shows its controls disabled, so the first tap never moves the lattice. */
+#seqList .chip[aria-pressed=true] { background: color-mix(in srgb, var(--step) 45%, var(--surface-raised)); box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--blue); }
 #seqControls { justify-content: space-between; gap: 8px; margin-top: 7px; }
 .seqGroup { font: 500 12px var(--font-sans); }
 .seqGroup .field { font-size: 14px; width: 70px; padding-left: 6px; }
 #seqBass { width: 100px; }
-#seqTempo { width: 64px; }
-#seqOpen { text-decoration: none; }
+/* Playback menu */
+#seqTempo { width: 72px; }
+#seqTransport .btn { flex: 1; justify-content: center; }
+#seqOpen { text-decoration: none; justify-content: center; }
 #seqOpen[aria-disabled=true] { opacity: .5; cursor: default; }
-#seqMessage { text-align: center; font-size: 12px; margin-top: 5px; color: var(--alert); }
+#seqMessage { font-size: 12px; color: var(--alert); }
+.menu-btn .play-ico { width: 12px; height: 12px; fill: currentColor; margin-right: 5px; flex: none; }
+#playBtn.is-playing { color: var(--on-blue); background: var(--blue); border-color: var(--blue); }
+@media (max-width: 760px) {
+  #playBtn .label { display: none; }
+  #playBtn .play-ico { margin-right: 0; }
+}
 @media(max-width: 790px) {
   #seqControls { flex-direction: column; }
   .seqGroup { width: 100%; justify-content: space-between; max-width: 480px; gap: 4px; }
@@ -389,10 +490,8 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   .seqGroup .btn:not(.icon) { padding: 0 8px; }
   .seqGroup .field { width: 60px; padding-right: 18px; background-position: right 4px center; }
   #seqBass { width: 76px; }
-  #seqTempo { padding: 0 4px; width: 48px; font-size: 16px; }
   .chip { padding: 0 8px; }
-  #dock .chip[data-tool] svg { display: none; }
-  #dock .edit svg { display: block; }
+  .dock :is([data-tool], #build) svg { display: none; }
 }
 @media(max-width: 365px) {
   .seqGroup, .seqGroup .btn:not(.icon) { font-size: 11px; }
@@ -403,30 +502,26 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #progression { padding-block: 3px; }
   #seqControls { flex-direction: row; margin-top: 2px; overflow-x: auto; }
   .seqGroup { width: max-content; flex: none; }
-  #seqList .chip { height: 36px; }
-  #seqList { min-height: 40px; }
+  #seqList .chip { height: 30px; line-height: 28px; }
+  #seqList { height: 40px; }
   .view-tools { flex-direction: row; }
   .view-tools .tool-group { flex-direction: row; }
+  .tool-group .btn + .btn, .tool-group .btn + .plane-val, .tool-group .plane-val + .btn { border-top: 0; border-left: 1px solid var(--hairline); }
+  .tool-group .plane-val { border-top: 0; display: grid; place-items: center; }
+  .readout { top: 52px; }
 }
 .axis-name.rise { transform: rotate(-45deg); }
 .axis-name.fall { transform: rotate(45deg); }
-#seqPreview { min-width: 76px; justify-content: center; }
 @media(max-width: 400px) {
   .axis { padding-inline: 4px; }
   .axis-name { margin-right: 3px; }
   #tuningName { max-width: 94px; }
 }
-@media(max-width: 375px) {
-  .axes { flex-basis: 100%; }
-}
 @media(max-width: 365px) {
   #tuningName { max-width: 58px; }
   .menus .btn.menu-btn { padding: 0 5px; font-size: 11px; }
-  #seqPreview { min-width: 58px; }
 }
 
-/* The progression editor has its own transport. Keep the shape picker in view. */
-#dock.composing :is([data-tool="play"], [data-tool="scale"], .sep:first-of-type) { display: none; }
 @media(max-width: 420px) {
   #tuningName.ji-name { font-size: 0; }
   #tuningName.ji-name::after { content: "JI"; font-size: 13px; }
@@ -453,23 +548,13 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   .home { width: 31px; }
 }
 
-/* Direct manipulation on the lattice, with the draft outside the canvas. */
-#pickTools, .depth-modes, .nudges { display:flex; align-items:center; gap:4px; }
-#pickTools {
-  position:absolute; left:max(10px,env(safe-area-inset-left)); top:9px;
-  padding:3px; border:1px solid var(--hairline); border-radius:12px;
-  background:var(--surface-raised); box-shadow:0 3px 12px #12193314;
-}
-#pickTools button,.nudges button {
+/* The chord draft lives outside the canvas. */
+.nudges { display:flex; align-items:center; gap:4px; }
+.nudges button {
   appearance:none; border:0; border-radius:7px; background:transparent; color:var(--ink);
   padding:0 10px; height:34px; font:600 12px var(--font-sans); cursor:pointer;
 }
-#pickTools button:hover,.nudges button:hover { background:var(--blue-soft); }
-#pickTools button[aria-pressed=true] { color:var(--on-blue); background:var(--blue); }
-.depth-modes { padding:0 4px; gap:1px; border-inline:1px solid var(--hairline); }
-#pickTools #build[aria-pressed=false] { color:var(--blue); }
-#panMode { min-width:57px; justify-content:center; }
-.readout { top:58px; }
+.nudges button:hover { background:var(--blue-soft); }
 #builder {
   flex:none; background:var(--surface-raised); padding:9px 10px max(10px,env(safe-area-inset-bottom));
   border-top:1px solid var(--hairline); display:grid; gap:7px; justify-content:center;
@@ -495,7 +580,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 #makeBass[aria-pressed=true] { background:var(--gold-soft); color:var(--gold-ink); }
 #builder .btn:disabled { opacity:.45; }
 @media(max-width:540px){
-  #pickTools button { padding:0 7px; }
   #builder .btn:not(.icon), #shapeSeed { padding-inline:8px; font-size:12px; }
   #shapeSeed { padding-right:22px; background-position:right 6px center; }
   #location { overflow:hidden; text-overflow:ellipsis; }
@@ -509,9 +593,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #seqEdit #editStep { padding-inline:5px; }
 }
 @media(max-width:365px){
-  #pickTools button { font-size:11px; padding-inline:5px; }
-  #panMode { min-width:43px; }
-  #build svg { display:none; }
   #builder .btn:not(.icon) { padding-inline:5px; }
   #location { font-size:10px; }
   #seqEdit #seqBass { width:48px; }
@@ -519,11 +600,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 }
 @media(max-height:500px) and (orientation:landscape){
   #builder { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:3px 16px; padding-block:4px; }
-  #pickTools { top:5px; left:5px; }
-  #pickTools button { padding-inline:5px; }
-  #pickTools:has(.depth-modes:not([hidden])) + .readout { top:50px; }
-  #stage:has(#planeTools:not([hidden])) .view-tools { max-width:calc(100% - 293px); overflow-x:auto; }
-  #stage:has(#planeTools:not([hidden])) .tool-group { flex:none; }
   .nudges button { width:27px; }
 }
 
@@ -535,9 +611,8 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 #seqActions #seqIdeas { background:var(--blue-soft); color:var(--blue); border-color:var(--blue); font-weight:600; }
 #seqClear, #seqCancel, #addIdea { margin-left:auto; }
 #seqPrompt, #ideaBar { font-size:13px; color:var(--blue); }
-#seqLength { white-space:nowrap; color:var(--ink-muted); font:500 12px var(--font-mono); }
+#seqLength { white-space:nowrap; color:var(--ink-muted); }
 #seqLoop[aria-pressed=true] { color:var(--on-blue); background:var(--blue); border-color:var(--blue); }
-#seqTransport { margin-left:auto; }
 #ideaList { overflow-x:auto; padding:0 2px; min-height:34px; font-size:13px; }
 #ideaList .chip { max-width:min(68vw,320px); display:grid; text-align:left; height:34px; padding:1px 8px; gap:1px;
   border-color:var(--hairline); border-left:4px solid var(--step); }
@@ -548,10 +623,10 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 #seqList:has(>span) { line-height:1.3; }
 #seqList, #seqControls, #ideaPanel, #seqActions, #seqPrompt { min-width:0; }
 #seqList:has(>span) { background:var(--surface); border:1px dashed var(--hairline); border-radius:8px; padding:4px 12px; }
-#seqList .chip strong, #ideaList strong { font-size:13px; }
+#ideaList strong { font-size:13px; }
 @media(max-width:940px) and (min-height:501px) {
   #seqControls { flex-direction:column; }
-  #seqActions, #seqTransport, #seqEdit { margin-inline:auto; width:100%; max-width:540px; justify-content:space-between; gap:4px; }
+  #seqActions, #seqEdit { margin-inline:auto; width:100%; max-width:540px; justify-content:space-between; gap:4px; }
   #seqClear { margin-left:0; }
   #ideaPanel { max-width:540px; }
   #ideaList { margin-top:8px; }
@@ -560,19 +635,13 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #progression { padding:6px 8px max(6px,env(safe-area-inset-bottom)); }
   #seqControls { margin-top:5px; gap:5px; }
   #seqActions, #seqPrompt { margin-top:4px; }
-  #seqActions .btn, #seqTransport .btn { font-size:12px; padding-inline:8px; }
-  #seqTempo { padding-inline:3px; width:49px; appearance:textfield; }
-  #seqTempo::-webkit-inner-spin-button { appearance:none; }
-  #seqPreview { min-width:56px; }
+  #seqActions .btn { font-size:12px; padding-inline:8px; }
   #seqPrompt { font-size:12px; }
-  #seqList small { font-size:11px; }
   #ideaPanel { margin-top:4px; }
   #ideaList { margin-top:5px; }
 }
 @media(max-width:365px) {
-  #seqTransport .btn, #seqActions .btn { padding-inline:5px; font-size:11px; }
-  #seqLength { font-size:10px; }
-  #seqTempo { width:43px; }
+  #seqActions .btn { padding-inline:5px; font-size:11px; }
 }
 @media(max-height:500px) and (orientation:landscape) {
   #progression { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:6px; }
@@ -588,9 +657,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #seqEdit .field { width:53px; padding-right:17px; background-position:right 4px center; }
   #seqEdit #seqBass { width:65px; }
   #seqEdit .btn.icon { width:30px; }
-  #seqTempo { width:48px; padding-inline:3px; }
-  #seqPreview { min-width:54px; }
-  #seqActions .btn,#seqTransport .btn { padding-inline:6px; font-size:12px; }
+  #seqActions .btn { padding-inline:6px; font-size:12px; }
   #seqList:has(>span) { padding:0 3px; font-size:11px; }
 }
 @media(min-width:941px) and (min-height:501px) {

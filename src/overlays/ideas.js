@@ -34,7 +34,7 @@ export function suggestSteps(state, bundle, scene, source) {
       if (!coords.every(validCoord) || (dims === 2 && coords.some(c => c[2]))) continue;
       if (bundle.axes.some((a, i) => a.error && coords.some(c => c[i]))) continue;
       const distance = root.reduce((d, v, i) => d + Math.abs(v - anchors[0][i]), 0);
-      candidates.push({ name: type.name, color: type.color, coords, bass: type.bass ?? 0, distance });
+      candidates.push({ name: type.name, color: type.color, typeId: type.typeId ?? type.id ?? null, coords, bass: type.bass ?? 0, distance });
     }
   }
   // Bound pitch calculations for setups with many large custom shapes.

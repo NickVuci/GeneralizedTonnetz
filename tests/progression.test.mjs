@@ -22,7 +22,7 @@ test('both v7 triangle directions keep the earlier bass, BPM and reference', () 
       { q: 1, r: -1, role: 'down', bass: 2, ticks: 4 },
     ] },
   });
-  assert.equal(s.progression.composing, true);
+  assert.deepEqual(s.progression.steps.map(x => x.typeId), ['up', 'down']);
   assert.deepEqual(resolve(s).data, [2, 22, '2/1', 256, 112, [[3, 2, 7, 20, 14], [4, 1, 7, 20, 13]]]);
 });
 
@@ -38,8 +38,8 @@ test('JI experimental setups keep the origin, period, axes and label choice', ()
 test('repeated 3D steps keep vertices through preset and share round trips, then retune', async () => {
   const s = defaultState();
   s.audio.baseHz = 256;
-  const step = { name: 'Four', color: '#113355', coords: BUILTIN_SHAPES.otonal.offsets, ticks: 8, bass: 2 };
-  s.progression = { composing: true, bpm: 89, steps: [step, step] };
+  const step = { name: 'Four', color: '#113355', typeId: null, coords: BUILTIN_SHAPES.otonal.offsets, ticks: 8, bass: 2 };
+  s.progression = { bpm: 89, steps: [step, step] };
   s.tuning.domain = 'ji';
   const shared = (await decodeStateFromHash(await encodeStateToHash(s))).state;
   assert.deepEqual(shared, s);

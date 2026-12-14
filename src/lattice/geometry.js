@@ -49,6 +49,12 @@ export function getGeometry(id) {
   return GEOMETRIES[id] || GEOMETRIES.triangular;
 }
 
+/** Coordinates → layout space for a geometry, without a camera. */
+export function layoutFor(id) {
+  const { basis } = getGeometry(id);
+  return (i, j, k = 0) => layoutOf(basis, i, j, k);
+}
+
 export const coordId = c => `${c[0]},${c[1]},${c[2] || 0}`;
 
 function layoutOf(basis, i, j, k = 0) {
@@ -125,9 +131,9 @@ export function worldOf(geometryId, c, planeGap = 1) {
 }
 
 /** World offsets of the corners of a block of radius R, from its centre. */
-export function blockCorners(geometryId, radius, planeGap = 1) {
+export function blockCorners(geometryId, radius, planeGap = 1, planes = radius) {
   const out = [];
-  for (const i of [-radius, radius]) for (const j of [-radius, radius]) for (const k of [-radius, radius]) out.push(worldOf(geometryId, [i, j, k], planeGap));
+  for (const i of [-radius, radius]) for (const j of [-radius, radius]) for (const k of [-planes, planes]) out.push(worldOf(geometryId, [i, j, k], planeGap));
   return out;
 }
 
@@ -145,7 +151,7 @@ export function viewFromState(v, width, height, shown = null) {
   const f = worldOf(v.geometry, focus, gap);
   const t = v.target || [0, 0, 0];
   const view = {
-    width, height, planeGap: gap, radius: v.radius, focus, fov: v.fov, yaw: v.yaw, pitch: v.pitch,
+    width, height, planeGap: gap, radius: v.radius, planes: v.planes, focus, fov: v.fov, yaw: v.yaw, pitch: v.pitch,
     distance: v.distance ?? null,
     target: { x: f.x + t[0], y: f.y + t[1], z: f.z + t[2] },
   };
@@ -161,7 +167,7 @@ export function cameraOf(geometryId, view) {
   return {
     yaw: view.yaw ?? -30,
     pitch: view.pitch ?? 25,
-    distance: view.distance ?? fitDistance(blockCorners(geometryId, radius, gap), fov),
+    distance: view.distance ?? fitDistance(blockCorners(geometryId, radius, gap, view.planes), fov),
     target: view.target || worldOf(geometryId, focus, gap),
     focal: view.focal ?? focalLength(view.width, view.height, fov),
     ox: view.ox ?? view.width / 2,
