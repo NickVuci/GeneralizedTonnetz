@@ -111,6 +111,19 @@ try {
     check(await page.isVisible('#derivedChip') && await page.textContent('#axis0Val') === '≈ 3/2'
       && await page.textContent('#axis1Val') === '≈ 5/4' && await page.textContent('#derivedVal') === '≈ 6/5',
       `${name}: the fifth, major third and derived minor third show their 5-limit references`);
+    await page.selectOption('#axis1Ref', '16/13');
+    await page.selectOption('#derivedRef', '7/6');
+    check(await page.textContent('#axis1Val') === '≈ 16/13' && await page.inputValue('#axis1') === '4\\12'
+      && await page.textContent('#derivedVal') === '≈ 7/6' && await page.textContent('#derivedMain') === '3\\12',
+      name + ' independent JI choices leave the tempered axes intact');
+    await page.waitForTimeout(350);
+    await page.reload();
+    await page.waitForSelector('#axis1Ref');
+    check(await page.inputValue('#axis1Ref') === '16/13', name + ' restores the saved JI reference');
+    if (shots) await page.screenshot({ path: shots + '/' + name + '-references.png' });
+    await page.selectOption('#axis1Ref', '');
+    await page.selectOption('#derivedRef', '');
+    check(await page.textContent('#axis1Val') === '≈ 5/4', name + ' restores the automatic reference');
     check(await page.isHidden('#fadeToggle'), name + ' hides depth fade in 2D');
     check(await page.isHidden('#readout'), `${name}: no readout until a note is hovered or chosen`);
     check(await page.evaluate(() => { const d = document.getElementById('dock'); return d.scrollWidth <= d.clientWidth + 1; }), `${name}: the dock fits without scrolling`);
@@ -263,6 +276,7 @@ try {
     await page.uncheck('#commaEnabled');
     await close();
 
+    check(await page.isHidden('#axis1Ref'), name + ' JI mode leaves ratios alone');
     // Temperament: meantone; vanishing commas; MOS defaults to 5L 2s
     await open('tuningPop');
     await page.click('[data-domain="temperament"]');
@@ -270,6 +284,10 @@ try {
     await page.waitForFunction(() => document.getElementById('tuningName').textContent === 'Meantone');
     check(await page.inputValue('#axis1') === '+4g' && await page.textContent('#axis1Val') === '≈ 5/4',
       `${name}: meantone shows the generator count and 5-limit reference`);
+    await page.selectOption('#axis1Ref', '16/13');
+    check(await page.inputValue('#axis1') === '+4g' && await page.textContent('#axis1Val') === '≈ 16/13',
+      name + ' temperament references leave the generator alone');
+    await page.selectOption('#axis1Ref', '');
     await open('scalePop');
     await page.check('#commaEnabled');
     await page.waitForTimeout(300);

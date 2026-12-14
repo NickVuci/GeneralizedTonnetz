@@ -7,10 +7,11 @@ import assert from 'node:assert/strict';
 
 import {
   parseInterval, parseRatio, centsOf, reduceToEquave, formatMonzo, oddLimitOf,
-  patentVal, mapRatioToSteps, nearestJi, jiSetWithinOddLimit, powRatio,
+  patentVal, mapRatioToSteps, nearestJi, jiSetWithinOddLimit, primeLimitOf, powRatio,
 } from '../src/math/xen.js';
 import { findMOSSizes, getMOSScale, rotateScale } from '../src/math/mos.js';
 import { createTuning } from '../src/tuning/tuning.js';
+import { jiReferences } from '../src/tuning/jiReferences.js';
 import { createProjector } from '../src/lattice/geometry.js';
 import {
   resolveChordTypes, splitChordPitches, defaultChordTypes, stepShapes, placementsToSteps,
@@ -723,4 +724,31 @@ test('depth fade clamps to the slider range and survives sharing', async () => {
   s.view.depthFade = 0.37;
   const saved = await decodeStateFromHash(await encodeStateToHash(s));
   assert.equal(saved.state.view.depthFade, 0.37);
+});
+
+test('axis references use 13-limit ratios in the correct register with signed errors', () => {
+  for (const cents of [-700, 0, 300, 400, 700, 1000, 1199, 1900]) {
+    const choices = jiReferences(cents);
+    assert.ok(choices.length > 1);
+    assert.equal(new Set(choices.map(c => c.ratio)).size, choices.length);
+    for (const { ratio, error } of choices) {
+      const r = parseRatio(ratio);
+      assert.ok(primeLimitOf(r) <= 13);
+      assert.ok(Math.abs(error) <= 50);
+      near(error, cents - centsOf(r));
+    }
+  }
+  assert.ok(jiReferences(400).some(c => c.ratio === '16/13'));
+  assert.ok(jiReferences(300).some(c => c.ratio === '11/9'));
+  assert.ok(jiReferences(1000).some(c => c.ratio === '7/4'));
+  assert.equal(jiReferences(-700)[0].ratio, '2/3');
+  assert.equal(jiReferences(1900)[0].ratio, '3/1');
+});
+
+test('axis reference choices are shared independently of tuning', async () => {
+  const state = defaultState();
+  state.view.jiRefs = ['700:40/27', '400:16/13', '1000:7/4', '300:7/6'];
+  const { state: saved } = await decodeStateFromHash(await encodeStateToHash(state));
+  assert.deepEqual(saved.view.jiRefs, state.view.jiRefs);
+  assert.deepEqual(saved.tuning, state.tuning);
 });

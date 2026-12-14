@@ -33,6 +33,7 @@ export function defaultState() {
       // `nearFade` units fade out so the camera can see past them.
       yaw: -30, pitch: 25, radius: 2, planes: 2, distance: null, target: [0, 0, 0], fov: 45, nearFade: 2.5, depthFade: 0.65,
       planeGap: 1, focus: [0, 0, 0], layers: 'all',
+      jiRefs: ['', '', '', ''], // three axes and the derived diagonal
       labels: { edo: 'steps', ji: 'ratio', temperament: 'gen' },
       nodeStyle: 'circles', nodeSize: 0.26, showEdges: true, markUnison: true, echoes: true,
     },
@@ -165,6 +166,7 @@ export function sanitizeState(raw) {
       // 'all': every plane; 'focus': the plane through the focus note in full, its neighbours faded;
       // 'solo': the focused plane alone
       layers: oneOf(v.layers, ['focus', 'all', 'solo'], d.view.layers),
+      jiRefs: d.view.jiRefs.map((_, i) => str(v.jiRefs?.[i], '', 96)),
       labels: {
         edo: oneOf(labels.edo, ['steps', 'edo', 'cents', 'ji', 'none'], 'steps'),
         ji: oneOf(labels.ji, ['ratio', 'cents', 'monzo', 'decimal', 'none'], 'ratio'),
