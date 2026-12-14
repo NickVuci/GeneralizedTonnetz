@@ -689,3 +689,38 @@ test('3D layers vary independently of width and old blocks keep their depth', ()
     assert.equal(scene.nodeIndex.has('0,0,' + (planes + 1)), false);
   }
 });
+
+test('3D depth fade enlarges nearby notes and turns the back into dots as the camera rotates', () => {
+  const state = defaultState();
+  const bundle = createTuning({ domain: 'edo', edo: 22, axes: ['3/2', '5/4', '7/4'] });
+  for (const geometry of ['prismatic', 'tetrahedral']) {
+    state.view.geometry = geometry;
+    const scene = (depthFade, yaw) => {
+      state.view.depthFade = depthFade;
+      return buildScene(state, bundle, { width: 1280, height: 740, radius: 2, yaw, pitch: 25 });
+    };
+    const plain = scene(0, -30);
+    const medium = scene(0.65, -30);
+    const focused = scene(1, -30);
+    const visibleLabels = sc => sc.nodes.filter(n => n.labelAlpha > 0.5).length;
+    assert.ok(visibleLabels(plain) > visibleLabels(medium));
+    assert.ok(visibleLabels(medium) > visibleLabels(focused));
+    const sorted = focused.nodes.filter(n => n.pickable).sort((a, b) => a.depth - b.depth);
+    const nearest = sorted[0], farthest = sorted.at(-1);
+    assert.equal(nearest.labelAlpha, 1);
+    assert.ok(nearest.r > plain.nodeIndex.get(nearest.id).r);
+    assert.equal(farthest.dot, 1);
+    assert.equal(farthest.labelAlpha, 0);
+    assert.ok(farthest.r <= farthest.fullR / 4);
+    assert.equal(scene(1, 150).nodeIndex.get(nearest.id).labelAlpha, 0);
+  }
+});
+
+test('depth fade clamps to the slider range and survives sharing', async () => {
+  assert.equal(sanitizeState({ view: { depthFade: -1 } }).view.depthFade, 0);
+  assert.equal(sanitizeState({ view: { depthFade: 2 } }).view.depthFade, 1);
+  const s = defaultState();
+  s.view.depthFade = 0.37;
+  const saved = await decodeStateFromHash(await encodeStateToHash(s));
+  assert.equal(saved.state.view.depthFade, 0.37);
+});

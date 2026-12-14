@@ -8,7 +8,7 @@
 //   The 3D camera glides: the store holds where it is going, the view eases there.
 
 import { pickNodes } from '../lattice/picking.js?v=1.3.0';
-import { buildScene } from '../lattice/scene.js?v=1.3.0';
+import { buildScene } from '../lattice/scene.js?v=1.3.2';
 import { drawScene, paletteFromCss } from '../render/draw.js?v=1.3.0';
 import { canvasPainter } from '../render/painter.js?v=1.3.0';
 import { pointInPolygon, polygonArea, convexHull, coordId, getGeometry, viewFromState, cameraOf, worldOf } from '../lattice/geometry.js?v=1.3.0';

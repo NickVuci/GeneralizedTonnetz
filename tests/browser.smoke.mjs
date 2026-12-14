@@ -111,6 +111,7 @@ try {
     check(await page.isVisible('#derivedChip') && await page.textContent('#axis0Val') === '≈ 3/2'
       && await page.textContent('#axis1Val') === '≈ 5/4' && await page.textContent('#derivedVal') === '≈ 6/5',
       `${name}: the fifth, major third and derived minor third show their 5-limit references`);
+    check(await page.isHidden('#fadeToggle'), name + ' hides depth fade in 2D');
     check(await page.isHidden('#readout'), `${name}: no readout until a note is hovered or chosen`);
     check(await page.evaluate(() => { const d = document.getElementById('dock'); return d.scrollWidth <= d.clientWidth + 1; }), `${name}: the dock fits without scrolling`);
     check(await page.isHidden('#layoutMenu') && (await page.getAttribute('#layoutToggle', 'aria-label')) === 'Lattice: Tonnetz',
@@ -305,6 +306,20 @@ try {
     check((await page.getAttribute('#layoutToggle', 'aria-label')) === 'Lattice: Tetrahedral', `${name}: the lattice button shows the new type`);
     check(await page.isVisible('#planeTools') && await page.isVisible('#panMode') && await page.isVisible('#topViewBtn'),
       `${name}: 3D controls join the rail`);
+    await page.click('#fadeToggle');
+    const fade = page.locator('#depthFadeInput');
+    await fade.press('End');
+    if (shots) {
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: shots + "/" + name + "-fade.png" });
+    }
+    check(await fade.inputValue() === '1' && await page.textContent('#depthFadeVal') === '1.00', name + ' adjusts depth fade to maximum');
+    await fade.press('Home');
+    check(await fade.inputValue() === '0' && await fade.isVisible(), name + ' can turn off depth fade without closing');
+    await close();
+    check(await fade.isHidden(), name + ' collapses depth fade');
+    await page.waitForTimeout(300);
+    check((await stored(page)).view.depthFade === 0, name + ' saves depth fade');
     const yaw0 = (await stored(page)).view.yaw;
     const b3 = await page.locator('#lattice').boundingBox();
     await page.mouse.move(b3.x + b3.width * 0.3, b3.y + b3.height * 0.4);

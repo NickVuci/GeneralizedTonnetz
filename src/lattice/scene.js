@@ -137,6 +137,7 @@ export function buildScene(state, bundle, view) {
         }
       }
     }
+    if (state.view.depthFade > 0) fadeDistantNotes(nodes, view, state.view);
   } else {
     let range = proj.visibleRange(margin);
     const count = (range.iMax - range.iMin + 1) * (range.jMax - range.jMin + 1);
@@ -270,7 +271,7 @@ function gridIndex(grid) {
  *   onScreen, pickable
  */
 function appearance3D(vs, view, proj, layerMode) {
-  const nodeR = NODE_RADIUS_3D * (vs.nodeSize ?? 0.26);
+  const nodeR = NODE_RADIUS_3D * (vs.nodeSize ?? 0.26) * (1 + 0.25 * (vs.depthFade ?? 0));
   const labelScale = vs.labelScale ?? 0.9;
   const fade = Math.max(0, vs.nearFade ?? NEAR_FADE_DEFAULT);
   const nearA = NEAR_FADE_START * fade, nearB = fade;
@@ -315,4 +316,33 @@ function appearance3D(vs, view, proj, layerMode) {
     node.onScreen = node.x + node.r > 0 && node.y + node.r > 0 && node.x - node.r < W && node.y - node.r < H;
     node.pickable = !node.hidden && node.onScreen && alpha >= PICK_ALPHA && weight >= 0.3;
   };
+}
+
+// Use camera depth, so turning the lattice changes which notes stand out.
+// Exclude hidden planes and notes the camera has already passed through.
+function fadeDistantNotes(nodes, view, { depthFade: amount, nearFade = NEAR_FADE_DEFAULT }) {
+  let front = Infinity, back = -Infinity;
+  for (const n of nodes) {
+    if (n.hidden || n.off) continue;
+    // Ease off-screen notes out of the depth range instead of snapping at the viewport edge.
+    const outside = Math.max(0, -n.x, n.x - view.width, -n.y, n.y - view.height) / n.ppu;
+    front = Math.min(front, Math.max(n.depth, nearFade * 0.85) + outside);
+    back = Math.max(back, n.depth);
+  }
+  if (!Number.isFinite(front)) return;
+  // The transition moves from beyond the back to the nearest portion.
+  // Keep a minimum depth span while flying through the last few layers.
+  const span = Math.max(4, back - front);
+  const start = 1 - 0.93 * amount;
+  const end = start + 0.1 + 0.42 * (1 - amount);
+  for (const n of nodes) {
+    const t = (n.depth - front) / span;
+    const fade = smoothstep(start, end, t);
+    if (!fade) continue;
+    n.r = Math.min(n.r, n.fullR * (1 - 0.8 * fade));
+    n.dot = Math.max(n.dot, fade);
+    n.labelAlpha = Math.min(n.labelAlpha, 1 - fade);
+    n.onScreen = n.x + n.r > 0 && n.y + n.r > 0 && n.x - n.r < view.width && n.y - n.r < view.height;
+    n.pickable = n.pickable && n.onScreen;
+  }
 }
