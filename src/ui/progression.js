@@ -78,7 +78,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     $('seqClear').disabled = empty;
     if (mode) {
       const action = mode === 'insert' ? 'Insert after' : 'Replace';
-      $('seqPrompt').firstElementChild.textContent = action + ' step ' + (selected + 1) + ' · Tap a shape or Build';
+      $('seqPrompt').firstElementChild.textContent = action + ' step ' + (selected + 1) + ' · Tap a shape or pick notes from New chord';
     }
     redraw();
   }

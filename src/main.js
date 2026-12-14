@@ -4,8 +4,8 @@
 // for tuning, scale, view, export and chord editing. Every chord placed on the
 // lattice is a step of the progression, and every step is drawn on the lattice.
 
-import { createBuilder } from './ui/builder.js?v=1.3.0';
-import { createProgression } from './ui/progression.js?v=1.3.1';
+import { createBuilder } from './ui/builder.js?v=1.3.4';
+import { createProgression } from './ui/progression.js?v=1.3.4';
 import { createStore } from './ui/store.js?v=1.3.3';
 import { createLatticeView } from './ui/latticeView.js?v=1.3.2';
 import { createFlyout, closeFlyout } from './ui/flyout.js?v=1.3.2';
@@ -183,7 +183,12 @@ const progression = createProgression({
   activate: () => { closePop(); ui.tool = 'chord'; },
 });
 
-const builder = createBuilder({ store, view, progression, getBundle, toast, clearHover() {
+const builder = createBuilder({ store, view, progression, getBundle, toast, useShape({ names, pitches }) {
+  editChord('new');
+  $('chordPitches').value = pitches.join(' ');
+  if (!$('chordName').value.trim()) $('chordName').value = names[0] || '';
+  previewNewChord();
+}, clearHover() {
   closePop();
   closeFlyout();
   ui.pointer = ui.hover = ui.ghost = ui.selected = null;
@@ -550,7 +555,6 @@ document.addEventListener('keydown', e => {
     if ((k === 'z' && e.shiftKey) || k === 'y') { if (store.redo()) e.preventDefault(); return; }
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key.toLowerCase() === 'b') { if (!e.repeat) $('build').click(); return; }
   if ((e.key === 'f' || e.key === 'F') && (ui.hover || ui.selected)) {
     // F: fly to the hovered (or selected) note
     const n = ui.hover || view.getScene()?.nodeIndex.get(ui.selected);
@@ -776,7 +780,7 @@ $('zoomInBtn').addEventListener('click', () => view.zoomCentre(1.2));
 $('zoomOutBtn').addEventListener('click', () => view.zoomCentre(1 / 1.2));
 
 // ── dock: what a click does ──
-// Play, Scale and Build are always in view. Chord shapes sit behind one button
+// Play and Scale are always in view. Chord shapes sit behind one button
 // that shows the current shape and extends upward into the full list, with
 // editing, a new shape and clearing every placed chord.
 const ANY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18L12 4z"/><path d="M7.5 12h9"/></svg>';
@@ -900,6 +904,7 @@ function renderChordPop() {
   $('chordPop').querySelector('.pop-head b').textContent = isNew ? 'New chord' : t.name;
   $('chordAddActions').hidden = !isNew;
   $('chordEditActions').hidden = isNew;
+  $('pickChordNotes').hidden = !isNew;
   $('chordPitches').hidden = !isNew && !!t.shape;
   $('chordQuick').hidden = !isNew;
   if (isNew) {
@@ -978,6 +983,7 @@ $('chordFillBtn').addEventListener('click', () => {
   toast(fresh.length ? `Added ${type.name} × ${fresh.length}` : best.size ? `${type.name} is already on every degree` : `${type.name} does not fit this scale`);
 });
 // Live check of the pitches being typed: what they resolve to here, or why not.
+$('pickChordNotes').onclick = () => builder.open();
 function previewNewChord() {
   if (ui.chordEdit !== 'new') return;
   const scene = view.getScene();
