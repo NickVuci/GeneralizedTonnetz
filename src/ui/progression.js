@@ -1,5 +1,6 @@
 import { suggestSteps } from '../overlays/ideas.js';
-import { MAX_STEPS, MAX_VOICES, validCoord } from '../state/schema.js';
+import { MAX_STEPS, MAX_VOICES, validCoord } from '../state/schema.js?v=1.3.0';
+import { coordId } from '../lattice/geometry.js?v=1.3.0';
 import { voiceStep, xenStudioLink } from '../overlays/progression.js?v=1.2.1';
 import { previewSequence, playFrequencies, stopAll } from '../audio/audio.js?v=1.2.0';
 
@@ -53,7 +54,9 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     const { width, height } = scene.view;
     const offscreen = step.coords.some(c => {
       const p = scene.projector.project(c);
-      return p.x < 24 || p.x > width - 45 || p.y < 52 || p.y > height - 74;
+      // In 3D a note behind the camera or faded out beside it is not in view either.
+      const faded = scene.dims === 3 && !(scene.nodeIndex.get(coordId(c))?.alpha >= 0.5);
+      return p.behind || faded || p.x < 24 || p.x > width - 45 || p.y < 52 || p.y > height - 74;
     });
     if (scene.dims === 3) {
       const focus = store.get().view.focus;

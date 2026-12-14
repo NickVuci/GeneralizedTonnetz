@@ -1,6 +1,6 @@
 // Drafts stay outside project history until the musician commits a whole step.
-import { coordId } from '../lattice/geometry.js';
-import { MAX_VOICES, MAX_STEPS, validCoord, MAX_FOCUS } from '../state/schema.js?v=1.1.0';
+import { coordId } from '../lattice/geometry.js?v=1.3.0';
+import { MAX_VOICES, MAX_STEPS, validCoord, MAX_FOCUS } from '../state/schema.js?v=1.3.0';
 import { voiceStep } from '../overlays/progression.js';
 import { playFrequencies, stopAll } from '../audio/audio.js?v=1.2.0';
 
@@ -91,7 +91,9 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     const scene = view.getScene();
     if (scene?.dims !== 3 || c.some(v => Math.abs(v) > MAX_FOCUS)) return;
     const n = scene.nodeIndex.get(coordId(c));
-    if (!n || n.layer || n.x < 20 || n.y < 54 || n.x > scene.view.width - 55 || n.y > scene.view.height - 24) view.focusOn(c);
+    // Fly to the note when it is out of view, faded beside the camera, or on a plane drawn faint.
+    if (!n || n.alpha < 0.5 || (n.layer && scene.layerMode !== 'all') ||
+      n.x < 20 || n.y < 54 || n.x > scene.view.width - 55 || n.y > scene.view.height - 24) view.focusOn(c);
   }
   const indexOf = c => draft.coords.findIndex(q => coordId(q) === coordId(c));
   function remove(i) {

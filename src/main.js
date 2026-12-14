@@ -3,23 +3,24 @@
 // at the bottom of the lattice, and popovers for tuning, scale, view, export
 // and chord editing.
 
-import { createBuilder } from './ui/builder.js?v=1.2.0';
-import { createProgression } from './ui/progression.js?v=1.2.1';
-import { createStore } from './ui/store.js?v=1.1.0';
-import { createLatticeView } from './ui/latticeView.js?v=1.1.0';
+import { createBuilder } from './ui/builder.js?v=1.3.0';
+import { createProgression } from './ui/progression.js?v=1.3.0';
+import { createStore } from './ui/store.js?v=1.3.0';
+import { createLatticeView } from './ui/latticeView.js?v=1.3.0';
 import {
   exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview, drawViewPreview,
-} from './ui/exporter.js?v=1.1.0';
+} from './ui/exporter.js?v=1.3.0';
 import { createTuning, LABEL_FORMATS } from './tuning/tuning.js';
-import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js?v=1.1.0';
+import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js?v=1.3.0';
 import {
   encodeStateToHash, decodeStateFromHash, loadStoredState,
   createPresetDocument, parsePresetDocument, loadSavedSetups, saveSavedSetups,
-} from './state/share.js?v=1.1.0';
+} from './state/share.js?v=1.3.0';
 import { BUILTIN_SHAPES, CHORD_PALETTE, togglePlacement, rootsInScale, findPlacementIndex, resolveChordTypes } from './overlays/chords.js';
 import { mosOptions, listCommas } from './overlays/scale.js';
 import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
-import { getGeometry, coordId, pointInPolygon, polygonArea } from './lattice/geometry.js';
+import { getGeometry, coordId, pointInPolygon, polygonArea } from './lattice/geometry.js?v=1.3.0';
+import { MIN_DISTANCE } from './lattice/camera.js?v=1.3.0';
 import { playFrequencies } from './audio/audio.js?v=1.2.0';
 import { mod } from './math/mos.js';
 import { centsOf, formatCents, jiSetWithinOddLimit, OCTAVE, parseRatio, powRatio } from './math/xen.js';
@@ -149,6 +150,7 @@ const view = createLatticeView({
   onClick: handleCanvasClick,
   getOverlayOptions: (scene, screen) => {
     afterRender(scene);
+    trackLost(scene);
     const opts = { selected: ui.selected, sounding: ui.sounding, ghost: ui.ghost, hovered: ui.hover?.id || null };
     const draft = builder.current();
     if (draft) {
@@ -164,6 +166,8 @@ const view = createLatticeView({
   },
   onRendered: frame => {
     if (ui.pop === 'exportPop' && ui.output === 'view') drawViewPreview($('exportPreview'), frame);
+    // A fitted 3D distance is only known once the lattice has a size.
+    if (ui.pop === 'viewPop' && is3d()) syncViewControls();
   },
 });
 
@@ -195,6 +199,26 @@ store.subscribe((state, meta) => {
   $('redoBtn').disabled = !store.canRedo();
   if (meta.source === 'view') syncViewControls();
   else syncAll();
+});
+
+// 3D: flying out of the block can leave nothing in view. After a moment, offer the way back.
+let lostTimer = 0;
+const seesNothing = scene => scene?.dims === 3 && !scene.nodes.some(n => n.onScreen && n.alpha > 0.3 && !n.hidden);
+function trackLost(scene) {
+  if (!seesNothing(scene)) {
+    clearTimeout(lostTimer);
+    lostTimer = 0;
+    if (!$('lostHint').hidden) $('lostHint').hidden = true;
+    return;
+  }
+  if ($('lostHint').hidden && !lostTimer) {
+    lostTimer = setTimeout(() => { lostTimer = 0; if (seesNothing(view.getScene())) $('lostHint').hidden = false; }, 700);
+  }
+}
+$('lostHint').addEventListener('click', () => {
+  // Keep the camera's direction; bring its pivot back to the focused note at a distance that shows the block.
+  store.update(s => { s.view.target = [0, 0, 0]; s.view.distance = null; }, { source: 'view' });
+  $('lostHint').hidden = true;
 });
 
 // Things that depend on the scene (resolved chords, comma list) refresh after each frame.
@@ -659,7 +683,7 @@ renderSaved();
 bindSeg('geometry', g => store.update(s => { s.view.geometry = g; }));
 bindSeg('nodestyle', v => store.update(s => { s.view.nodeStyle = v; }));
 onChange('labelSelect', (s, el) => { s.view.labels[s.tuning.domain] = el.value; });
-onInput('spacingInput', (s, el) => { s.view[is3d() ? 'spacing3d' : 'spacing'] = Number(el.value); }, { source: 'view' });
+onInput('spacingInput', (s, el) => { s.view.spacing = Number(el.value); }, { source: 'view' });
 onInput('nodeSizeInput', (s, el) => { s.view.nodeSize = Number(el.value); }, { source: 'view' });
 onInput('rotationInput', (s, el) => { s.view.rotation = Number(el.value); }, { source: 'view' });
 onInput('radiusInput', (s, el) => { s.view.radius = Number(el.value); }, { source: 'view' });
@@ -667,6 +691,20 @@ onInput('yawInput', (s, el) => { s.view.yaw = Number(el.value); }, { source: 'vi
 onInput('pitchInput', (s, el) => { s.view.pitch = Number(el.value); }, { source: 'view' });
 onChange('edgesInput', (s, el) => { s.view.showEdges = el.checked; });
 onInput('gapInput', (s, el) => { s.view.planeGap = Number(el.value); }, { source: 'view' });
+// 3D distance on a log scale: each step of the slider is the same proportion.
+const DISTANCE_SLIDER_MAX = 120;
+const sliderToDistance = x => MIN_DISTANCE * (DISTANCE_SLIDER_MAX / MIN_DISTANCE) ** (x / 100);
+const distanceToSlider = d => 100 * Math.log(d / MIN_DISTANCE) / Math.log(DISTANCE_SLIDER_MAX / MIN_DISTANCE);
+onInput('distanceInput', (s, el) => { s.view.distance = sliderToDistance(Number(el.value)); }, { source: 'view' });
+onInput('fovInput', (s, el) => {
+  // Keep the notes at the pivot the same size, so the slider changes only the depth effect.
+  const next = Number(el.value);
+  const d = s.view.distance ?? view.camera()?.distance;
+  const tan = a => Math.tan(a * Math.PI / 360);
+  if (s.view.distance !== null && d) s.view.distance = d * tan(s.view.fov) / tan(next);
+  s.view.fov = next;
+}, { source: 'view' });
+onInput('nearFadeInput', (s, el) => { s.view.nearFade = Number(el.value); }, { source: 'view' });
 for (const button of document.querySelectorAll('[data-depth]')) {
   button.onclick = () => store.update(s => { s.view.layers = button.dataset.depth; }, { source: 'view' });
 }
@@ -685,7 +723,7 @@ onChange('baseHzInput', (s, el) => { s.audio.baseHz = Number(el.value); });
 onChange('timbreSelect', (s, el) => { s.audio.timbre = el.value; });
 
 $('resetViewBtn').addEventListener('click', () => store.update(s => {
-  if (is3d()) Object.assign(s.view, { yaw: -30, pitch: 25, panX: 0, panY: 0, focus: [0, 0, 0] });
+  if (is3d()) Object.assign(s.view, { yaw: -30, pitch: 25, target: [0, 0, 0], distance: null, focus: [0, 0, 0] });
   else Object.assign(s.view, { cx: 0, cy: 0, rotation: 0 });
 }, { source: 'view' }));
 $('undoBtn').addEventListener('click', () => store.undo());
@@ -1036,15 +1074,23 @@ $('resetAllBtn').addEventListener('click', () => {
 function syncViewControls() {
   const v = store.get().view;
   const three = is3d();
-  const zoom = Math.round(three ? v.spacing3d : v.spacing);
   const yawDeg = ((Math.round(v.yaw) + 540) % 360) - 180;
-  $('spacingVal').textContent = zoom;
+  $('spacingVal').textContent = Math.round(v.spacing);
   $('nodeSizeVal').textContent = v.nodeSize.toFixed(2);
   $('rotationVal').textContent = `${Math.round(v.rotation)}°`;
   $('radiusVal').textContent = `${2 * v.radius + 1}³`;
   $('yawVal').textContent = `${yawDeg}°`;
   $('pitchVal').textContent = `${Math.round(v.pitch)}°`;
-  setVal('spacingInput', Math.round(three ? v.spacing3d : v.spacing));
+  setVal('spacingInput', Math.round(v.spacing));
+  const distance = v.distance ?? view.camera()?.distance;
+  if (distance) {
+    setVal('distanceInput', Math.round(distanceToSlider(distance) * 2) / 2);
+    $('distanceVal').textContent = v.distance === null ? 'Fit' : distance < 10 ? distance.toFixed(1) : Math.round(distance);
+  }
+  setVal('fovInput', Math.round(v.fov));
+  $('fovVal').textContent = `${Math.round(v.fov)}°`;
+  setVal('nearFadeInput', v.nearFade);
+  $('nearFadeVal').textContent = v.nearFade ? v.nearFade.toFixed(1) : 'Off';
   setVal('nodeSizeInput', v.nodeSize);
   setVal('rotationInput', v.rotation);
   setVal('radiusInput', v.radius);

@@ -256,8 +256,16 @@ try {
     await page.click('#topViewBtn');
     await page.waitForTimeout(350);
     check((await stored(page)).view.pitch >= 85, `${name}: top view looks down on the plane`);
-    const c4 = await centre();
-    await page.mouse.dblclick(c4.x + 84, c4.y);
+    // Ask the app's own projector where the next note along → is.
+    const n4 = await page.evaluate(async () => {
+      const g = await import('/src/lattice/geometry.js?v=1.3.0');
+      const v = JSON.parse(localStorage.getItem('nv:tonnetz:state')).view;
+      const c = document.getElementById('lattice');
+      const r = c.getBoundingClientRect();
+      const q = g.createProjector(v.geometry, g.viewFromState(v, c.clientWidth, c.clientHeight)).project([1, 0, 0]);
+      return { x: r.left + q.x, y: r.top + q.y };
+    });
+    await page.mouse.dblclick(n4.x, n4.y);
     await page.waitForTimeout(400);
     check(JSON.stringify((await stored(page)).view.focus) === '[1,0,0]', `${name}: double-clicking a note flies to it (focus ${JSON.stringify((await stored(page)).view.focus)})`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-3d-top.png` });

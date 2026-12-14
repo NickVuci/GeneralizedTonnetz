@@ -4,10 +4,13 @@
 
 import { defaultChordTypes, CHORD_PALETTE, BUILTIN_SHAPES } from '../overlays/chords.js';
 import { TEMPERAMENTS } from '../tuning/temperaments.js';
+import { wrapDegrees, MIN_DISTANCE, MAX_DISTANCE, FOV_MIN, FOV_MAX } from '../lattice/camera.js?v=1.3.0';
 
 export const STATE_VERSION = 1;
 export const MAX_PAN = 150;   // layout units from 1/1 the 2D view may travel
 export const MAX_FOCUS = 40;  // lattice steps from 1/1 the 3D focus may travel
+export const MAX_RADIUS = 8;  // the 3D block holds up to (2·8 + 1)³ notes
+export const MAX_TARGET = 200; // lattice units the 3D camera may wander from the focus
 export const SCHEMA_ID = 'generalized-tonnetz';
 
 export const PAPER_SIZES = {
@@ -25,7 +28,11 @@ export function defaultState() {
     tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'], temperament: 'meantone', generator: null },
     view: {
       geometry: 'triangular', rotation: 0, spacing: 72, cx: 0, cy: 0,
-      yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0, spacing3d: 84, planeGap: 1, focus: [0, 0, 0], layers: 'focus',
+      // 3D camera: it looks at the focus note plus `target` (lattice units) from `distance`
+      // (null: far enough to see the whole block), with a `fov`° lens. Notes nearer than
+      // `nearFade` units fade out so the camera can see past them.
+      yaw: -30, pitch: 25, radius: 2, distance: null, target: [0, 0, 0], fov: 45, nearFade: 2.5,
+      planeGap: 1, focus: [0, 0, 0], layers: 'all',
       labels: { edo: 'steps', ji: 'ratio', temperament: 'gen' },
       nodeStyle: 'circles', nodeSize: 0.26, showEdges: true, markUnison: true,
     },
@@ -136,17 +143,20 @@ export function sanitizeState(raw) {
       // so the view stays within reach of the origin ("Recentre" always comes back).
       cx: numIn(v.cx, 0, -MAX_PAN, MAX_PAN),
       cy: numIn(v.cy, 0, -MAX_PAN, MAX_PAN),
-      yaw: numIn(v.yaw, d.view.yaw, -720, 720),
+      yaw: wrapDegrees(numIn(v.yaw, d.view.yaw, -1e6, 1e6)),
       pitch: numIn(v.pitch, d.view.pitch, -89, 89),
-      radius: intIn(v.radius, d.view.radius, 1, 6),
-      panX: numIn(v.panX, 0, -1e4, 1e4),
-      panY: numIn(v.panY, 0, -1e4, 1e4),
+      radius: intIn(v.radius, d.view.radius, 1, MAX_RADIUS),
+      distance: v.distance === null || v.distance === undefined ? null : numIn(v.distance, null, MIN_DISTANCE, MAX_DISTANCE),
+      target: Array.isArray(v.target) && v.target.length === 3
+        ? v.target.map(x => numIn(x, 0, -MAX_TARGET, MAX_TARGET)) : [0, 0, 0],
+      fov: numIn(v.fov, d.view.fov, FOV_MIN, FOV_MAX),
+      nearFade: numIn(v.nearFade, d.view.nearFade, 0, 6),
       planeGap: numIn(v.planeGap, 1, 1, 2.5),
-      spacing3d: numIn(v.spacing3d, d.view.spacing3d, 12, 400),
       focus: Array.isArray(v.focus) && v.focus.length === 3 && v.focus.every(x => Number.isInteger(Number(x)))
         ? v.focus.map(x => Math.max(-MAX_FOCUS, Math.min(MAX_FOCUS, Number(x)))) : [0, 0, 0],
-      // 'focus': the plane through the focus note is drawn in full, other planes faded
-      layers: oneOf(v.layers, ['focus', 'all', 'solo'], 'focus'),
+      // 'all': every plane; 'focus': the plane through the focus note in full, its neighbours faded;
+      // 'solo': the focused plane alone
+      layers: oneOf(v.layers, ['focus', 'all', 'solo'], d.view.layers),
       labels: {
         edo: oneOf(labels.edo, ['steps', 'edo', 'cents', 'ji', 'none'], 'steps'),
         ji: oneOf(labels.ji, ['ratio', 'cents', 'monzo', 'decimal', 'none'], 'ratio'),

@@ -3,6 +3,8 @@
 // one unit = one node spacing. Coordinates are always [i, j, k]; in 2D k = 0.
 // Pure: no DOM.
 
+import { createCamera, focalLength, fitDistance, FOV_DEFAULT } from './camera.js?v=1.3.0';
+
 export const SQRT3_2 = Math.sqrt(3) / 2;
 
 // Edge colours are palette indices: 0–2 = the three generator axes, 3 = derived edges.
@@ -60,10 +62,13 @@ function layoutOf(basis, i, j, k = 0) {
 /**
  * A projector maps lattice coordinates to the screen.
  * 2D view: { width, height, spacing, cx, cy, rotation }
- * 3D view adds: { yaw, pitch, panX, panY, radius, focus: [i,j,k], centre? } and uses
- * perspective. The camera turns about `centre` (layout space), by default the focus note.
+ * 3D view: { width, height, yaw, pitch, radius, focus: [i,j,k], planeGap, fov,
+ *   distance?, target?, focal?, ox?, oy? } — a perspective camera (see camera.js)
+ *   that looks at `target` (world space, default the focus note) from `distance`
+ *   (default: the block fills the view).
  * project(c) → { x, y, depth, scale }: depth grows away from the viewer, scale is
- * the perspective factor for sizes (1 in 2D).
+ * the perspective factor for sizes (1 in 2D and at the camera's pivot in 3D).
+ * In 3D it also gives ppu (pixels per lattice unit) and `behind` (too near to draw).
  */
 export function createProjector(geometryId, view) {
   const g = getGeometry(geometryId);
@@ -113,52 +118,95 @@ function projector2D(g, view) {
   return { geometry: g, dims: 2, view, toLayout, toScreen, project, fromScreen, layoutFromScreen, screenDelta, visibleRange };
 }
 
-function projector3D(g, view) {
-  const yaw = (view.yaw ?? -30) * Math.PI / 180;
-  const pitch = (view.pitch ?? 25) * Math.PI / 180;
-  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const s = view.spacing;
-  const hw = view.width / 2, hh = view.height / 2;
-  const R = Math.max(1, view.radius ?? 3);
+/** World position (layout space with planes spread by the gap) of a lattice point. */
+export function worldOf(geometryId, c, planeGap = 1) {
+  const p = layoutOf(getGeometry(geometryId).basis, c[0], c[1], c[2] || 0);
+  return { x: p.x, y: p.y, z: p.z * planeGap };
+}
+
+/** World offsets of the corners of a block of radius R, from its centre. */
+export function blockCorners(geometryId, radius, planeGap = 1) {
+  const out = [];
+  for (const i of [-radius, radius]) for (const j of [-radius, radius]) for (const k of [-radius, radius]) out.push(worldOf(geometryId, [i, j, k], planeGap));
+  return out;
+}
+
+/**
+ * The projector view for the stored view state on a viewport. In 3D, `shown`
+ * (an animated { yaw, pitch, distance, target, fov }) overrides the stored camera
+ * while the view glides to it.
+ */
+export function viewFromState(v, width, height, shown = null) {
+  if (getGeometry(v.geometry).dims !== 3) {
+    return { width, height, spacing: v.spacing, cx: v.cx, cy: v.cy, rotation: v.rotation };
+  }
+  const gap = v.planeGap ?? 1;
+  const focus = v.focus || [0, 0, 0];
+  const f = worldOf(v.geometry, focus, gap);
+  const t = v.target || [0, 0, 0];
+  const view = {
+    width, height, planeGap: gap, radius: v.radius, focus, fov: v.fov, yaw: v.yaw, pitch: v.pitch,
+    distance: v.distance ?? null,
+    target: { x: f.x + t[0], y: f.y + t[1], z: f.z + t[2] },
+  };
+  return shown ? { ...view, ...shown } : view;
+}
+
+/** The camera a 3D view describes, with every default filled in. */
+export function cameraOf(geometryId, view) {
+  const gap = view.planeGap ?? 1;
+  const fov = view.fov ?? FOV_DEFAULT;
+  const radius = Math.max(1, Math.round(view.radius ?? 3));
   const focus = view.focus || [0, 0, 0];
-  // Turn about the focus note (or an animated centre while flying to a new focus).
-  const centre = view.centre || layoutOf(g.basis, focus[0], focus[1], focus[2]);
-  // Camera distance in layout units: far enough for a gentle perspective.
-  const D = 4 * R + 8;
+  return {
+    yaw: view.yaw ?? -30,
+    pitch: view.pitch ?? 25,
+    distance: view.distance ?? fitDistance(blockCorners(geometryId, radius, gap), fov),
+    target: view.target || worldOf(geometryId, focus, gap),
+    focal: view.focal ?? focalLength(view.width, view.height, fov),
+    ox: view.ox ?? view.width / 2,
+    oy: view.oy ?? view.height / 2,
+    fov,
+  };
+}
+
+function projector3D(g, view) {
+  const gap = view.planeGap ?? 1;
+  const radius = Math.max(1, Math.round(view.radius ?? 3));
+  const focus = view.focus || [0, 0, 0];
+  const cam = createCamera(cameraOf(g.id, view));
+  const refPpu = cam.ppuAtTarget;
 
   const toLayout = (i, j, k = 0) => layoutOf(g.basis, i, j, k);
-  function camera(p) {
-    const x = p.x - centre.x, y = p.y - centre.y, z = (p.z - centre.z) * (view.planeGap ?? 1);
-    const x1 = x * cy - y * sy, y1 = x * sy + y * cy;
-    // camera looks along +y1 and down by `pitch` (view direction (0, cos p, −sin p)); z is up
-    const depth = y1 * cp - z * sp;
-    const up = z * cp + y1 * sp;
-    return { x: x1, up, depth };
-  }
+  const toWorld = (i, j, k = 0) => {
+    const p = layoutOf(g.basis, i, j, k);
+    p.z *= gap;
+    return p;
+  };
   function project(c) {
-    const q = camera(layoutOf(g.basis, c[0], c[1], c[2] || 0));
-    const f = D / (D + q.depth);
-    return {
-      x: hw + (q.x * f + (view.panX || 0)) * s,
-      y: hh - (q.up * f + (view.panY || 0)) * s,
-      depth: q.depth,
-      scale: f,
-    };
+    const q = cam.project(toWorld(c[0], c[1], c[2] || 0));
+    q.scale = q.ppu / refPpu;
+    return q;
   }
   const toScreen = (i, j, k = 0) => project([i, j, k]);
   function screenDelta(dxPx, dyPx) {
-    return { x: dxPx / s, y: -dyPx / s };
+    return { x: dxPx / refPpu, y: -dyPx / refPpu };
   }
   /** Unit screen directions of the three axes (for the orientation gizmo). */
   function axisDirections() {
+    const { right, up, forward } = cam.basis;
     return [0, 1, 2].map(a => {
-      const e = [0, 0, 0]; e[a] = 1;
-      const q = camera({ x: centre.x + g.basis[a][0], y: centre.y + g.basis[a][1], z: centre.z + g.basis[a][2] });
-      const len = Math.hypot(q.x, q.up) || 1;
-      return { x: q.x / len, y: -q.up / len, depth: q.depth, flat: len };
+      const v = { x: g.basis[a][0], y: g.basis[a][1], z: g.basis[a][2] * gap };
+      const x = v.x * right.x + v.y * right.y + v.z * right.z;
+      const u = v.x * up.x + v.y * up.y + v.z * up.z;
+      const len = Math.hypot(x, u) || 1;
+      return { x: x / len, y: -u / len, depth: v.x * forward.x + v.y * forward.y + v.z * forward.z, flat: Math.min(1, len) };
     });
   }
-  return { geometry: g, dims: 3, view, toLayout, toScreen, project, screenDelta, axisDirections, focus, radius: Math.round(R) };
+  return {
+    geometry: g, dims: 3, view, camera: cam, toLayout, toWorld, toScreen, project, screenDelta, axisDirections,
+    focus, radius, spacing: refPpu,
+  };
 }
 
 /** Barycentric point-in-triangle (from GT geometry.js). */

@@ -1,24 +1,26 @@
 // The interactive lattice canvas: sizing, drawing, pan/zoom/orbit, hover and click.
 //   2D: drag pans, wheel or pinch zooms about the pointer.
-//   3D: drag orbits, Shift-drag (or right-drag, or two fingers) pans, wheel or pinch zooms;
-//       double-click (or F) flies to a note; arrows walk the focused plane,
-//       Page Up/Down change plane, Shift+arrows orbit.
+//   3D: a camera that flies. Drag turns it about its pivot; Shift-drag (or right-drag,
+//       or two fingers) slides it; wheel or pinch moves it toward the pointer and,
+//       once close, on through the lattice. W A S D fly, Q E sink and rise.
+//       Double-click (or F) flies to a note; arrows walk the focused plane,
+//       Page Up/Down change plane, Shift+arrows turn.
+//   The 3D camera glides: the store holds where it is going, the view eases there.
 
-import { pickNodes } from '../lattice/picking.js';
-import { buildScene } from '../lattice/scene.js?v=1.1.0';
-import { drawScene, paletteFromCss } from '../render/draw.js?v=1.1.0';
-import { canvasPainter } from '../render/painter.js';
-import { pointInPolygon, polygonArea, convexHull, coordId, getGeometry } from '../lattice/geometry.js';
+import { pickNodes } from '../lattice/picking.js?v=1.3.0';
+import { buildScene } from '../lattice/scene.js?v=1.3.0';
+import { drawScene, paletteFromCss } from '../render/draw.js?v=1.3.0';
+import { canvasPainter } from '../render/painter.js?v=1.3.0';
+import { pointInPolygon, polygonArea, convexHull, coordId, getGeometry, viewFromState, cameraOf, worldOf } from '../lattice/geometry.js?v=1.3.0';
+import { dolly, pan, fly, wrapDegrees, MIN_DISTANCE } from '../lattice/camera.js?v=1.3.0';
+
+export { viewFromState };
 
 const DRAG_THRESHOLD = 5;
 const ORBIT_DEG_PER_PX = 0.4;
-
-export function viewFromState(v, width, height, centre = null) {
-  if (getGeometry(v.geometry).dims === 3) {
-    return { width, height, spacing: v.spacing3d, planeGap: v.planeGap, yaw: v.yaw, pitch: v.pitch, radius: v.radius, panX: v.panX, panY: v.panY, focus: v.focus, centre };
-  }
-  return { width, height, spacing: v.spacing, cx: v.cx, cy: v.cy, rotation: v.rotation };
-}
+const EASE_S = 0.09;        // the camera covers ~2/3 of the way to its goal in this time
+const DRAG_EASE_S = 0.035;  // … and follows a drag more tightly
+const FLY_KEYS = { w: [1, 0, 0], s: [-1, 0, 0], a: [0, -1, 0], d: [0, 1, 0], q: [0, 0, -1], e: [0, 0, 1] };
 
 export function createLatticeView({ canvas, getState, getBundle, panMode = () => false, building = () => false, onViewChange, onClick, onHover, onPointer, getOverlayOptions, onRendered }) {
   const ctx = canvas.getContext('2d');
@@ -30,32 +32,77 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
   let hoverId = null;
 
   const is3d = () => getGeometry(getState().view.geometry).dims === 3;
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Flying to a new focus: the block is rebuilt around the new focus at once,
-  // and the camera centre glides there over a quarter second.
-  let flight = null;
-  const layoutOfCoords = c => {
-    const b = getGeometry(getState().view.geometry).basis;
-    return { x: c[0] * b[0][0] + c[1] * b[1][0] + c[2] * b[2][0], y: c[0] * b[0][1] + c[1] * b[1][1] + c[2] * b[2][1], z: c[0] * b[0][2] + c[1] * b[1][2] + c[2] * b[2][2] };
-  };
-  function currentCentre() {
-    if (!flight) return null;
-    const t = Math.min(1, (performance.now() - flight.t0) / 250);
-    const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-    if (t >= 1) { flight = null; return null; }
-    requestRender();
-    return { x: flight.from.x + (flight.to.x - flight.from.x) * e, y: flight.from.y + (flight.to.y - flight.from.y) * e, z: flight.from.z + (flight.to.z - flight.from.z) * e };
+  // ── the 3D camera ──
+  // `shown` is the camera on screen; the stored view is where it is heading.
+  let shown = null;
+  let shownGeometry = null;
+  let lastFrame = 0;
+  let gliding = false;
+  let dragging = false;
+
+  /** The camera the stored view describes (where the view is going). */
+  function goal() {
+    const v = getState().view;
+    return cameraOf(v.geometry, viewFromState(v, cssW || 1, cssH || 1));
   }
-  function focusOn(c, { keepPan = false } = {}) {
+  function stepCamera(now) {
+    const v = getState().view;
+    const g = goal();
+    // A glide that starts from rest takes one ordinary frame first, not the idle time since the last one.
+    const dt = gliding ? Math.min(0.1, Math.max(0, (now - lastFrame) / 1000)) : 1 / 60;
+    lastFrame = now;
+    if (!shown || shownGeometry !== v.geometry || reducedMotion()) {
+      shown = g;
+      shownGeometry = v.geometry;
+      return (gliding = false);
+    }
+    const k = 1 - Math.exp(-dt / (dragging ? DRAG_EASE_S : EASE_S));
+    const dYaw = wrapDegrees(g.yaw - shown.yaw);
+    const next = {
+      ...g,
+      yaw: wrapDegrees(shown.yaw + dYaw * k),
+      pitch: shown.pitch + (g.pitch - shown.pitch) * k,
+      // ease the distance in log space, so long zooms feel even
+      distance: shown.distance * Math.exp(Math.log(g.distance / shown.distance) * k),
+      fov: shown.fov + (g.fov - shown.fov) * k,
+      target: {
+        x: shown.target.x + (g.target.x - shown.target.x) * k,
+        y: shown.target.y + (g.target.y - shown.target.y) * k,
+        z: shown.target.z + (g.target.z - shown.target.z) * k,
+      },
+    };
+    const gap = Math.hypot(next.target.x - g.target.x, next.target.y - g.target.y, next.target.z - g.target.z);
+    const done = Math.abs(dYaw) < 0.02 && Math.abs(g.pitch - next.pitch) < 0.02 && Math.abs(Math.log(g.distance / next.distance)) < 2e-4
+      && Math.abs(g.fov - next.fov) < 0.02 && gap < 1e-3 * Math.max(1, g.distance);
+    shown = done ? g : next;
+    return (gliding = !done);
+  }
+  /** Store a new camera goal: pivot in world space, distance from it. */
+  function setCamera({ target, distance, yaw, pitch }) {
+    const v = getState().view;
+    const f = worldOf(v.geometry, v.focus, v.planeGap);
+    const patch = {};
+    if (target) patch.target = [target.x - f.x, target.y - f.y, target.z - f.z];
+    if (distance !== undefined) patch.distance = distance;
+    if (yaw !== undefined) patch.yaw = wrapDegrees(yaw);
+    if (pitch !== undefined) patch.pitch = Math.max(-89, Math.min(89, pitch));
+    onViewChange(patch);
+  }
+
+  // Flying to a note: the block is rebuilt around it at once and the camera glides there.
+  function focusOn(c) {
     if (!is3d()) return;
     const v = getState().view;
-    const from = currentCentre() || layoutOfCoords(v.focus);
-    flight = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { from, to: layoutOfCoords(c), t0: performance.now() };
-    onViewChange(keepPan ? { focus: [...c] } : { focus: [...c], panX: 0, panY: 0 });
+    // Stay far enough back that the note itself is not faded out.
+    const distance = v.distance === null ? null : Math.max(v.distance, (v.nearFade ?? 0) + 1.5, MIN_DISTANCE);
+    onViewChange({ focus: [...c], target: [0, 0, 0], distance });
   }
+  /** Walk the focus; the camera keeps its offset from it and glides along. */
   function stepFocus(di, dj, dk) {
     const f = getState().view.focus;
-    focusOn([f[0] + di, f[1] + dj, f[2] + dk], { keepPan: true });
+    onViewChange({ focus: [f[0] + di, f[1] + dj, f[2] + dk] });
   }
 
   function resize() {
@@ -73,12 +120,16 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
     requestRender();
   }
 
-  function render() {
+  function render(now = performance.now()) {
     raf = 0;
     if (!cssW || !cssH) return;
     if (!palette) palette = paletteFromCss(document.documentElement);
     const state = getState();
-    const visible = buildScene(state, getBundle(), viewFromState(state.view, cssW, cssH, currentCentre()));
+    const three = is3d();
+    flyStep(now);
+    const moving = three && stepCamera(now);
+    if (!three) shown = null;
+    const visible = buildScene(state, getBundle(), viewFromState(state.view, cssW, cssH, three ? shown : null));
     scene = visible;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const extra = getOverlayOptions ? getOverlayOptions(scene, { width: cssW, height: cssH }) : {};
@@ -92,6 +143,7 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
     paint(canvasPainter(ctx, cssW, cssH));
     frame = { canvas, width: cssW, height: cssH, paint };
     onRendered?.(frame);
+    if (moving || held.size) requestRender();
   }
 
   function requestRender() {
@@ -117,13 +169,13 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
   // ── hit testing ──
   function nodesAt(px, py) {
     if (!scene) return [];
-    const radius = scene.view.spacing * getState().view.nodeSize;
-    return pickNodes(scene, px, py, radius * (scene.dims === 3 ? 0.75 : 1.25), 16);
+    if (scene.dims === 3) return pickNodes(scene, px, py, 0, 16);
+    return pickNodes(scene, px, py, scene.view.spacing * getState().view.nodeSize * 1.25, 16);
   }
   function nodeAt(px, py, slack = 1.5) {
     if (!scene) return null;
-    const base = scene.view.spacing * (getState().view.nodeSize ?? 0.26) * (scene.dims === 3 ? 0.75 : 1) * slack;
-    if (scene.dims === 3) return pickNodes(scene, px, py, base)[0] ?? null;
+    if (scene.dims === 3) return pickNodes(scene, px, py, 0, 8, slack)[0] ?? null;
+    const base = scene.view.spacing * (getState().view.nodeSize ?? 0.26) * slack;
     const f = scene.projector.fromScreen(px, py);
     let best = null;
     for (let i = Math.floor(f.i) - 1; i <= Math.ceil(f.i) + 1; i++) {
@@ -145,8 +197,7 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
     if (!scene) return null;
     const proj = scene.projector;
     let best = null;
-    const consider = (id, root, offsets) => {
-      const projected = offsets.map(o => proj.project([root[0] + o[0], root[1] + o[1], root[2] + (o[2] || 0)]));
+    const consider = (id, root, offsets, projected) => {
       const pts = projected.map(q => ({ x: q.x, y: q.y }));
       const hull = pts.length === 3 ? pts : convexHull(pts);
       const area = polygonArea(hull);
@@ -154,7 +205,7 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
       const depth = projected.reduce((s, q) => s + q.depth, 0) / projected.length;
       // with layer focus, shapes touching the focused plane win
       const off = scene.dims === 3 && scene.layerMode === 'focus'
-        ? Math.min(...offsets.map(o => Math.abs(root[2] + (o[2] || 0) - scene.projector.focus[2]))) : 0;
+        ? Math.min(...offsets.map(o => Math.abs(root[2] + (o[2] || 0) - proj.focus[2]))) : 0;
       const cx = hull.reduce((s, q) => s + q.x, 0) / hull.length;
       const cy = hull.reduce((s, q) => s + q.y, 0) / hull.length;
       const d = Math.hypot(cx - px, cy - py);
@@ -167,16 +218,26 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
       const res = scene.resolvedChords.get(id);
       if (!res || res.error || res.offsets.length < 3) continue;
       if (scene.dims === 3) {
-        // every root whose whole chord lies inside the block
+        // Every root on screen whose whole chord is visible and within reach of the pointer.
+        const reach = Math.max(...res.offsets.map(o => {
+          const w = proj.toWorld(o[0], o[1], o[2] || 0);
+          return Math.hypot(w.x, w.y, w.z);
+        }));
         for (const n of scene.nodes) {
-          if (scene.layerMode === 'focus' && n.layer !== 0) continue;
-          if (res.offsets.every(o => scene.nodeIndex.has(coordId([n.i + o[0], n.j + o[1], n.k + (o[2] || 0)])))) consider(id, n.c, res.offsets);
+          if (!n.pickable || (scene.layerMode === 'focus' && n.layer !== 0)) continue;
+          if (Math.hypot(n.x - px, n.y - py) > reach * n.ppu * 1.5 + 24) continue;
+          const members = res.offsets.map(o => scene.nodeIndex.get(coordId([n.i + o[0], n.j + o[1], n.k + (o[2] || 0)])));
+          if (members.some(m => !m || m.hidden || m.alpha < 0.2)) continue;
+          consider(id, n.c, res.offsets, members);
         }
       } else {
         const f = proj.fromScreen(px, py);
         const span = Math.max(...res.offsets.map(o => Math.max(Math.abs(o[0]), Math.abs(o[1])))) + 1;
         for (let i = Math.floor(f.i) - span; i <= Math.ceil(f.i) + span; i++) {
-          for (let j = Math.floor(f.j) - span; j <= Math.ceil(f.j) + span; j++) consider(id, [i, j, 0], res.offsets);
+          for (let j = Math.floor(f.j) - span; j <= Math.ceil(f.j) + span; j++) {
+            const root = [i, j, 0];
+            consider(id, root, res.offsets, res.offsets.map(o => proj.project([i + o[0], j + o[1], o[2] || 0])));
+          }
         }
       }
     }
@@ -203,8 +264,7 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
       drag = { start: p, last: p, moved: false, pan: !is3d() || panMode() || e.shiftKey || e.button === 2 || e.button === 1 };
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
-      const v = getState().view;
-      pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), spacing: is3d() ? v.spacing3d : v.spacing, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+      pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
       drag = null;
     }
   });
@@ -216,16 +276,16 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const v = getState().view;
-      const current = is3d() ? v.spacing3d : v.spacing;
-      zoomAt(mid.x, mid.y, (pinch.spacing * d / pinch.dist) / current);
+      if (pinch.dist > 0 && d > 0) zoomAt(mid.x, mid.y, d / pinch.dist);
       panBy(mid.x - pinch.mid.x, mid.y - pinch.mid.y);
+      pinch.dist = d;
       pinch.mid = mid;
       return;
     }
     if (drag) {
       if (!drag.moved && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > DRAG_THRESHOLD) {
         drag.moved = true;
+        dragging = true;
         canvas.classList.add('is-panning');
       }
       if (drag.moved) {
@@ -252,6 +312,7 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
     if (pointers.size === 0) {
       canvas.classList.remove('is-panning');
       drag = null;
+      dragging = false;
       if (wasDrag && !wasDrag.moved && e.type === 'pointerup' && e.button !== 2) onClick(p.x, p.y, { shift: e.shiftKey });
     }
   }
@@ -266,15 +327,16 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
     const p = local(e);
-    const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
-    zoomAt(p.x, p.y, factor);
+    // Trackpad pinches arrive as ctrl+wheel with small steps.
+    const rate = e.deltaMode === 1 ? 0.05 : e.ctrlKey ? 0.01 : 0.0015;
+    zoomAt(p.x, p.y, Math.exp(-e.deltaY * rate));
   }, { passive: false });
 
   function panBy(dx, dy) {
     if (!scene) return;
     const v = getState().view;
     if (is3d()) {
-      onViewChange({ panX: v.panX + dx / v.spacing3d, panY: v.panY - dy / v.spacing3d });
+      setCamera({ target: pan(goal(), dx, dy) });
     } else {
       const dl = scene.projector.screenDelta(dx, dy);
       onViewChange({ cx: v.cx - dl.x, cy: v.cy - dl.y });
@@ -283,21 +345,15 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
 
   function orbitBy(dx, dy) {
     const v = getState().view;
-    onViewChange({
-      yaw: v.yaw - dx * ORBIT_DEG_PER_PX,
-      pitch: Math.max(-89, Math.min(89, v.pitch + dy * ORBIT_DEG_PER_PX)),
-    });
+    setCamera({ yaw: v.yaw - dx * ORBIT_DEG_PER_PX, pitch: v.pitch + dy * ORBIT_DEG_PER_PX });
   }
 
+  /** factor > 1 zooms in: in 3D the camera moves toward the point under the pointer. */
   function zoomAt(px, py, factor) {
     if (!scene) return;
     const v = getState().view;
     if (is3d()) {
-      const spacing = Math.min(400, Math.max(12, v.spacing3d * factor));
-      // keep the point under the pointer fixed: pan is in screen-plane units
-      const k = spacing / v.spacing3d;
-      const ux = (px - cssW / 2) / v.spacing3d, uy = -(py - cssH / 2) / v.spacing3d;
-      onViewChange({ spacing3d: spacing, panX: ux / k - (ux - v.panX), panY: uy / k - (uy - v.panY) });
+      setCamera(dolly(goal(), px, py, 1 / factor));
       return;
     }
     const spacing = Math.min(400, Math.max(12, v.spacing * factor));
@@ -309,6 +365,41 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
   function zoomCentre(factor) {
     zoomAt(cssW / 2, cssH / 2, factor);
   }
+
+  // ── flying with the keyboard ──
+  const held = new Set();
+  let flyClock = 0;
+  function flyStep(now) {
+    if (!held.size || !is3d()) { flyClock = 0; return; }
+    const dt = flyClock ? Math.min(0.05, (now - flyClock) / 1000) : 0;
+    flyClock = now;
+    if (!dt) return;
+    const g = goal();
+    // Faster far away, never slower than two notes a second (Shift: three times as fast).
+    const speed = Math.max(2, Math.min(25, g.distance * 0.35)) * (held.has('shift') ? 3 : 1) * dt;
+    let f = 0, s = 0, u = 0;
+    for (const k of held) if (FLY_KEYS[k]) { f += FLY_KEYS[k][0]; s += FLY_KEYS[k][1]; u += FLY_KEYS[k][2]; }
+    if (f || s || u) setCamera({ target: fly(g, f * speed, s * speed, u * speed) });
+  }
+  const typing = () => {
+    const t = document.activeElement?.tagName;
+    return t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || document.activeElement?.isContentEditable;
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Shift') { if (held.size) held.add('shift'); return; }
+    const k = e.key.toLowerCase();
+    if (!FLY_KEYS[k] || e.metaKey || e.ctrlKey || e.altKey || typing() || !is3d()) return;
+    e.preventDefault();
+    held.add(k);
+    if (e.shiftKey) held.add('shift');
+    requestRender();
+  });
+  document.addEventListener('keyup', e => {
+    if (e.key === 'Shift') { held.delete('shift'); return; }
+    held.delete(e.key.toLowerCase());
+    if ([...held].every(k => k === 'shift')) held.clear();
+  });
+  window.addEventListener('blur', () => held.clear());
 
   canvas.addEventListener('keydown', e => {
     const v = getState().view;
@@ -343,6 +434,8 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
   return {
     requestRender, refreshPalette, nodesAt, nodeAt, chordAt, zoomCentre, focusOn, stepFocus,
     getScene: () => scene,
+    /** The 3D camera the stored view is heading for (distance resolved), or null in 2D. */
+    camera: () => (is3d() && cssW ? goal() : null),
     currentFrame() {
       // Flush a pending resize or mode switch before taking a snapshot.
       if (raf) { cancelAnimationFrame(raf); render(); }

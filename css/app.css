@@ -157,6 +157,14 @@ select.field {
   max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis;
 }
 .toast.is-visible { opacity: 1; }
+/* 3D: shown when the camera has flown out of the block and sees no notes */
+.lost-hint {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font-size: 13px; color: var(--ink-muted); background: var(--surface-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 12px rgb(0 0 0 / .08);
+}
+.lost-hint b { color: var(--blue); font-weight: 600; }
+.lost-hint[hidden] { display: none; }
 
 /* ── Popovers ── */
 .pop {
