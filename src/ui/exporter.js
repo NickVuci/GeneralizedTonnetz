@@ -1,7 +1,7 @@
 // Current view reuses the visible canvas and vector paint operation.
 // Custom output projects the lattice into a separate print frame.
 
-import { buildScene } from '../lattice/scene.js?v=1.3.0';
+import { buildScene } from '../lattice/scene.js?v=1.3.2';
 import { drawScene, paletteFromCss } from '../render/draw.js?v=1.3.0';
 import { canvasPainter, svgPainter } from '../render/painter.js?v=1.3.0';
 import { PAPER_SIZES } from '../state/schema.js?v=1.3.0';

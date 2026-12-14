@@ -6,18 +6,18 @@
 
 import { createBuilder } from './ui/builder.js?v=1.3.0';
 import { createProgression } from './ui/progression.js?v=1.3.1';
-import { createStore } from './ui/store.js?v=1.3.0';
-import { createLatticeView } from './ui/latticeView.js?v=1.3.0';
-import { createFlyout, closeFlyout } from './ui/flyout.js?v=1.3.0';
+import { createStore } from './ui/store.js?v=1.3.2';
+import { createLatticeView } from './ui/latticeView.js?v=1.3.2';
+import { createFlyout, closeFlyout } from './ui/flyout.js?v=1.3.2';
 import {
   exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview, drawViewPreview,
-} from './ui/exporter.js?v=1.3.0';
+} from './ui/exporter.js?v=1.3.2';
 import { createTuning, LABEL_FORMATS } from './tuning/tuning.js';
-import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js?v=1.3.0';
+import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js?v=1.3.2';
 import {
   encodeStateToHash, decodeStateFromHash, loadStoredState,
   createPresetDocument, parsePresetDocument, loadSavedSetups, saveSavedSetups,
-} from './state/share.js?v=1.3.0';
+} from './state/share.js?v=1.3.2';
 import { BUILTIN_SHAPES, CHORD_PALETTE, rootsInScale, resolveChordTypes, placementsToSteps } from './overlays/chords.js';
 import { mosOptions, listCommas } from './overlays/scale.js';
 import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
@@ -707,6 +707,7 @@ renderSaved();
 // The rail's flyouts open to the left, or downward when the rail lies along
 // the top of a short landscape screen.
 const railSide = () => (window.matchMedia('(max-height: 500px) and (orientation: landscape)').matches ? 'below' : 'left');
+const fadeFly = createFlyout({ toggle: $('fadeToggle'), menu: $('fadeMenu'), side: railSide, beforeOpen: closePop });
 createFlyout({ toggle: $('layoutToggle'), menu: $('layoutMenu'), side: railSide, pick: '[data-geometry]' });
 createFlyout({ toggle: $('depthToggle'), menu: $('depthMenu'), side: railSide, pick: '[data-depth]' });
 // A flyout's button wears the icon of the current choice.
@@ -748,6 +749,7 @@ onInput('fovInput', (s, el) => {
   if (s.view.distance !== null && d) s.view.distance = d * tan(s.view.fov) / tan(next);
   s.view.fov = next;
 }, { source: 'view' });
+onInput('depthFadeInput', (s, el) => { s.view.depthFade = el.valueAsNumber; }, { source: 'view' });
 onInput('nearFadeInput', (s, el) => { s.view.nearFade = Number(el.value); }, { source: 'view' });
 $('panMode').onclick = () => { panMode = !panMode; syncViewControls(); };
 $('layerUpBtn').addEventListener('click', () => view.stepFocus(0, 0, 1));
@@ -1183,6 +1185,9 @@ function syncViewControls() {
   }
   setVal('fovInput', Math.round(v.fov));
   $('fovVal').textContent = `${Math.round(v.fov)}°`;
+  if (!three) fadeFly.hide();
+  setVal('depthFadeInput', v.depthFade);
+  $('depthFadeVal').value = v.depthFade.toFixed(2);
   setVal('nearFadeInput', v.nearFade);
   $('nearFadeVal').textContent = v.nearFade ? v.nearFade.toFixed(1) : 'Off';
   setVal('nodeSizeInput', v.nodeSize);

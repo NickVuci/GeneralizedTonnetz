@@ -31,7 +31,7 @@ export function defaultState() {
       // 3D camera: it looks at the focus note plus `target` (lattice units) from `distance`
       // (null: far enough to see the whole block), with a `fov`° lens. Notes nearer than
       // `nearFade` units fade out so the camera can see past them.
-      yaw: -30, pitch: 25, radius: 2, planes: 2, distance: null, target: [0, 0, 0], fov: 45, nearFade: 2.5,
+      yaw: -30, pitch: 25, radius: 2, planes: 2, distance: null, target: [0, 0, 0], fov: 45, nearFade: 2.5, depthFade: 0.65,
       planeGap: 1, focus: [0, 0, 0], layers: 'all',
       labels: { edo: 'steps', ji: 'ratio', temperament: 'gen' },
       nodeStyle: 'circles', nodeSize: 0.26, showEdges: true, markUnison: true, echoes: true,
@@ -157,6 +157,7 @@ export function sanitizeState(raw) {
       target: Array.isArray(v.target) && v.target.length === 3
         ? v.target.map(x => numIn(x, 0, -MAX_TARGET, MAX_TARGET)) : [0, 0, 0],
       fov: numIn(v.fov, d.view.fov, FOV_MIN, FOV_MAX),
+      depthFade: numIn(v.depthFade, d.view.depthFade, 0, 1),
       nearFade: numIn(v.nearFade, d.view.nearFade, 0, 6),
       planeGap: numIn(v.planeGap, 1, 1, 2.5),
       focus: Array.isArray(v.focus) && v.focus.length === 3 && v.focus.every(x => Number.isInteger(Number(x)))

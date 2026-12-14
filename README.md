@@ -59,6 +59,7 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   - **All** shows every plane, **Focus** draws the focused plane in full and fades
     its neighbours, **Solo** shows it alone. Taps go to the notes you can see:
     a faded note never blocks the one behind it;
+  - **Depth fade** below the lattice switcher turns distant notes into dots. At 0, only label readability affects dot size. At 1, only the closest group keeps full labels. Selected and sounding notes stay readable. The default is 0.65.
   - View → Camera sets the distance, width, layers, turn, tilt, perspective (field of
     view), how near notes start to fade, and the plane gap. If you fly out of the
     block, a button takes you back; Recentre (⌖) resets the camera.

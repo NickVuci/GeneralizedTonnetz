@@ -46,7 +46,7 @@ export function createFlyout({ toggle, menu, side = 'left', pick = 'button', bef
     toggle.setAttribute('aria-expanded', 'true');
     openFly = fly;
     place();
-    const current = menu.querySelector('[aria-checked="true"], [aria-pressed="true"]') || menu.querySelector(pick);
+    const current = menu.querySelector('[aria-checked="true"], [aria-pressed="true"]') || menu.querySelector('input') || menu.querySelector(pick);
     current?.focus({ preventScroll: true });
   }
 
