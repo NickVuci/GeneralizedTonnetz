@@ -289,14 +289,15 @@ test('3D block: node count, centre and perspective', () => {
   state.view.geometry = 'tetrahedral';
   state.view.radius = 2;
   const bundle = createTuning({ domain: 'ji', axes: ['3/2', '5/4', '7/4'] });
-  const view = { width: 800, height: 600, spacing: 50, yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0 };
+  const view = { width: 800, height: 600, yaw: -30, pitch: 25, radius: 2 };
   const scene = buildScene(state, bundle, view);
   assert.equal(scene.dims, 3);
   assert.equal(scene.nodes.length, 125);
+  // the camera looks at the focus note, so it sits in the middle at its reference size
   const o = scene.nodeIndex.get('0,0,0');
-  assert.equal(o.x, 400);
-  assert.equal(o.y, 300);
-  assert.equal(o.scale, 1);
+  near(o.x, 400, 1e-9);
+  near(o.y, 300, 1e-9);
+  near(o.scale, 1, 1e-9);
   assert.equal(scene.nodeIndex.get('0,0,1').label, '7/4');
   // tetrahedral: six edge directions, all of unit length in layout space
   const geo = createProjector('tetrahedral', view);
@@ -449,15 +450,15 @@ test('3D block follows the focus; planes are numbered from it', () => {
   const state = defaultState();
   state.view.geometry = 'prismatic';
   const bundle = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] });
-  const scene = buildScene(state, bundle, { width: 800, height: 600, spacing: 50, yaw: -30, pitch: 25, radius: 1, panX: 0, panY: 0, focus: [5, -2, 3] });
+  const scene = buildScene(state, bundle, { width: 800, height: 600, yaw: -30, pitch: 25, radius: 1, focus: [5, -2, 3] });
   assert.equal(scene.nodes.length, 27);
   const f = scene.nodeIndex.get('5,-2,3');
-  assert.equal(f.x, 400); // the focus note is the centre of the view
-  assert.equal(f.y, 300);
+  near(f.x, 400, 1e-9); // the focus note is the centre of the view
+  near(f.y, 300, 1e-9);
   assert.equal(f.layer, 0);
   assert.equal(scene.nodeIndex.get('5,-2,4').layer, 1);
   assert.equal(scene.nodeIndex.has('0,0,0'), false);
-  assert.equal(scene.layerMode, 'focus');
+  assert.equal(scene.layerMode, 'all');
 });
 
 // ── drawing rules ──
@@ -479,8 +480,8 @@ const PALETTE = { canvas: '#eee', surfaceRaised: '#fff', ink: '#111', inkMuted: 
 test('lines and fills are always drawn under the notes, and edges stop at the circles', () => {
   for (const [geometry, view, layers] of [
     ['triangular', { width: 900, height: 700, spacing: 70, cx: 0, cy: 0, rotation: 0 }, 'focus'],
-    ['tetrahedral', { width: 900, height: 700, spacing: 70, yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0, focus: [0, 0, 0] }, 'focus'],
-    ['prismatic', { width: 900, height: 700, spacing: 70, yaw: 40, pitch: 60, radius: 2, panX: 0, panY: 0, focus: [0, 0, 0] }, 'all'],
+    ['tetrahedral', { width: 900, height: 700, yaw: -30, pitch: 25, radius: 2, focus: [0, 0, 0] }, 'focus'],
+    ['prismatic', { width: 900, height: 700, yaw: 40, pitch: 60, radius: 2, focus: [0, 0, 0] }, 'all'],
   ]) {
     const state = defaultState();
     state.view.geometry = geometry;
@@ -525,4 +526,131 @@ test('the view cannot travel out of reach of the origin', () => {
   assert.equal(s.view.cx, 150);
   assert.equal(s.view.cy, -150);
   assert.deepEqual(s.view.focus, [40, -40, 3]);
+});
+
+// ── 3D camera ──
+import { createCamera, dolly, pan, fly, focalLength, MIN_DISTANCE } from '../src/lattice/camera.js';
+import { viewFromState } from '../src/lattice/geometry.js';
+import { exportView } from '../src/ui/exporter.js';
+
+const camera0 = () => ({ yaw: -30, pitch: 25, distance: 12, target: { x: 0.3, y: -0.2, z: 0.1 }, focal: focalLength(800, 600, 45), ox: 400, oy: 300 });
+const along = (o, r, t) => ({ x: o.x + r.x * t, y: o.y + r.y * t, z: o.z + r.z * t });
+
+test('3D camera: zooming toward the pointer keeps the point under it in place', () => {
+  const cam = camera0();
+  const c = createCamera(cam);
+  const r = c.ray(610, 190);
+  const F = c.basis.forward;
+  const P = along(c.position, r, cam.distance / (r.x * F.x + r.y * F.y + r.z * F.z)); // on the pivot's depth
+  const next = createCamera({ ...cam, ...dolly(cam, 610, 190, 0.7) });
+  const q = next.project(P);
+  near(q.x, 610, 1e-6);
+  near(q.y, 190, 1e-6);
+  near(next.distance, 8.4, 1e-9);
+  // and back out again
+  const back = createCamera({ ...next, ...dolly(next, 610, 190, 1 / 0.7) });
+  near(back.distance, 12, 1e-9);
+  near(back.project(P).x, 610, 1e-6);
+});
+
+test('3D camera: zooming in keeps going, through the block and out the other side', () => {
+  let cam = camera0();
+  const start = createCamera(cam).position;
+  for (let i = 0; i < 120; i++) cam = { ...cam, ...dolly(cam, 400, 300, 0.85) };
+  assert.equal(cam.distance, MIN_DISTANCE);
+  const end = createCamera(cam);
+  const travelled = Math.hypot(end.position.x - start.x, end.position.y - start.y, end.position.z - start.z);
+  assert.ok(travelled > 25, `the camera travelled ${travelled.toFixed(1)} units`);
+  assert.ok(end.project(camera0().target).behind, 'the original pivot is behind the camera');
+});
+
+test('3D camera: panning slides the pivot with the pointer; flying moves camera and pivot together', () => {
+  const cam = camera0();
+  const moved = createCamera({ ...cam, target: pan(cam, 30, -20) });
+  const q = moved.project(cam.target);
+  near(q.x, 430, 1e-6);
+  near(q.y, 280, 1e-6);
+  const flown = createCamera({ ...cam, target: fly(cam, 2, 0, 0) });
+  const before = createCamera(cam);
+  near(Math.hypot(flown.position.x - before.position.x, flown.position.y - before.position.y, flown.position.z - before.position.z), 2, 1e-9);
+  near(flown.distance, cam.distance, 0);
+});
+
+test('3D: zooming through the block never makes a note pop in or out', () => {
+  const s = defaultState();
+  s.view.geometry = 'tetrahedral';
+  s.view.layers = 'all';
+  // JI labels are long: they used to flip between dots and circles while zooming.
+  const bundle = createTuning({ domain: 'ji', axes: ['3/2', '5/4', '7/4'] });
+  const base = { width: 1000, height: 700, radius: 3, planeGap: 1, fov: 45 };
+  let cam = { yaw: -30, pitch: 25, distance: 40, target: { x: 0, y: 0, z: 0 }, focal: focalLength(1000, 700, 45), ox: 500, oy: 350 };
+  let prev = null;
+  let labelled = 0, faded = 0;
+  for (let step = 0; step < 260; step++) {
+    const sc = buildScene(s, bundle, { ...base, ...cam });
+    const now = new Map(sc.nodes.map(n => [n.id, n]));
+    if (prev) {
+      for (const [id, m] of prev) {
+        const n = now.get(id);
+        if (!n) { assert.ok(m.alpha < 0.02, `${id} vanished while visible (alpha ${m.alpha})`); continue; }
+        assert.ok(Math.abs(n.alpha - m.alpha) < 0.12, `${id} alpha jumped ${m.alpha} → ${n.alpha}`);
+        assert.ok(Math.abs(n.tone - m.tone) < 0.12, `${id} tone jumped ${m.tone} → ${n.tone}`);
+        assert.ok(Math.abs(n.labelAlpha - m.labelAlpha) < 0.25, `${id} label jumped ${m.labelAlpha} → ${n.labelAlpha}`);
+        // (a note the camera is about to pass through grows fast, but it has faded out by then)
+        if (m.alpha > 0.1) assert.ok(n.r / m.r < 1.2 && m.r / n.r < 1.2, `${id} radius jumped ${m.r} → ${n.r} at alpha ${m.alpha}`);
+      }
+    }
+    labelled = Math.max(labelled, sc.nodes.filter(n => n.labelAlpha > 0.9 && n.alpha > 0.9).length);
+    faded = Math.max(faded, sc.nodes.filter(n => n.alpha < 0.5).length);
+    prev = now;
+    cam = { ...cam, ...dolly(cam, 560, 330, 0.98) };
+  }
+  assert.ok(labelled > 20, 'on the way in, notes become labelled');
+  assert.ok(faded > 3, 'inside the block, the nearest notes fade');
+  assert.ok(createCamera(cam).project({ x: 0, y: 0, z: 0 }).behind, 'the camera ends up past the centre of the block');
+});
+
+test('3D: the nearest notes fade (unless turned off) and fog keeps the far side readable', () => {
+  const s = defaultState();
+  s.view.geometry = 'prismatic';
+  s.view.layers = 'all';
+  const bundle = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] });
+  const view = { width: 800, height: 600, yaw: 90, pitch: 0, radius: 3, distance: 2, target: { x: 0.5, y: 0, z: 0 } };
+  const sc = buildScene(s, bundle, view);
+  const at = id => sc.nodeIndex.get(id);
+  assert.ok(at('-1,0,0').alpha === 0 && at('0,0,0').alpha > 0 && at('0,0,0').alpha < 0.5);
+  assert.equal(at('2,0,0').alpha, 1);
+  assert.ok(at('3,0,0').tone >= 0.45 && at('3,0,0').tone <= 1);
+  assert.ok(!sc.nodeIndex.has('-3,0,0'), 'notes behind the camera are left out');
+  s.view.nearFade = 0;
+  assert.equal(buildScene(s, bundle, view).nodeIndex.get('-1,0,0').alpha, 1);
+});
+
+test('3D custom export shows exactly what its frame covers', () => {
+  const s = defaultState();
+  s.view.geometry = 'tetrahedral';
+  s.view = { ...s.view, yaw: 20, pitch: 35, distance: 9, target: [0.4, -0.3, 0.2], focus: [1, 0, -1] };
+  const screen = { width: 1200, height: 800 };
+  const frame = { x: 300, y: 60, w: 500, h: 700 };
+  const out = { w: 2000, h: 2800 };
+  const k = out.w / frame.w;
+  const a = createProjector('tetrahedral', viewFromState(s.view, screen.width, screen.height));
+  const b = createProjector('tetrahedral', exportView(s, frame, out, screen, 3));
+  for (const c of [[0, 0, 0], [2, -1, 1], [-1, 3, -2]]) {
+    const p = a.project(c), q = b.project(c);
+    near(q.x, (p.x - frame.x) * k, 1e-6);
+    near(q.y, (p.y - frame.y) * k, 1e-6);
+  }
+});
+
+test('3D camera state survives sanitising; yaw wraps instead of clamping', () => {
+  const v = sanitizeState({ view: { yaw: 725, distance: 0.01, target: [1, 'x', 3], fov: 400, nearFade: -1, radius: 99, layers: 'nope' } }).view;
+  assert.equal(v.yaw, 5);
+  assert.equal(v.distance, MIN_DISTANCE);
+  assert.deepEqual(v.target, [1, 0, 3]);
+  assert.equal(v.fov, 100);
+  assert.equal(v.nearFade, 0);
+  assert.equal(v.radius, 8);
+  assert.equal(v.layers, 'all');
+  assert.equal(sanitizeState({}).view.distance, null);
 });

@@ -1,4 +1,4 @@
-# Generalized Tonnetz 1.2.0
+# Generalized Tonnetz 1.3.0
 
 [Open the lattice](https://generalizedtonnetz.nickvuci.com/) · [Try five chords in 22edo](https://generalizedtonnetz.nickvuci.com/?demo=22edo) · [Release notes](RELEASE.md)
 
@@ -46,16 +46,23 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
 - **Layouts.** Triangular (Tonnetz) or square, any rotation, with pan, zoom and pinch.
 - **3D.** A third axis (default 7/4) in two layouts: *prism* (Tonnetz planes
   stacked along the third axis) and *tetrahedral* (all three axes at 60°, so
-  4:5:6:7 is a regular tetrahedron). The view is built around a focus note and
-  can be walked through the whole lattice:
-  - the plane through the focus is drawn in full; the planes beside it are small,
-    faint and unlabelled, farther planes are hidden, and clicks go to the focused
-    plane first (View → "Fade other planes" shows every plane instead);
-  - double-click a note (or press F over it) to fly there;
-  - arrow keys walk the focused plane, Page Up/Down (or ▲/▼ on the right) change
+  4:5:6:7 is a regular tetrahedron). A block of notes (up to 17 per side) sits
+  around a focus note, and a perspective camera flies through it:
+  - scroll or pinch to move toward the pointer, and keep going to pass between the
+    notes and out the far side. Notes near the camera fade so you can see past
+    them, the back of the block is slightly fogged, and labels fade in as they
+    become legible (unreadable ones are dots), so nothing pops in or out as you move;
+  - drag to turn, Shift-drag, right-drag or two fingers to slide; W A S D fly,
+    Q and E sink and rise (hold Shift to go faster);
+  - double-click a note (or press F over it) to fly there and make it the focus;
+    arrow keys walk the focused plane, Page Up/Down (or ▲/▼ on the right) change
     plane, and the top-view button looks straight down on the plane;
-  - drag to turn, Shift-drag, right-drag or two fingers to move, scroll or pinch
-    to zoom; a small gizmo bottom-left shows where →, ↗ and ↑ point.
+  - **All** shows every plane, **Focus** draws the focused plane in full and fades
+    its neighbours, **Solo** shows it alone. Taps go to the notes you can see:
+    a faded note never blocks the one behind it;
+  - View → Camera sets the distance, block size, turn, tilt, perspective (field of
+    view), how near notes start to fade, and the plane gap. If you fly out of the
+    block, a button takes you back; Recentre (⌖) resets the camera.
   The 3D view is drawn by the app itself (perspective, back to front), so it needs
   no 3D library and exports to SVG and PDF like the 2D views.
 - **One chord model.** The Up and Down triangles from the original Tonnetz, the
@@ -135,7 +142,8 @@ src/math/xen.js       adapter over xen-tune-core: parsing, exact ratios, monzos,
 src/math/mos.js       MOS in an EDO on integer steps
 src/tuning/           EDO, JI and temperament domains behind one interface;
                       temperaments.js is the rank-2 catalog
-src/lattice/          geometry (coordinates ↔ screen, hit tests) and the scene model
+src/lattice/          geometry (coordinates ↔ screen, hit tests), the 3D camera
+                      and the scene model (what is drawn, how large and how visible)
 src/overlays/         chord shapes, progression voicing, XenStudio links, scales and commas
 src/render/           drawing code and two painters (canvas, SVG)
 src/state/            schema, sanitising, legacy migration, share links

@@ -1,61 +1,72 @@
 // Two painters with one interface, so the same draw code produces the screen
 // canvas, PNG/PDF rasters and a vector SVG.
-//   clear(color|null) · line(x1,y1,x2,y2,style) · polygon(points,style)
-//   circle(x,y,r,style) · text(x,y,str,style)
+//   clear(color|null) · line(x1,y1,x2,y2,style) · lines(segments,style)
+//   polygon(points,style) · circle(x,y,r,style) · text(x,y,str,style) · measure(str,style)
 // style: { stroke, fill, width, dash:[..], alpha, font, size, weight, align, baseline }
+// lines() strokes many segments [x1,y1,x2,y2, x1,y1,…] with one style in one go.
+
+// Measured label widths. 2D asks for the same few sizes again and again.
+const widths = new Map();
 
 export function canvasPainter(ctx, width, height) {
+  // Every call sets what it uses, so no save/restore per shape (thousands per frame in 3D).
+  const dash = d => ctx.setLineDash(d && d.length ? d : []);
+  const font = s => `${s.weight || 500} ${s.size}px ${s.font}`;
   return {
     width, height,
     clear(color) {
-      ctx.save();
+      ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, width, height);
       if (color) { ctx.fillStyle = color; ctx.fillRect(0, 0, width, height); }
-      ctx.restore();
     },
     line(x1, y1, x2, y2, s) {
-      ctx.save();
       ctx.globalAlpha = s.alpha ?? 1;
       ctx.strokeStyle = s.stroke; ctx.lineWidth = s.width ?? 1; ctx.lineCap = 'round';
-      ctx.setLineDash(s.dash || []);
+      dash(s.dash);
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.restore();
+    },
+    lines(seg, s) {
+      if (!seg.length) return;
+      ctx.globalAlpha = s.alpha ?? 1;
+      ctx.strokeStyle = s.stroke; ctx.lineWidth = s.width ?? 1; ctx.lineCap = 'round';
+      dash(s.dash);
+      ctx.beginPath();
+      for (let k = 0; k < seg.length; k += 4) { ctx.moveTo(seg[k], seg[k + 1]); ctx.lineTo(seg[k + 2], seg[k + 3]); }
+      ctx.stroke();
     },
     polygon(pts, s) {
       if (pts.length < 2) return;
-      ctx.save();
       ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
       for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
       ctx.closePath();
       ctx.lineJoin = 'round';
       if (s.fill) { ctx.globalAlpha = s.fillAlpha ?? 1; ctx.fillStyle = s.fill; ctx.fill(); }
-      if (s.stroke) { ctx.globalAlpha = s.alpha ?? 1; ctx.strokeStyle = s.stroke; ctx.lineWidth = s.width ?? 1; ctx.setLineDash(s.dash || []); ctx.stroke(); }
-      ctx.restore();
+      if (s.stroke) { ctx.globalAlpha = s.alpha ?? 1; ctx.strokeStyle = s.stroke; ctx.lineWidth = s.width ?? 1; ctx.lineCap = 'butt'; dash(s.dash); ctx.stroke(); }
     },
     circle(x, y, r, s) {
-      ctx.save();
       ctx.globalAlpha = s.alpha ?? 1;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
       if (s.fill) { ctx.fillStyle = s.fill; ctx.fill(); }
-      if (s.stroke) { ctx.strokeStyle = s.stroke; ctx.lineWidth = s.width ?? 1; ctx.setLineDash(s.dash || []); ctx.stroke(); }
-      ctx.restore();
+      if (s.stroke) { ctx.strokeStyle = s.stroke; ctx.lineWidth = s.width ?? 1; ctx.lineCap = 'butt'; dash(s.dash); ctx.stroke(); }
     },
     text(x, y, str, s) {
       if (!str) return;
-      ctx.save();
       ctx.globalAlpha = s.alpha ?? 1;
       ctx.fillStyle = s.fill;
-      ctx.font = `${s.weight || 500} ${s.size}px ${s.font}`;
+      ctx.font = font(s);
       ctx.textAlign = s.align || 'center';
       ctx.textBaseline = s.baseline || 'middle';
       ctx.fillText(str, x, y);
-      ctx.restore();
     },
     measure(str, s) {
-      ctx.save();
-      ctx.font = `${s.weight || 500} ${s.size}px ${s.font}`;
-      const w = ctx.measureText(str).width;
-      ctx.restore();
+      const key = `${font(s)}|${str}`;
+      let w = widths.get(key);
+      if (w === undefined) {
+        ctx.font = font(s);
+        w = ctx.measureText(str).width;
+        if (widths.size > 20000) widths.clear();
+        widths.set(key, w);
+      }
       return w;
     },
   };
@@ -78,6 +89,12 @@ export function svgPainter(width, height, measureCtx = null) {
     clear(color) { if (color) parts.push(`<rect width="${width}" height="${height}" fill="${esc(color)}"/>`); },
     line(x1, y1, x2, y2, s) {
       parts.push(`<line x1="${num(x1)}" y1="${num(y1)}" x2="${num(x2)}" y2="${num(y2)}" stroke="${esc(s.stroke)}" stroke-width="${num(s.width ?? 1)}" stroke-linecap="round"${dash(s)}${op(s)}/>`);
+    },
+    lines(seg, s) {
+      if (!seg.length) return;
+      let d = '';
+      for (let k = 0; k < seg.length; k += 4) d += `M${num(seg[k])} ${num(seg[k + 1])}L${num(seg[k + 2])} ${num(seg[k + 3])}`;
+      parts.push(`<path d="${d}" fill="none" stroke="${esc(s.stroke)}" stroke-width="${num(s.width ?? 1)}" stroke-linecap="round"${dash(s)}${op(s)}/>`);
     },
     polygon(pts, s) {
       const d = pts.map(p => `${num(p.x)},${num(p.y)}`).join(' ');

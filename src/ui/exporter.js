@@ -1,11 +1,11 @@
 // Current view reuses the visible canvas and vector paint operation.
 // Custom output projects the lattice into a separate print frame.
 
-import { buildScene } from '../lattice/scene.js?v=1.1.0';
-import { drawScene, paletteFromCss } from '../render/draw.js?v=1.1.0';
-import { canvasPainter, svgPainter } from '../render/painter.js';
-import { PAPER_SIZES } from '../state/schema.js';
-import { getGeometry } from '../lattice/geometry.js';
+import { buildScene } from '../lattice/scene.js?v=1.3.0';
+import { drawScene, paletteFromCss } from '../render/draw.js?v=1.3.0';
+import { canvasPainter, svgPainter } from '../render/painter.js?v=1.3.0';
+import { PAPER_SIZES } from '../state/schema.js?v=1.3.0';
+import { getGeometry, viewFromState, cameraOf } from '../lattice/geometry.js?v=1.3.0';
 
 const JSPDF_URL = new URL('../../vendor/jspdf.umd.min.js', import.meta.url).href;
 const MAX_PIXELS = 8192;
@@ -42,17 +42,18 @@ function outputPixels(exp, frame) {
 }
 
 /** View for the export: same picture as inside the frame, scaled to the output size. */
-function exportView(state, frame, out, screen, dims) {
+export function exportView(state, frame, out, screen, dims) {
   const v = state.view;
   const k = out.w / frame.w;
   const fcx = frame.x + frame.w / 2, fcy = frame.y + frame.h / 2;
   const dxPx = fcx - screen.width / 2, dyPx = fcy - screen.height / 2;
   if (dims === 3) {
-    // 3D pans in screen-plane units: move the pan so the frame centre becomes the image centre.
-    const s = v.spacing3d;
+    // The same camera, its lens scaled to the output, looking through the same
+    // screen point relative to the frame: the image is exactly what the frame shows.
+    const cam = cameraOf(v.geometry, viewFromState(v, screen.width, screen.height));
     return {
-      width: out.w, height: out.h, spacing: s * k, planeGap: v.planeGap, yaw: v.yaw, pitch: v.pitch, radius: v.radius, focus: v.focus,
-      panX: v.panX - dxPx / s, panY: v.panY + dyPx / s,
+      ...viewFromState(v, out.w, out.h), distance: cam.distance, focal: cam.focal * k,
+      ox: (screen.width / 2 - frame.x) * k, oy: (screen.height / 2 - frame.y) * k,
     };
   }
   // The frame centre may sit above the screen centre; shift the layout centre to match.

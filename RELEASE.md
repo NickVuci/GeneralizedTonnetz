@@ -1,3 +1,16 @@
+# Generalized Tonnetz 1.3.0
+
+## Fly through the 3D lattice
+
+[Open the 7-limit JI tetrahedral lattice](https://generalizedtonnetz.nickvuci.com/?geometry=tetrahedral&domain=ji&radius=3) and scroll toward a note.
+
+- The 3D view is now a camera that moves. Scrolling or pinching travels toward the pointer and keeps going between the notes and out the far side of the block. Previously zoom only enlarged the picture.
+- Notes close to the camera fade out, so you can see into the block. Labels fade in as they become legible and unreadable notes are dots, so notes no longer appear and disappear as you zoom.
+- W A S D fly, Q and E sink and rise. Drag turns about the point you last zoomed toward. Shift-drag slides.
+- View → Camera adds Distance, Perspective (field of view) and Fade near. Block goes up to 17 notes per side. All planes is the default for new setups.
+- Taps reach the notes you can see: a faded note in front never intercepts them.
+- Saved setups and links keep the camera. Older links open with a fitted camera.
+
 # Generalized Tonnetz 1.0.1
 
 Released December 12, 2026

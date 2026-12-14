@@ -1,7 +1,7 @@
 // Try shapes that share a vertex with the selected chord. Compare pitches
 // in the active tuning, so equivalent lattice locations count only once.
 import { voiceStep } from './progression.js';
-import { MAX_VOICES, validCoord } from '../state/schema.js?v=1.1.0';
+import { MAX_VOICES, validCoord } from '../state/schema.js?v=1.3.0';
 
 export function suggestSteps(state, bundle, scene, source) {
   const { dims, resolvedChords, scale } = scene;
