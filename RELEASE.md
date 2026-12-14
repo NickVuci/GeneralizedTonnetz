@@ -8,6 +8,7 @@
 - The progression track is always shown below the lattice, with only the step controls. Play, Loop, Tempo and Open in XenStudio moved to a **Playback** menu in the top bar. Drag a step to reorder it (on touch, hold it first). A step's width follows its beats.
 - A tap toggles: tapping a chord that is already in the progression removes it (Undo brings it back). To repeat a chord later, such as I–IV–I, use **Repeat** or **Insert**. With **Play**, tapping a chord selects its step.
 - Every placed chord also shows faintly wherever the same pitch classes appear on the lattice (**View → Chord copies** turns this off). The copies have no number and taps pass through them. The per-chord Repeat everywhere setting is gone. **Fill scale** adds the chord on each scale degree where it fits, in pitch order.
+- 3D: turning wraps all the way around, and the lattice is a fixed block that only grows when you change **View → Width** (notes across each plane) or **Layers** (planes). Notes far from the viewer become dots.
 - Chords placed in earlier versions, old share links and imported EDO Lattice presets open as steps, in the order they were placed. A repeated chord becomes one step per pitch class. `?mode=progression` links still open.
 
 ## Current view export in 1.0.1

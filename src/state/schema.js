@@ -25,7 +25,7 @@ export function defaultState() {
     tuning: { domain: 'edo', edo: 12, equave: '2/1', axes: ['3/2', '5/4', '7/4'], temperament: 'meantone', generator: null },
     view: {
       geometry: 'triangular', rotation: 0, spacing: 72, cx: 0, cy: 0,
-      yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0, spacing3d: 84, planeGap: 1, focus: [0, 0, 0], layers: 'focus',
+      yaw: -30, pitch: 25, radius: 2, planes: 2, panX: 0, panY: 0, spacing3d: 84, planeGap: 1, focus: [0, 0, 0], layers: 'focus',
       labels: { edo: 'steps', ji: 'ratio', temperament: 'gen' },
       nodeStyle: 'circles', nodeSize: 0.26, showEdges: true, markUnison: true, echoes: true,
     },
@@ -146,6 +146,8 @@ export function sanitizeState(raw) {
       yaw: Number.isFinite(Number(v.yaw)) ? ((Number(v.yaw) + 540) % 360 + 360) % 360 - 180 : d.view.yaw,
       pitch: numIn(v.pitch, d.view.pitch, -89, 89),
       radius: intIn(v.radius, d.view.radius, 1, 6),
+      // planes above and below the focus in 3D (older states used radius for both)
+      planes: intIn(v.planes ?? v.radius, d.view.planes, 0, 6),
       panX: numIn(v.panX, 0, -1e4, 1e4),
       panY: numIn(v.panY, 0, -1e4, 1e4),
       planeGap: numIn(v.planeGap, 1, 1, 2.5),

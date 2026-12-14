@@ -2,8 +2,9 @@
 // edges and overlays in screen pixels. Every renderer (canvas, SVG, PNG, PDF)
 // draws from this one model. Pure: no DOM.
 //
-// 2D fills the screen with the k = 0 plane. 3D builds the planes
-// k = focus ± radius, each reaching as far across the screen as the zoom allows.
+// 2D fills the screen with the k = 0 plane. 3D builds a fixed block around the
+// focus: View → Width steps across each plane, View → Layers planes above and below.
+// Zooming, turning and panning never change which notes are in it.
 
 import { createProjector, convexHull, coordId } from './geometry.js?v=1.3.0';
 import { resolveChordTypes, stepShapes } from '../overlays/chords.js';
@@ -29,9 +30,9 @@ export function buildScene(state, bundle, view) {
   function addNode(c) {
     if (dims === 3 && state.view.layers === 'solo' && c[2] !== proj.focus[2]) return;
     const s = proj.project(c);
-    if (s.x < -margin || s.y < -margin || s.x > view.width + margin || s.y > view.height + margin) return;
-    // In 3D, skip notes that would pass the camera or loom over the whole view.
-    if (dims === 3 && !(s.scale > 0 && s.scale < 1.8)) return;
+    if (dims === 2 && (s.x < -margin || s.y < -margin || s.x > view.width + margin || s.y > view.height + margin)) return;
+    // In 3D, only a note behind the camera is left out (it cannot be drawn).
+    if (dims === 3 && !(s.scale > 0)) return;
     const pitch = tuning.pitchAt(c, gens);
     const key = tuning.key(pitch);
     const node = {
@@ -52,16 +53,12 @@ export function buildScene(state, bundle, view) {
   }
 
   if (dims === 3) {
-    // Planes around the focus; they move with the focus, so the whole lattice can be walked.
-    // "Block" sets how many planes (radius above and below); across each plane the notes
-    // keep the block's size until zooming out leaves room, then reach about to the screen's edge (at most 6 steps).
-    const R = proj.radius;
+    // A block around the focus; it moves with the focus, so the whole lattice can be walked.
+    // Its size is set only by the person: Width across each plane, Layers above and below.
+    const P = proj.radius;
+    const K = state.view.planes ?? P;
     const [fi, fj, fk] = proj.focus;
-    // Only once zoomed out past the block do the planes widen, to about the screen's narrow side.
-    const reach = Math.min(view.width, view.height) / 2 / view.spacing;
-    let P = Math.max(R, Math.min(6, Math.ceil(reach)));
-    while (P > R && (2 * P + 1) ** 2 * (2 * R + 1) > 3000) P--;
-    for (let i = fi - P; i <= fi + P; i++) for (let j = fj - P; j <= fj + P; j++) for (let k = fk - R; k <= fk + R; k++) addNode([i, j, k]);
+    for (let i = fi - P; i <= fi + P; i++) for (let j = fj - P; j <= fj + P; j++) for (let k = fk - K; k <= fk + K; k++) addNode([i, j, k]);
   } else {
     let range = proj.visibleRange(margin);
     const count = (range.iMax - range.iMin + 1) * (range.jMax - range.jMin + 1);

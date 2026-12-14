@@ -118,7 +118,8 @@ function applyUrlParams(state) {
   if (params.has('edo')) s.tuning.edo = Number(params.get('edo'));
   if (params.has('equave')) s.tuning.equave = params.get('equave');
   if (params.has('axes')) params.get('axes').split(',').slice(0, 3).forEach((a, k) => { s.tuning.axes[k] = a; });
-  if (params.has('radius')) s.view.radius = Number(params.get('radius'));
+  if (params.has('radius')) s.view.radius = s.view.planes = Number(params.get('radius'));
+  if (params.has('planes')) s.view.planes = Number(params.get('planes'));
   if (params.has('geometry')) s.view.geometry = params.get('geometry');
   if (params.has('temperament')) s.tuning.temperament = params.get('temperament');
   if (params.has('generator')) s.tuning.generator = Number(params.get('generator'));
@@ -659,6 +660,7 @@ onInput('spacingInput', (s, el) => { s.view[is3d() ? 'spacing3d' : 'spacing'] = 
 onInput('nodeSizeInput', (s, el) => { s.view.nodeSize = Number(el.value); }, { source: 'view' });
 onInput('rotationInput', (s, el) => { s.view.rotation = Number(el.value); }, { source: 'view' });
 onInput('radiusInput', (s, el) => { s.view.radius = Number(el.value); }, { source: 'view' });
+onInput('planesInput', (s, el) => { s.view.planes = Number(el.value); }, { source: 'view' });
 onInput('yawInput', (s, el) => { s.view.yaw = Number(el.value); }, { source: 'view' });
 onInput('pitchInput', (s, el) => { s.view.pitch = Number(el.value); }, { source: 'view' });
 onChange('edgesInput', (s, el) => { s.view.showEdges = el.checked; });
@@ -1045,13 +1047,15 @@ function syncViewControls() {
   $('spacingVal').textContent = zoom;
   $('nodeSizeVal').textContent = v.nodeSize.toFixed(2);
   $('rotationVal').textContent = `${Math.round(v.rotation)}°`;
-  $('radiusVal').textContent = `${2 * v.radius + 1}³`;
+  $('radiusVal').textContent = `${2 * v.radius + 1}×${2 * v.radius + 1}`;
+  $('planesVal').textContent = String(2 * v.planes + 1);
   $('yawVal').textContent = `${yawDeg}°`;
   $('pitchVal').textContent = `${Math.round(v.pitch)}°`;
   setVal('spacingInput', Math.round(three ? v.spacing3d : v.spacing));
   setVal('nodeSizeInput', v.nodeSize);
   setVal('rotationInput', v.rotation);
   setVal('radiusInput', v.radius);
+  setVal('planesInput', v.planes);
   setVal('yawInput', ((Math.round(v.yaw) + 540) % 360) - 180);
   setVal('pitchInput', Math.round(v.pitch));
   $('planeTools').hidden = !three;

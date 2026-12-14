@@ -312,14 +312,14 @@ test('3D block: node count, centre and perspective', () => {
   const view = { width: 800, height: 600, spacing: 50, yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0 };
   const scene = buildScene(state, bundle, view);
   assert.equal(scene.dims, 3);
-  // five planes (radius 2), each reaching across the screen
-  assert.deepEqual([...new Set(scene.nodes.map(n => n.k))].sort(), [-1, -2, 0, 1, 2]);
-  assert.ok(scene.nodes.length > 125 && scene.nodes.length <= 3000);
-  assert.ok(scene.nodes.every(n => Math.abs(n.i) <= 6 && Math.abs(n.j) <= 6));
-  assert.ok(scene.nodes.every(n => n.x > -60 && n.x < 860 && n.scale < 1.8));
-  // zooming out reaches further across the plane
-  const reach = sc => Math.max(...sc.nodes.map(n => Math.abs(n.i)));
-  assert.ok(reach(scene) > reach(buildScene(state, bundle, { ...view, spacing: 120 })));
+  assert.equal(scene.nodes.length, 125); // Size 2 and Layers 2: a 5×5×5 block
+  // zooming does not change which notes are in the block
+  assert.equal(buildScene(state, bundle, { ...view, spacing: 12 }).nodes.length, 125);
+  assert.equal(buildScene(state, bundle, { ...view, spacing: 300 }).nodes.length, 125);
+  // Layers sets the planes on its own
+  state.view.planes = 0;
+  assert.deepEqual([...new Set(buildScene(state, bundle, view).nodes.map(n => n.k))], [0]);
+  state.view.planes = 2;
   const o = scene.nodeIndex.get('0,0,0');
   assert.equal(o.x, 400);
   assert.equal(o.y, 300);
@@ -477,7 +477,8 @@ test('3D block follows the focus; planes are numbered from it', () => {
   state.view.geometry = 'prismatic';
   const bundle = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] });
   const scene = buildScene(state, bundle, { width: 800, height: 600, spacing: 50, yaw: -30, pitch: 25, radius: 1, panX: 0, panY: 0, focus: [5, -2, 3] });
-  assert.deepEqual([...new Set(scene.nodes.map(n => n.k))].sort(), [2, 3, 4]); // radius 1: three planes
+  assert.deepEqual([...new Set(scene.nodes.map(n => n.k))].sort(), [1, 2, 3, 4, 5]); // Layers 2: five planes
+  assert.equal(scene.nodes.length, 45); // Size 1: 3×3 per plane
   const f = scene.nodeIndex.get('5,-2,3');
   assert.equal(f.x, 400); // the focus note is the centre of the view
   assert.equal(f.y, 300);

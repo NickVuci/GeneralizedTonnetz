@@ -47,7 +47,8 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
 - **Layouts.** Triangular (Tonnetz) or square, any rotation, with pan, zoom and pinch.
 - **3D.** A third axis (default 7/4) in two layouts: *prism* (Tonnetz planes
   stacked along the third axis) and *tetrahedral* (all three axes at 60°, so
-  4:5:6:7 is a regular tetrahedron). The view is built around a focus note and
+  4:5:6:7 is a regular tetrahedron). The view is a fixed block around a focus note
+  (View → *Width* notes across each plane, *Layers* planes; zooming never changes it) and
   can be walked through the whole lattice:
   - the plane through the focus is drawn in full; the planes beside it are small,
     faint and unlabelled, farther planes are hidden, and clicks go to the focused
