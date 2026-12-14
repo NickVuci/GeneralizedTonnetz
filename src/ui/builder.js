@@ -1,10 +1,11 @@
+import { describePickedChord } from '../overlays/recognizeChord.js';
 // Drafts stay outside project history until the musician commits a whole step.
 import { coordId } from '../lattice/geometry.js?v=1.3.0';
 import { MAX_VOICES, MAX_STEPS, validCoord, MAX_FOCUS } from '../state/schema.js?v=1.3.0';
 import { voiceStep } from '../overlays/progression.js';
 import { playFrequencies, stopAll } from '../audio/audio.js?v=1.2.0';
 
-export function createBuilder({ store, view, progression, getBundle, toast, clearHover }) {
+export function createBuilder({ store, view, progression, getBundle, toast, clearHover, useShape }) {
   const $ = id => document.getElementById(id);
   const panel = $('builder'), seed = $('shapeSeed');
   let draft = null, editing = false, active = 0, hits = [], hit = 0;
@@ -16,7 +17,6 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     resetHits();
     stopAll();
     panel.hidden = true;
-    $('build').setAttribute('aria-pressed', 'false');
     clearHover();
     view.requestRender();
   }
@@ -28,8 +28,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     draft = existing ? structuredClone(existing) : empty();
     active = 0;
     panel.hidden = false;
-    $('build').setAttribute('aria-pressed', 'true');
-    $('buildTitle').textContent = editing ? 'Edit chord' : 'Build chord';
+    $('buildTitle').textContent = editing ? 'Edit chord' : 'Pick chord notes';
     $('commitDraft').textContent = editing ? 'Save step' : progression.action() === 'replace' ? 'Replace' : progression.action() === 'insert' ? 'Insert' : 'Add step';
     seed.replaceChildren(new Option('By hand', ''));
     const scene = view.getScene();
@@ -56,6 +55,12 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     if (!draft) return;
     const { tuning, gens } = getBundle();
     const voices = $('voices'), three = view.getScene()?.dims === 3;
+    const { names, pitches } = describePickedChord(draft.coords, { tuning, gens });
+    const recognition = $('pickedChordName');
+    recognition.hidden = pitches.length < 2;
+    recognition.textContent = names.length ? names.join(' / ') : 'Custom chord';
+    $('usePickedChord').hidden = editing;
+    $('usePickedChord').disabled = !valid() || pitches.length < 2 || pitches.join(' ').length > 120;
     voices.replaceChildren();
     draft.coords.forEach((c, i) => {
       const tone = document.createElement('button'), label = document.createElement('b'), detail = document.createElement('small');
@@ -160,19 +165,25 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     if (seed.value && draft.coords.length) startShape(draft.coords[active]);
     else render();
   };
-  $('build').onclick = () => draft ? close() : open();
   $('buildClose').onclick = close;
   $('buildClear').onclick = () => { draft = { ...empty(), ticks: draft.ticks }; active = 0; resetHits(); render(); };
   $('makeBass').onclick = () => { draft.bass = active; render(); hear(); };
   $('removeVoice').onclick = () => remove(active);
   $('hearDraft').onclick = () => hear();
   $('editStep').onclick = () => open(progression.current());
+  $('usePickedChord').onclick = () => {
+    const picked = describePickedChord(draft.coords, getBundle());
+    close();
+    useShape(picked);
+  };
   $('commitDraft').onclick = () => {
     if (!valid()) return;
     if (!editing && progression.action() !== 'replace' && store.get().progression.steps.length >= MAX_STEPS) return toast('Remove a step before adding another.');
     const step = draft;
+    const { names } = describePickedChord(step.coords, getBundle());
+    if (!step.typeId && (!editing || step.name === 'Custom') && names.length) step.name = names[0];
     close();
     progression.commitStep(step, editing);
   };
-  return { pick, close, render, resetHits, current: () => draft, active: () => active };
+  return { open, pick, close, render, resetHits, current: () => draft, active: () => active };
 }

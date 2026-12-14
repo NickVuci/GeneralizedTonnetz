@@ -500,10 +500,12 @@ try {
 
     await page.evaluate(() => localStorage.clear());
     await page.goto(base + '?geometry=tetrahedral&edo=22');
-    await page.click('#build');
+    await choose('chordToggle', '[data-edit="new"]');
+    await page.click('#pickChordNotes');
     await page.selectOption('#shapeSeed', 'otonal');
     const root = await centre();
     await page.mouse.click(root.x, root.y);
+    check((await page.textContent('#pickedChordName')).includes('Harmonic seventh'), name + ' recognizes the picked tetrad');
     await page.click('#voices button:last-child');
     await page.click('#makeBass');
     await page.click('[data-move="1"]');
