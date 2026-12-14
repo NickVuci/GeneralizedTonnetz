@@ -284,7 +284,8 @@ export function createLatticeView({ canvas, getState, getBundle, panMode = () =>
   function orbitBy(dx, dy) {
     const v = getState().view;
     onViewChange({
-      yaw: v.yaw - dx * ORBIT_DEG_PER_PX,
+      // turning wraps around, so it never runs into a limit
+      yaw: ((v.yaw - dx * ORBIT_DEG_PER_PX + 540) % 360 + 360) % 360 - 180,
       pitch: Math.max(-89, Math.min(89, v.pitch + dy * ORBIT_DEG_PER_PX)),
     });
   }

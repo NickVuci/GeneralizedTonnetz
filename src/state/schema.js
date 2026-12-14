@@ -142,7 +142,8 @@ export function sanitizeState(raw) {
       // so the view stays within reach of the origin ("Recentre" always comes back).
       cx: numIn(v.cx, 0, -MAX_PAN, MAX_PAN),
       cy: numIn(v.cy, 0, -MAX_PAN, MAX_PAN),
-      yaw: numIn(v.yaw, d.view.yaw, -720, 720),
+      // an angle: wrapped into −180…180, never clamped (clamping stopped the turning)
+      yaw: Number.isFinite(Number(v.yaw)) ? ((Number(v.yaw) + 540) % 360 + 360) % 360 - 180 : d.view.yaw,
       pitch: numIn(v.pitch, d.view.pitch, -89, 89),
       radius: intIn(v.radius, d.view.radius, 1, 6),
       panX: numIn(v.panX, 0, -1e4, 1e4),

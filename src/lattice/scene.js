@@ -2,8 +2,8 @@
 // edges and overlays in screen pixels. Every renderer (canvas, SVG, PNG, PDF)
 // draws from this one model. Pure: no DOM.
 //
-// 2D fills the screen with the k = 0 plane. 3D builds a block of
-// coordinates −radius … radius on all three axes and projects it.
+// 2D fills the screen with the k = 0 plane. 3D builds the planes
+// k = focus ± radius, each reaching as far across the screen as the zoom allows.
 
 import { createProjector, convexHull, coordId } from './geometry.js?v=1.3.0';
 import { resolveChordTypes, stepShapes } from '../overlays/chords.js';
@@ -29,7 +29,9 @@ export function buildScene(state, bundle, view) {
   function addNode(c) {
     if (dims === 3 && state.view.layers === 'solo' && c[2] !== proj.focus[2]) return;
     const s = proj.project(c);
-    if (dims === 2 && (s.x < -margin || s.y < -margin || s.x > view.width + margin || s.y > view.height + margin)) return;
+    if (s.x < -margin || s.y < -margin || s.x > view.width + margin || s.y > view.height + margin) return;
+    // In 3D, skip notes that would pass the camera or loom over the whole view.
+    if (dims === 3 && !(s.scale > 0 && s.scale < 2.5)) return;
     const pitch = tuning.pitchAt(c, gens);
     const key = tuning.key(pitch);
     const node = {
@@ -50,10 +52,15 @@ export function buildScene(state, bundle, view) {
   }
 
   if (dims === 3) {
-    // A block of notes around the focus; it moves with the focus, so the whole lattice can be walked.
+    // Planes around the focus; they move with the focus, so the whole lattice can be walked.
+    // "Block" sets how many planes (radius above and below); across each plane the notes
+    // reach the edges of the screen, so zooming out shows more of the lattice.
     const R = proj.radius;
     const [fi, fj, fk] = proj.focus;
-    for (let i = fi - R; i <= fi + R; i++) for (let j = fj - R; j <= fj + R; j++) for (let k = fk - R; k <= fk + R; k++) addNode([i, j, k]);
+    const reach = Math.hypot(view.width, view.height) / 2 / view.spacing + Math.hypot(view.panX || 0, view.panY || 0);
+    let P = Math.max(R, Math.min(14, Math.ceil(reach * 1.4) + 1));
+    while (P > R && (2 * P + 1) ** 2 * (2 * R + 1) > 9000) P--;
+    for (let i = fi - P; i <= fi + P; i++) for (let j = fj - P; j <= fj + P; j++) for (let k = fk - R; k <= fk + R; k++) addNode([i, j, k]);
   } else {
     let range = proj.visibleRange(margin);
     const count = (range.iMax - range.iMin + 1) * (range.jMax - range.jMin + 1);

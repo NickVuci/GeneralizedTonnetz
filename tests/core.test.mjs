@@ -312,7 +312,13 @@ test('3D block: node count, centre and perspective', () => {
   const view = { width: 800, height: 600, spacing: 50, yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0 };
   const scene = buildScene(state, bundle, view);
   assert.equal(scene.dims, 3);
-  assert.equal(scene.nodes.length, 125);
+  // five planes (radius 2), each reaching across the screen
+  assert.deepEqual([...new Set(scene.nodes.map(n => n.k))].sort(), [-1, -2, 0, 1, 2]);
+  assert.ok(scene.nodes.length > 125 && scene.nodes.length <= 9000);
+  assert.ok(scene.nodes.every(n => n.x > -60 && n.x < 860 && n.scale < 2.5));
+  // zooming out reaches further across the plane
+  const reach = sc => Math.max(...sc.nodes.map(n => Math.abs(n.i)));
+  assert.ok(reach(scene) > reach(buildScene(state, bundle, { ...view, spacing: 120 })));
   const o = scene.nodeIndex.get('0,0,0');
   assert.equal(o.x, 400);
   assert.equal(o.y, 300);
@@ -470,7 +476,7 @@ test('3D block follows the focus; planes are numbered from it', () => {
   state.view.geometry = 'prismatic';
   const bundle = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] });
   const scene = buildScene(state, bundle, { width: 800, height: 600, spacing: 50, yaw: -30, pitch: 25, radius: 1, panX: 0, panY: 0, focus: [5, -2, 3] });
-  assert.equal(scene.nodes.length, 27);
+  assert.deepEqual([...new Set(scene.nodes.map(n => n.k))].sort(), [2, 3, 4]); // radius 1: three planes
   const f = scene.nodeIndex.get('5,-2,3');
   assert.equal(f.x, 400); // the focus note is the centre of the view
   assert.equal(f.y, 300);
