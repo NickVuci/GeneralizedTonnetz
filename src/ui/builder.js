@@ -8,7 +8,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
   const $ = id => document.getElementById(id);
   const panel = $('builder'), seed = $('shapeSeed');
   let draft = null, editing = false, active = 0, hits = [], hit = 0;
-  const empty = () => ({ name: 'Custom', color: '#3d6bff', coords: [], bass: 0, ticks: 4 });
+  const empty = () => ({ name: 'Custom', color: '#3d6bff', typeId: null, coords: [], bass: 0, ticks: 4 });
   const resetHits = () => { hits = []; hit = 0; $('nextHit').hidden = true; };
   function close() {
     if (!draft) return;
@@ -102,6 +102,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     else if (draft.bass > i) draft.bass--;
     active = Math.max(0, Math.min(i, draft.coords.length - 1));
     draft.name = 'Custom';
+    draft.typeId = null;
     resetHits();
     render();
   }
@@ -111,7 +112,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     if (!type || !res || res.error) return;
     const coords = res.offsets.map(o => c.map((x, i) => x + (o[i] || 0)));
     if (!coords.every(validCoord)) return toast('Choose a root closer to the origin.');
-    Object.assign(draft, { name: type.name, color: type.color, coords, bass: 0 });
+    Object.assign(draft, { name: type.name, color: type.color, typeId: type.id, coords, bass: 0 });
     active = 0;
     seed.value = '';
     resetHits();
@@ -130,6 +131,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     hit = 0;
     active = draft.coords.push([...c]) - 1;
     draft.name = 'Custom';
+    draft.typeId = null;
     render();
     hear(true);
   }
@@ -147,6 +149,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
       if (indexOf(c) >= 0) return toast('That node is already in the chord.');
       draft.coords[active] = c;
       draft.name = 'Custom';
+      draft.typeId = null;
       resetHits();
       render();
       hear(true);

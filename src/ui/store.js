@@ -14,8 +14,11 @@ const CAMERA_KEYS = ['cx', 'cy', 'spacing', 'planeGap', 'layers', 'rotation', 'y
 const HISTORY_LIMIT = 100;
 const GROUP_MS = 1500;
 
-export function createStore(initial, { persist = true } = {}) {
-  let state = sanitizeState(initial);
+// normalize(state) → state runs after sanitising every write (for example to turn
+// imported chord placements into progression steps).
+export function createStore(initial, { persist = true, normalize = s => s } = {}) {
+  const clean = raw => normalize(sanitizeState(raw));
+  let state = clean(initial);
   const subs = new Set();
   let saveTimer = null;
   const past = [];
@@ -55,14 +58,14 @@ export function createStore(initial, { persist = true } = {}) {
       const draft = structuredClone(state);
       if (typeof change === 'function') change(draft);
       else Object.assign(draft, change);
-      state = sanitizeState(draft);
+      state = clean(draft);
       if (meta.source !== 'view') record(prev, meta.group);
       if (!meta.transient) save();
       notify(meta);
     },
     replace(next, meta = {}) {
       record(state, null);
-      state = sanitizeState(next);
+      state = clean(next);
       save(true);
       notify({ ...meta, replaced: true });
     },

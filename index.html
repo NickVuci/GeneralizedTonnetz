@@ -34,16 +34,10 @@
       <label class="axis" id="axis2Wrap"><span class="axis-name" data-axis-name="2">↑</span><input id="axis2" class="axis-main mono" aria-describedby="axis2Val" autocomplete="off" spellcheck="false" aria-label="Third axis"><span class="axis-val mono" id="axis2Val"></span></label>
     </div>
 
-    <div class="group seg layout" role="radiogroup" aria-label="Layout">
-      <button type="button" role="radio" data-geometry="triangular" title="Tonnetz" aria-label="Tonnetz"><svg viewBox="0 0 24 24"><path d="M3 19h18M7.5 11h9M12 3L3 19M12 3l9 16M7.5 11L12 19l4.5-8"/></svg></button>
-      <button type="button" role="radio" data-geometry="square" title="Square grid" aria-label="Square grid"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg></button>
-      <button type="button" role="radio" data-geometry="prismatic" title="3D prism" aria-label="3D prism"><svg viewBox="0 0 24 24"><path d="M4 9l8-5 8 5-8 5zM4 9v8l8 5 8-5V9M12 14v8"/></svg></button>
-      <button type="button" role="radio" data-geometry="tetrahedral" title="3D tetrahedral" aria-label="3D tetrahedral"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 3l1.5 11M3 19l10.5-5L21 19"/></svg></button>
-    </div>
-
     <div class="spacer"></div>
 
     <div class="group menus">
+      <button type="button" class="btn menu-btn" data-pop="playPop" id="playBtn" aria-haspopup="dialog" aria-label="Playback" title="Playback"><svg class="play-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg><span class="label">Playback</span></button>
       <button type="button" class="btn menu-btn" data-pop="scalePop" id="scaleBtn" aria-haspopup="dialog">Scale<span class="dot" id="scaleDot" hidden></span></button>
       <button type="button" class="btn menu-btn" data-pop="viewPop" aria-haspopup="dialog">View</button>
       <button type="button" class="btn menu-btn" data-pop="exportPop" aria-haspopup="dialog">Export</button>
@@ -58,38 +52,57 @@
 
   <main class="stage" id="stage">
     <canvas id="lattice" tabindex="0" role="img" aria-label="Pitch lattice"></canvas>
-    <div id="pickTools">
-      <button class="btn" id="build" aria-pressed="false" aria-controls="builder" title="Choose individual notes · B"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 13 9 6m2 0 4 7M6 15h8"/><circle cx="4" cy="15" r="2.5"/><circle cx="16" cy="15" r="2.5"/><circle cx="10" cy="4" r="2.5"/></svg>Build</button>
-      <div data-3d class="depth-modes" role="group" aria-label="Planes" hidden>
-        <button data-depth="all" title="All planes">All</button>
-        <button data-depth="focus" title="Fade neighbouring planes">Focus</button>
-        <button data-depth="solo" title="Show and pick only the active plane">Solo</button>
-      </div>
-      <button data-3d id="panMode" class="btn" aria-pressed="false" title="Switch between orbiting and panning with one finger" hidden>Orbit</button>
-    </div>
     <div class="readout mono" id="readout" hidden></div>
+
+    <!-- Map-style controls on the right: camera, planes (3D), history, lattice type. -->
     <div class="view-tools">
-      <div class="tool-group">
-        <button type="button" class="btn icon" id="zoomInBtn" aria-label="Zoom in" title="Zoom in">+</button>
-        <button type="button" class="btn icon" id="zoomOutBtn" aria-label="Zoom out" title="Zoom out">−</button>
+      <div class="tool-group" role="group" aria-label="Camera">
+        <button type="button" class="btn icon" id="zoomInBtn" aria-label="Zoom in" title="Zoom in · +">+</button>
+        <button type="button" class="btn icon" id="zoomOutBtn" aria-label="Zoom out" title="Zoom out · −">−</button>
         <button type="button" class="btn icon" id="resetViewBtn" aria-label="Recentre" title="Recentre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+        <button type="button" class="btn icon" id="topViewBtn" data-3d aria-pressed="false" aria-label="Look down on the plane" title="Look down on the plane" hidden><svg viewBox="0 0 24 24"><path d="M12 3v7M9 7l3 3 3-3"/><path d="M4 15l8-3 8 3-8 3z"/></svg></button>
+        <button type="button" class="btn icon" id="panMode" data-3d aria-pressed="false" aria-label="One-finger pan" title="Dragging turns the lattice · press to pan instead" hidden>
+          <svg class="ico-orbit" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="4.2"/><circle cx="12" cy="12" r="1.6"/><path d="M17.5 5.6l2.6 2.2-3.3.9"/></svg>
+          <svg class="ico-pan" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>
+        </button>
       </div>
-      <div class="tool-group" id="planeTools" hidden>
-        <button type="button" class="btn icon" id="topViewBtn" aria-label="Look down on the plane" title="Look down on the plane"><svg viewBox="0 0 24 24"><path d="M12 3v7M9 7l3 3 3-3"/><path d="M4 15l8-3 8 3-8 3z"/></svg></button>
+      <div class="tool-group" id="planeTools" role="group" aria-label="Planes" hidden>
+        <button type="button" class="btn icon" id="depthToggle" title="Planes"></button>
         <button type="button" class="btn icon" id="layerUpBtn" aria-label="Plane above" title="Plane above · Page Up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
         <span class="plane-val mono" id="planeVal" title="Focused plane">0</span>
         <button type="button" class="btn icon" id="layerDownBtn" aria-label="Plane below" title="Plane below · Page Down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
       </div>
-      <div class="tool-group">
+      <div class="tool-group" role="group" aria-label="History">
         <button type="button" class="btn icon" id="undoBtn" aria-label="Undo" title="Undo · Ctrl+Z" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
         <button type="button" class="btn icon" id="redoBtn" aria-label="Redo" title="Redo · Ctrl+Shift+Z" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
       </div>
+      <div class="tool-group">
+        <button type="button" class="btn icon" id="layoutToggle" title="Lattice"></button>
+      </div>
     </div>
-    <div class="dock">
-      <button class="chip" id="compose" aria-pressed="false" aria-controls="progression" title="Build a progression for XenStudio">Progression <span id="seqCount" class="count"></span></button>
+
+    <!-- Flyouts: each opens from the button that shows its current choice. -->
+    <div class="flyout-menu strip" id="depthMenu" role="radiogroup" aria-label="Planes" hidden>
+      <button type="button" role="radio" data-depth="all" title="Show every plane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l9-2.8 9 2.8-9 2.8zM3 12l9-2.8 9 2.8-9 2.8zM3 17.5l9-2.8 9 2.8-9 2.8z"/></svg><span>All</span></button>
+      <button type="button" role="radio" data-depth="focus" title="Fade the planes beside the focused one"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="faint" d="M3 6.5l9-2.8 9 2.8-9 2.8zM3 17.5l9-2.8 9 2.8-9 2.8z"/><path class="fill" d="M3 12l9-2.8 9 2.8-9 2.8z"/></svg><span>Focus</span></button>
+      <button type="button" role="radio" data-depth="solo" title="Show and pick only the focused plane"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 12l9-3.4 9 3.4-9 3.4z"/></svg><span>Solo</span></button>
+    </div>
+    <div class="flyout-menu strip" id="layoutMenu" role="radiogroup" aria-label="Lattice" hidden>
+      <button type="button" role="radio" data-geometry="triangular" title="Tonnetz: triangles of → ↗ ↘"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18M7.5 11h9M12 3L3 19M12 3l9 16M7.5 11L12 19l4.5-8"/></svg><span>Tonnetz</span></button>
+      <button type="button" role="radio" data-geometry="square" title="Square grid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg><span>Square</span></button>
+      <button type="button" role="radio" data-geometry="prismatic" title="3D prism: Tonnetz planes stacked along ↑"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l8-5 8 5-8 5zM4 9v8l8 5 8-5V9M12 14v8"/></svg><span>Prism</span></button>
+      <button type="button" role="radio" data-geometry="tetrahedral" title="3D tetrahedral: all three axes at 60°"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3zM12 3l1.5 11M3 19l10.5-5L21 19"/></svg><span>Tetrahedral</span></button>
+    </div>
+
+    <!-- What a click on the lattice does. -->
+    <div class="dock" id="dock" role="toolbar" aria-label="Click tools">
+      <button type="button" class="chip" data-tool="play" aria-pressed="false" title="Hear notes and placed chords · 0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span class="label">Play</span></button>
+      <button type="button" class="chip" data-tool="scale" aria-pressed="false" title="Click notes to add or remove them from the scale · 1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="7" r="2.2"/></svg><span class="label">Scale</span></button>
+      <button type="button" class="chip" id="build" aria-pressed="false" aria-controls="builder" title="Choose individual notes · B"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 13 9 6m2 0 4 7M6 15h8"/><circle cx="4" cy="15" r="2.5"/><circle cx="16" cy="15" r="2.5"/><circle cx="10" cy="4" r="2.5"/></svg><span class="label">Build</span></button>
       <span class="sep"></span>
-      <div id="dock" role="toolbar" aria-label="Click tools"></div>
+      <button type="button" class="chip" id="chordToggle" title="Chord shape · right-click to edit"></button>
     </div>
+    <div class="flyout-menu chord-menu" id="chordMenu" role="group" aria-label="Chord shapes" hidden></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <button type="button" class="btn lost-hint" id="lostHint" hidden title="Fly back to the focused note">The lattice is out of view · <b>Back to it</b></button>
   </main>
@@ -118,8 +131,8 @@
       <button class="btn primary" id="commitDraft">Add step</button>
     </div>
   </section>
-  <section id="progression" aria-label="Chord progression" hidden>
-    <div id="seqList" aria-label="Progression steps"></div>
+  <section id="progression" aria-label="Chord progression">
+    <div id="seqList" aria-label="Progression steps. Drag a step to reorder it."></div>
     <div id="seqActions" class="seqGroup">
       <button class="btn" id="seqIdeas" aria-expanded="false" aria-controls="ideaPanel">Ideas</button>
       <button class="btn" id="seqRepeat" title="Copy this step immediately after itself">Repeat</button>
@@ -141,15 +154,24 @@
         <button class="btn icon" id="seqRight" aria-label="Move later" title="Move later">→</button>
         <button class="btn icon" id="seqDelete" aria-label="Remove step" title="Remove step"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
       </div>
-      <div class="seqGroup" id="seqTransport">
-        <button class="btn" id="seqPreview">Play</button>
-        <button class="btn" id="seqLoop" aria-pressed="false" title="Loop the entire progression">Loop</button>
-        <label>BPM <input class="field mono" id="seqTempo" type="number" inputmode="numeric" min="30" max="300" step="1" required></label>
-        <span id="seqLength" title="Total beats"></span>
-        <a class="btn primary" id="seqOpen" target="_blank" rel="noopener" title="Open Bass and Chords in XenStudio, then press Play">XenStudio <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
-      </div>
     </div>
-    <div id="seqMessage" role="status" hidden></div>
+  </section>
+
+  <!-- Playback -->
+  <section class="pop" id="playPop" role="dialog" aria-label="Playback" hidden>
+    <div class="rows">
+      <div class="btn-row" id="seqTransport">
+        <button class="btn primary" id="seqPreview">Play</button>
+        <button class="btn" id="seqLoop" aria-pressed="false" title="Loop the entire progression">Loop</button>
+      </div>
+      <label class="row"><span>Tempo</span><span class="inline"><input class="field mono num" id="seqTempo" type="number" inputmode="numeric" min="30" max="300" step="1" required><span class="unit">BPM</span></span></label>
+      <div class="row"><span>Length</span><span class="mono" id="seqLength" title="Total beats"></span></div>
+    </div>
+    <h3>XenStudio</h3>
+    <div class="rows">
+      <a class="btn" id="seqOpen" target="_blank" rel="noopener" title="Open Bass and Chords in XenStudio, then press Play">Open in XenStudio <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+      <div id="seqMessage" role="status" hidden></div>
+    </div>
   </section>
 
   <!-- Tuning -->
@@ -217,6 +239,7 @@
       </div></div>
       <label class="row slider"><span>Size</span><input type="range" id="nodeSizeInput" min="0.08" max="0.48" step="0.01"><output class="val mono" id="nodeSizeVal"></output></label>
       <label class="toggle"><span>Edges</span><input type="checkbox" class="switch" id="edgesInput"></label>
+      <label class="toggle" title="Faint copies of each placed chord wherever the same notes appear"><span>Chord copies</span><input type="checkbox" class="switch" id="echoesInput"></label>
       <label class="toggle"><span>Mark 1/1 in gold</span><input type="checkbox" class="switch" id="unisonInput"></label>
     </div>
     <h3>Camera</h3>
@@ -224,7 +247,8 @@
       <label class="row slider" data-2d><span>Zoom</span><input type="range" id="spacingInput" min="12" max="400" step="1"><output class="val mono" id="spacingVal"></output></label>
       <label class="row slider" id="rotationRow"><span>Rotation</span><input type="range" id="rotationInput" min="-180" max="180" step="1"><output class="val mono" id="rotationVal"></output></label>
       <label class="row slider" data-3d title="How far the camera is from the point it turns about"><span>Distance</span><input type="range" id="distanceInput" min="0" max="100" step="0.5"><output class="val mono" id="distanceVal"></output></label>
-      <label class="row slider" data-3d title="Notes per side of the 3D block"><span>Block</span><input type="range" id="radiusInput" min="1" max="8" step="1"><output class="val mono" id="radiusVal"></output></label>
+      <label class="row slider" data-3d title="Notes per side of the 3D block"><span>Width</span><input type="range" id="radiusInput" min="1" max="8" step="1"><output class="val mono" id="radiusVal"></output></label>
+      <label class="row slider" data-3d title="Planes above and below the focused one"><span>Layers</span><input type="range" id="planesInput" min="0" max="8" step="1"><output class="val mono" id="planesVal"></output></label>
       <label class="row slider" data-3d><span>Turn</span><input type="range" id="yawInput" min="-180" max="180" step="1"><output class="val mono" id="yawVal"></output></label>
       <label class="row slider" data-3d><span>Tilt</span><input type="range" id="pitchInput" min="-89" max="89" step="1"><output class="val mono" id="pitchVal"></output></label>
       <label class="row slider" data-3d title="Field of view. Wider exaggerates depth; narrower flattens it"><span>Perspective</span><input type="range" id="fovInput" min="15" max="100" step="1"><output class="val mono" id="fovVal"></output></label>
@@ -294,10 +318,12 @@
     <h3>Work</h3>
     <dl class="keys">
       <div><dt>Build · B</dt><dd>Tap nodes to add or remove voices. Tap a pitch to hear and adjust it. Next cycles through overlapping nodes. Notes edits a progression step.</dd></div>
+      <div><dt>Chord shape</dt><dd>The last button in the dock shows the current shape. Open it to choose another, edit one (⋯), add one or clear every placed chord.</dd></div>
+      <div><dt>Lattice</dt><dd>The bottom button on the right shows the current layout. Open it to switch between Tonnetz, square, prism and tetrahedral.</dd></div>
       <div><dt>3D planes</dt><dd>All shows every plane. Focus fades neighbours. Solo isolates one plane. Step between planes with the arrows and spread them apart in View. Notes close to the camera fade so you can see into the block. Tap Orbit to pan instead.</dd></div>
-      <div><dt>Progression</dt><dd>Tap a shape to append it. Select a step and try Ideas to hear the next chord before adding it. Insert or Replace applies to the next shape. Play loops the whole phrase when Loop is on.</dd></div>
-      <div><dt>0 – 9</dt><dd>Pick a dock tool</dd></div>
-      <div><dt>Right-click chord</dt><dd>Edit it</dd></div>
+      <div><dt>Progression</dt><dd>Every chord you tap onto the lattice is a step on the track below it, numbered in order. Tap a chord again to remove it. Drag steps to reorder them. With Play, tap a chord to select its step. Ideas suggests the next chord. Insert or Replace applies to the next shape. Play loops the whole phrase when Loop is on.</dd></div>
+      <div><dt>0 – 9</dt><dd>Play, Scale, Any, then each chord shape</dd></div>
+      <div><dt>Right-click shape</dt><dd>Edit it</dd></div>
       <div><dt>↑ ↓ in an axis</dt><dd>Step it</dd></div>
       <div><dt>Ctrl Z</dt><dd>Undo</dd></div>
       <div><dt>Ctrl Shift Z</dt><dd>Redo</dd></div>
@@ -320,7 +346,6 @@
         <button type="button" data-name="Minor 7th" data-pitches="10:12:15:18">Minor 7th</button>
       </div>
       <div class="summary mono" id="chordInfo"></div>
-      <label class="toggle" id="chordRepeatRow"><input type="checkbox" id="chordRepeat">Repeat everywhere</label>
       <div class="btn-row" id="chordEditActions">
         <button type="button" class="btn" id="chordFillBtn">Fill scale</button>
         <button type="button" class="btn" id="chordClearBtn">Clear</button>

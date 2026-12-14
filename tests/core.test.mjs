@@ -13,7 +13,7 @@ import { findMOSSizes, getMOSScale, rotateScale } from '../src/math/mos.js';
 import { createTuning } from '../src/tuning/tuning.js';
 import { createProjector } from '../src/lattice/geometry.js';
 import {
-  resolveChordTypes, splitChordPitches, togglePlacement, defaultChordTypes, expandPlacements,
+  resolveChordTypes, splitChordPitches, defaultChordTypes, stepShapes, placementsToSteps,
 } from '../src/overlays/chords.js';
 import { resolveScale, commaTest } from '../src/overlays/scale.js';
 import { buildScene } from '../src/lattice/scene.js';
@@ -170,23 +170,36 @@ test('a JI pitch outside the lattice is reported', () => {
   assert.match(res.get('h7').error, /7\/4 is not on this lattice/);
 });
 
-test('toggling a repeated chord removes it from any equivalent position', () => {
-  const { tuning, gens } = createTuning({ domain: 'edo', edo: 12, axes: ['7', '4'] });
-  const type = { id: 'up', repeat: true };
-  let { placements } = togglePlacement([], type, [0, 0], tuning, gens);
-  assert.equal(placements.length, 1);
-  // (0,3) has pitch 12 ≡ 0 in 12-EDO: the same pitch class, so it removes the placement
-  ({ placements } = togglePlacement(placements, type, [0, 3], tuning, gens));
-  assert.equal(placements.length, 0);
+test('placed chords become steps after the progression, one per pitch class when repeated', () => {
+  const state = defaultState();
+  state.tuning = { ...state.tuning, domain: 'edo', edo: 12, axes: ['7', '4', '7/4'] };
+  state.chords.types = state.chords.types.map(t => ({ ...t, repeat: t.id === 'up' }));
+  state.progression.steps = [{ name: 'Mine', color: '#000000', typeId: null, coords: [[0, 0, 0], [2, 0, 0]], bass: 1, ticks: 2 }];
+  // (0,3) has pitch 12 ≡ 0 in 12-EDO: a repeated Up there is the same chord everywhere
+  state.chords.placements = [{ typeId: 'up', root: [0, 0, 0] }, { typeId: 'up', root: [0, 3, 0] },
+    { typeId: 'down', root: [1, 0, 0] }, { typeId: 'down', root: [1, 0, 0] }, { typeId: 'otonal', root: [0, 0, 1] }];
+  const out = placementsToSteps(sanitizeState(state), createTuning(state.tuning));
+  assert.equal(out.chords.placements.length, 0);
+  assert.deepEqual(out.progression.steps.map(s => s.name), ['Mine', 'Up', 'Down', 'Otonal']);
+  assert.deepEqual(out.progression.steps[2].coords, [[1, 0, 0], [2, 0, 0], [2, -1, 0]]);
+  // a tetrad placed in 3D keeps its four notes even in a 2D layout
+  assert.deepEqual(out.progression.steps[3].coords, [[0, 0, 1], [1, 0, 1], [0, 1, 1], [0, 0, 2]]);
+  assert.ok(out.progression.steps.slice(1).every(s => s.typeId && s.ticks === 4 && s.bass === 0));
+  const again = sanitizeState(out);
+  assert.deepEqual(again.progression.steps, out.progression.steps);
 });
 
-test('repeat expands to every visible node of the same pitch class', () => {
+test('steps share a shape when they return, and every step echoes at equivalent positions', () => {
   const { tuning, gens } = createTuning({ domain: 'edo', edo: 12, axes: ['7', '4'] });
-  const types = defaultChordTypes().map(t => ({ ...t, repeat: t.id === 'up' }));
   const byKey = new Map([[0, [{ c: [0, 0, 0] }, { c: [0, 3, 0] }, { c: [4, -1, 0] }]]]);
-  const res = new Map([['up', { offsets: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], error: null }]]);
-  const inst = expandPlacements([{ typeId: 'up', root: [0, 0, 0] }], types, res, tuning, gens, byKey);
-  assert.equal(inst.length, 3);
+  const up = { typeId: 'up', color: '#111111', coords: [[0, 0, 0], [1, 0, 0], [0, 1, 0]] };
+  const down = { typeId: 'down', color: '#222222', coords: [[1, 0, 0], [0, 1, 0], [1, 1, 0]] };
+  const list = [up, down, { ...up, coords: [...up.coords].reverse() }];
+  // (the Down's bass is pitch 7: no other visible node holds it here, so it has no copies)
+  const shapes = stepShapes(list, tuning, gens, byKey);
+  assert.deepEqual(shapes.map(s => [s.steps, s.echo]), [[[0, 2], false], [[1], false], [[], true], [[], true]]);
+  assert.deepEqual(shapes[2].coords, [[0, 3, 0], [1, 3, 0], [0, 4, 0]]);
+  assert.equal(stepShapes(list, tuning, gens, byKey, false).length, 2);
 });
 
 // ── scale and commas ──
@@ -211,12 +224,19 @@ test('comma finder flags 81/80 and its inverse', () => {
 // ── scene ──
 test('scene builds nodes, edges and chord shapes', () => {
   const state = defaultState();
-  state.chords.placements = [{ typeId: 'up', root: [0, 0, 0] }];
+  state.progression.steps = [{ name: 'Up', color: '#3d6bff', typeId: 'up', coords: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], bass: 0, ticks: 4 },
+    { name: 'Tetrad', color: '#3d6bff', typeId: null, coords: [[0, 0, 1], [1, 0, 1], [0, 1, 1], [0, 0, 2]], bass: 0, ticks: 4 }];
   const bundle = createTuning(state.tuning);
   const scene = buildScene(state, bundle, { width: 600, height: 400, spacing: 60, cx: 0, cy: 0, rotation: 0 });
   assert.ok(scene.nodes.length > 50);
   assert.ok(scene.edges.length > scene.nodes.length);
-  assert.equal(scene.chordShapes.length, 1);
+  const placed = scene.chordShapes.filter(c => !c.echo);
+  assert.equal(placed.length, 1); // a step off the 2D plane is not drawn
+  assert.deepEqual(placed[0].steps, [0]);
+  // 12-EDO repeats every pitch class, so the step also shows faintly elsewhere
+  assert.ok(scene.chordShapes.some(c => c.echo && c.steps.length === 0));
+  state.view.echoes = false;
+  assert.equal(buildScene(state, bundle, { width: 600, height: 400, spacing: 60, cx: 0, cy: 0, rotation: 0 }).chordShapes.length, 1);
   const origin = scene.nodeIndex.get('0,0,0');
   assert.equal(origin.x, 300);
   assert.equal(origin.y, 200);
@@ -487,7 +507,9 @@ test('lines and fills are always drawn under the notes, and edges stop at the ci
     state.view.geometry = geometry;
     state.view.layers = layers;
     state.scale = { ...state.scale, source: 'degrees', degrees: '0 2 4 5 7 9 11', display: 'dim' };
-    state.chords.placements = [{ typeId: 'up', root: [0, 0, 0] }, ...(geometry === 'triangular' ? [] : [{ typeId: 'otonal', root: [0, 0, 0] }])];
+    const step = (typeId, coords) => ({ name: typeId, color: '#3d6bff', typeId, coords, bass: 0, ticks: 4 });
+    state.progression.steps = [step('up', [[0, 0, 0], [1, 0, 0], [0, 1, 0]]),
+      ...(geometry === 'triangular' ? [] : [step('otonal', [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])])];
     const bundle = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] });
     const scene = buildScene(state, bundle, view);
     const p = recordingPainter();
@@ -653,4 +675,17 @@ test('3D camera state survives sanitising; yaw wraps instead of clamping', () =>
   assert.equal(v.radius, 8);
   assert.equal(v.layers, 'all');
   assert.equal(sanitizeState({}).view.distance, null);
+});
+
+test('3D layers vary independently of width and old blocks keep their depth', () => {
+  assert.equal(sanitizeState({ view: { radius: 4 } }).view.planes, 4);
+  const state = defaultState();
+  state.view.geometry = 'prismatic';
+  const bundle = createTuning({ domain: 'edo', edo: 12, axes: ['3/2', '5/4', '7/4'] });
+  for (const planes of [0, 3]) {
+    const scene = buildScene(state, bundle, { width: 800, height: 600, radius: 1, planes });
+    assert.equal(scene.nodes.length, 9 * (2 * planes + 1));
+    for (const n of scene.nodes) assert.equal(scene.nodeIndex.get(n.id), n);
+    assert.equal(scene.nodeIndex.has('0,0,' + (planes + 1)), false);
+  }
 });

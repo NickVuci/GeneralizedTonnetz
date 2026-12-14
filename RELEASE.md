@@ -7,15 +7,20 @@
 - The 3D view is now a camera that moves. Scrolling or pinching travels toward the pointer and keeps going between the notes and out the far side of the block. Previously zoom only enlarged the picture.
 - Notes close to the camera fade out, so you can see into the block. Labels fade in as they become legible and unreadable notes are dots, so notes no longer appear and disappear as you zoom.
 - W A S D fly, Q and E sink and rise. Drag turns about the point you last zoomed toward. Shift-drag slides.
-- View → Camera adds Distance, Perspective (field of view) and Fade near. Block goes up to 17 notes per side. All planes is the default for new setups.
+- View → Camera adds Distance, Perspective (field of view) and Fade near. Width and Layers independently set the block dimensions up to 17 notes per axis. All planes is the default for new setups.
 - Taps reach the notes you can see: a faded note in front never intercepts them.
 - Saved setups and links keep the camera. Older links open with a fitted camera.
 
-# Generalized Tonnetz 1.0.1
+[Play the 22edo example](https://generalizedtonnetz.nickvuci.com/?demo=22edo) or [start a progression](https://generalizedtonnetz.nickvuci.com/).
 
-Released December 12, 2026
+## One mode for chords and progressions in 1.3.0
 
-[Play the 22edo example](https://generalizedtonnetz.nickvuci.com/?demo=22edo) or [start a progression](https://generalizedtonnetz.nickvuci.com/?mode=progression).
+- The separate overlay and **Progression** modes are now one. Every chord tapped onto the lattice becomes the next step, and every step stays drawn on the lattice with its number. Every placed chord is drawn at full strength and the selected step also has a blue outline.
+- The progression track is always shown below the lattice. Drag a step to reorder it (on touch, hold it first). A step's width follows its beats.
+- The shape menu shows step counts and can clear the track. Open Playback in the top bar to play, loop or send the progression to XenStudio.
+- A tap toggles: tapping a chord that is already in the progression removes it (Undo brings it back). To repeat a chord later, such as I–IV–I, use **Repeat** or **Insert**. With **Play**, tapping a chord selects its step.
+- Every placed chord also shows faintly wherever the same pitch classes appear on the lattice (**View → Chord copies** turns this off). The copies have no number and taps pass through them. The per-chord Repeat everywhere setting is gone. **Fill scale** adds the chord on each scale degree where it fits, in pitch order.
+- Chords placed in earlier versions, old share links and imported EDO Lattice presets open as steps, in the order they were placed. A repeated chord becomes one step per pitch class. `?mode=progression` links still open.
 
 ## Current view export in 1.0.1
 
@@ -24,7 +29,7 @@ Released December 12, 2026
 ## Musical workflow
 
 - Explore equal divisions, just intonation and eleven rank-2 temperaments on triangular, square, prismatic and tetrahedral lattices. Try the scale, MOS and comma tools in **Scale**.
-- Tap chords in order. Repeated taps preserve repeated chords. Choose a bass and a duration per step, reorder, audition or undo. Changing the tuning revoices the same vertices.
+- Tap chords in order. Use Repeat to bring back a chord. Choose a bass and a duration per step, reorder, audition or undo. Changing the tuning revoices the same vertices.
 - Open **XenStudio** and press **Play**. The two editable parts share the tempo and beat positions. The bass defaults to the first vertex, normally two octaves lower. A non-octave tuning uses a whole number of equaves. The upper part starts at the first vertex and voices the other classes above it.
 - Save a named setup, copy a link, or export a JSON preset. PNG, SVG and PDF export the visible lattice artwork. Fonts and the PDF exporter are bundled locally.
 

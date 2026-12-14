@@ -45,6 +45,12 @@ try {
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     const open = async id => { if (await page.isHidden(`#${id}`)) await page.click(`[data-pop="${id}"]`); };
     const close = async () => { await page.keyboard.press('Escape'); };
+    const choose = async (toggle, option) => {
+      await page.click('#' + toggle);
+      await page.click(option);
+      check(await page.getAttribute('#' + toggle, 'aria-expanded') === 'false', `${name}: ${toggle} collapses after choosing ${option}`);
+    };
+    const shape = id => choose('chordToggle', `#chordMenu [data-tool="${id}"]`);
     const download = async btn => {
       const [file] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click('#' + btn + 'Btn')]);
       return readFile(await file.path());
@@ -106,13 +112,26 @@ try {
       && await page.textContent('#axis1Val') === '≈ 5/4' && await page.textContent('#derivedVal') === '≈ 6/5',
       `${name}: the fifth, major third and derived minor third show their 5-limit references`);
     check(await page.isHidden('#readout'), `${name}: no readout until a note is hovered or chosen`);
+    check(await page.evaluate(() => { const d = document.getElementById('dock'); return d.scrollWidth <= d.clientWidth + 1; }), `${name}: the dock fits without scrolling`);
+    check(await page.isHidden('#layoutMenu') && (await page.getAttribute('#layoutToggle', 'aria-label')) === 'Lattice: Tonnetz',
+      `${name}: the lattice button shows the current type and starts collapsed`);
+    await page.click('#layoutToggle');
+    check(await page.isVisible('#layoutMenu') && await page.locator('#layoutMenu [role="radio"]').count() === 4
+      && await page.getAttribute('#layoutMenu [data-geometry="triangular"]', 'aria-checked') === 'true',
+      `${name}: the lattice button extends to show all four types with the current one checked`);
+    await close();
+    check(await page.isHidden('#layoutMenu'), `${name}: Escape collapses the lattice flyout`);
+    if (name === 'desktop') check(await page.evaluate(() => document.activeElement?.id) === 'layoutToggle', `${name}: Escape returns focus to the lattice button`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-start.png` });
 
-    // With "Any", clicking a note plays it; clicking inside a triangle places a chord
+    // With "Any", clicking a note plays it; clicking inside a triangle adds a chord to the progression
+    const stepCount = async () => (await stored(page)).progression?.steps?.length || 0;
     const c = await centre();
+    check(await page.isVisible('#seqList') && await page.isDisabled('#seqDelete') && await page.isDisabled('#seqRepeat'), `${name}: the empty track shows its controls disabled`);
+    check(await page.isHidden('#seqPreview'), `${name}: playback lives in its own menu`);
     await page.mouse.click(c.x, c.y);
     await page.waitForTimeout(300);
-    check(!((await stored(page)).chords?.placements?.length), `${name}: clicking a note does not place a chord`);
+    check(await stepCount() === 0, `${name}: clicking a note does not place a chord`);
     check(await page.isVisible('#readout'), `${name}: clicking a note shows its readout`);
     if (name === 'desktop') {
       await page.mouse.move(c.x + 36, c.y - 21);
@@ -121,25 +140,70 @@ try {
     }
     await page.mouse.click(c.x + 72 * 0.5, c.y - 72 * 0.29);
     await page.waitForTimeout(400);
-    check((await stored(page)).chords?.placements?.length === 1, `${name}: clicking inside a triangle places a chord`);
-    check((await page.textContent('#dock')).includes('Up1'), `${name}: the dock counts the placed chord`);
+    check(await stepCount() === 1, `${name}: clicking inside a triangle adds a step`);
+    check((await page.textContent('#chordMenu')).includes('Up×1'), `${name}: the shape list counts the placed chord`);
+    check(await page.locator('#seqList .chip').count() === 1, `${name}: the step appears on the track`);
 
     // Undo and redo
     await page.click('#undoBtn');
     await page.waitForTimeout(300);
-    check((await stored(page)).chords.placements.length === 0, `${name}: undo removes the chord`);
+    check(await stepCount() === 0, `${name}: undo removes the chord`);
     if (name === 'desktop') await page.keyboard.press('Control+Shift+Z');
     else await page.click('#redoBtn');
     await page.waitForTimeout(300);
-    check((await stored(page)).chords.placements.length === 1, `${name}: redo brings it back`);
+    check(await stepCount() === 1, `${name}: redo brings it back`);
 
-    // Clear all, then undo from the toast
-    await page.click('#clearAllChip');
+    // A tap toggles: tapping a chord that is already placed removes it, and Undo brings it back
+    await page.mouse.click(c.x + 72 * 0.5, c.y - 72 * 0.29);
     await page.waitForTimeout(300);
-    check((await stored(page)).chords.placements.length === 0, `${name}: the bin clears all chords`);
+    check(await stepCount() === 0, `${name}: tapping a placed chord removes it`);
     await page.click('#toast button');
     await page.waitForTimeout(300);
-    check((await stored(page)).chords.placements.length === 1, `${name}: the toast's Undo restores them`);
+    check(await stepCount() === 1, `${name}: the toast's Undo puts it back`);
+    // Every chord stays on the lattice as a step: add a Down and another Up
+    await page.mouse.click(c.x + 36, c.y + 21);
+    await page.mouse.click(c.x - 36, c.y - 21);
+    await page.waitForTimeout(300);
+    const placed = (await stored(page)).progression.steps;
+    check(placed.length === 3 && placed.map(p => p.typeId).join() === 'up,down,up' && JSON.stringify(placed[0].coords) !== JSON.stringify(placed[2].coords),
+      `${name}: each new chord is the next step`);
+    // With Play, tapping a chord on the lattice selects its step
+    await page.click('[data-tool="play"]');
+    await page.mouse.click(c.x + 36, c.y + 21);
+    await page.waitForTimeout(200);
+    check(await page.getAttribute('#seqList .chip:nth-child(2)', 'aria-pressed') === 'true', `${name}: Play selects the tapped step`);
+    check(await stepCount() === 3, `${name}: and does not add one`);
+    await shape('any');
+
+    // Drag the last step to the front of the track
+    const chipBox = async i => page.locator('#seqList .chip').nth(i).boundingBox();
+    const last = await chipBox(2), first = await chipBox(0);
+    if (opts.hasTouch) {
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      const y = last.y + last.height / 2;
+      await touch('touchStart', last.x + 20, y);
+      await page.waitForTimeout(450);
+      for (let k = 1; k <= 8; k++) await touch('touchMove', last.x + 20 - (last.x - first.x + 10) * k / 8, y);
+      await touch('touchEnd');
+    } else {
+      await page.mouse.move(last.x + 20, last.y + last.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(first.x + 5, first.y + first.height / 2, { steps: 8 });
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(300);
+    const dragged = (await stored(page)).progression.steps.map(st => st.typeId);
+    check(JSON.stringify(dragged) === '["up","up","down"]' && await page.getAttribute('#seqList .chip:nth-child(1)', 'aria-pressed') === 'true',
+      `${name}: dragging a step reorders the track (got ${JSON.stringify(dragged)})`);
+
+    // Clear the progression, then undo from the toast
+    await choose('chordToggle', '#clearAllChip');
+    await page.waitForTimeout(300);
+    check(await stepCount() === 0, `${name}: Clear empties the progression`);
+    await page.click('#toast button');
+    await page.waitForTimeout(300);
+    check(await stepCount() === 3, `${name}: the toast's Undo restores it`);
 
     // Scale tool: click notes to build a scale
     await page.click('[data-tool="scale"]');
@@ -150,7 +214,9 @@ try {
     await page.mouse.click(c.x + 72, c.y);
     await page.waitForTimeout(300);
     check((await stored(page)).scale.degrees === '0', `${name}: clicking a scale note again removes it`);
-    await page.click('[data-tool="any"]');
+    await shape('any');
+    check(await page.getAttribute('[data-tool="scale"]', 'aria-pressed') === 'false' && await page.locator('#chordToggle.is-active').count() === 1,
+      `${name}: choosing a shape leaves the scale tool`);
 
     // Arrow keys step an EDO axis
     await page.click('#axis0');
@@ -211,9 +277,9 @@ try {
     await page.uncheck('#commaEnabled');
     await close();
 
-    // A new chord from the dock
-    await page.click('[data-edit="new"]');
-    check(await page.isVisible('#chordPop'), `${name}: + opens the chord editor`);
+    // A new chord from the shape list
+    await choose('chordToggle', '[data-edit="new"]');
+    check(await page.isVisible('#chordPop'), `${name}: New chord opens the chord editor`);
     check(await page.isDisabled('#chordAddBtn'), `${name}: Add is disabled until the pitches are valid`);
     await page.fill('#chordPitches', 'banana');
     check((await page.textContent('#chordInfo')).length > 0 && await page.isDisabled('#chordAddBtn'), `${name}: invalid pitches explain themselves`);
@@ -226,11 +292,15 @@ try {
     await page.fill('#chordName', 'Harmonic 7');
     await page.click('#chordAddBtn');
     await page.waitForTimeout(200);
-    check((await page.textContent('#dock')).includes('Harmonic 7'), `${name}: the new chord appears in the dock`);
+    check((await page.textContent('#chordToggle')).includes('Harmonic 7') && (await page.textContent('#chordMenu')).includes('Harmonic 7'),
+      `${name}: the new chord becomes the current shape`);
 
     // 3D: tetrahedral layout, orbit, place an otonal tetrad on 1/1
-    await page.click('[data-geometry="tetrahedral"]');
+    await choose('layoutToggle', '[data-geometry="tetrahedral"]');
     await page.waitForFunction(() => !document.getElementById('axis2Wrap').hidden);
+    check((await page.getAttribute('#layoutToggle', 'aria-label')) === 'Lattice: Tetrahedral', `${name}: the lattice button shows the new type`);
+    check(await page.isVisible('#planeTools') && await page.isVisible('#panMode') && await page.isVisible('#topViewBtn'),
+      `${name}: 3D controls join the rail`);
     const yaw0 = (await stored(page)).view.yaw;
     const b3 = await page.locator('#lattice').boundingBox();
     await page.mouse.move(b3.x + b3.width * 0.3, b3.y + b3.height * 0.4);
@@ -239,13 +309,13 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(400);
     check(Math.abs((await stored(page)).view.yaw - yaw0) > 10, `${name}: dragging turns the 3D lattice`);
-    await page.click('[data-tool="otonal"]');
+    await shape('otonal');
     await page.click('#resetViewBtn');
     await page.waitForTimeout(150);
     const c3 = await centre();
     await page.mouse.click(c3.x, c3.y);
     await page.waitForTimeout(400);
-    check((await stored(page)).chords.placements.some(p => p.typeId === 'otonal'), `${name}: a tetrad can be placed in 3D`);
+    check((await stored(page)).progression.steps.some(p => p.typeId === 'otonal'), `${name}: a tetrad can be placed in 3D`);
 
     // Moving through the 3D lattice: plane stepper, top view, double-click to fly
     await page.click('#layerUpBtn');
@@ -291,16 +361,17 @@ try {
     await open('exportPop');
     await page.click('#resetAllBtn');
     await page.waitForTimeout(400);
-    check((await stored(page)).chords.placements.length === 0, `${name}: reset clears the lattice`);
+    check(await stepCount() === 0, `${name}: reset clears the lattice`);
     await page.click('#toast button');
     await page.waitForTimeout(300);
-    check((await stored(page)).chords.placements.length > 0, `${name}: reset can be undone`);
+    check(await stepCount() > 0, `${name}: reset can be undone`);
 
     // An old Generalized Tonnetz link still opens
     const legacy = Buffer.from(JSON.stringify({ version: 7, edo: 19, axisRight: 11, axisUpRight: 6, axisDownRight: 5, overlayAnchors: { up: [{ q: 1, r: 1 }], down: [] } })).toString('base64');
     await page.goto(`${base}#${legacy}`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.getElementById('edoInput').value === '19');
     check(await page.inputValue('#axis0') === '11\\19', `${name}: an old link restores its axes`);
+    check(await page.locator('#seqList .chip').count() === 1, `${name}: an old link's overlay becomes a step`);
 
     // Saved setups: save the current lattice, change it, reopen the saved one, delete it
     await open('tuningPop');
@@ -308,7 +379,8 @@ try {
     await page.click('#saveBtn');
     check((await page.textContent('#savedList')).includes('My 12'), `${name}: a saved setup is listed`);
     const savedEdo = (await stored(page)).tuning.edo;
-    await page.click('[data-geometry="square"]');
+    await close();
+    await choose('layoutToggle', '[data-geometry="square"]');
     await page.waitForTimeout(350);
     check((await stored(page)).view.geometry === 'square', `${name}: the lattice changed after saving`);
     await open('tuningPop');
@@ -328,41 +400,51 @@ try {
     check(await page.isVisible('#lattice'), `${name}: and the app still opens`);
 
     // Compose using actual touch events on phone. The lattice must stay put after the first tap.
-    await page.goto(base + '?mode=progression&domain=edo&edo=22&axes=3/2,5/4,7/4');
+    // Two chords, then Repeat on the first: a chord can return without a second tap on the lattice.
+    // (Earlier links left chords in storage; start this progression from an empty track.)
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(base + '?domain=edo&edo=22&axes=3/2,5/4,7/4');
     await page.waitForSelector('#progression');
     await page.click('#resetViewBtn');
     await page.waitForTimeout(300);
     const point = await centre();
     const initialHeight = (await page.locator("#lattice").boundingBox()).height;
-    for (const dir of [-1, 1, -1]) {
+    for (const dir of [-1, 1]) {
       const x = point.x + 36, y = point.y + dir * 21;
       if (opts.hasTouch) await page.touchscreen.tap(x, y);
       else await page.mouse.click(x, y);
     }
     const steps = page.locator('#seqList button');
     check((await page.locator("#lattice").boundingBox()).height === initialHeight, name + " keeps the lattice still while composing");
-    check(await steps.count() === 3, name + ' repeats a chord without removing it');
+    await steps.first().click();
+    await page.click('#seqRepeat');
+    check(await steps.count() === 3, name + ' repeats a chord with Repeat');
+    check(await page.isEnabled('#seqDelete'), name + ' enables the track controls once there are steps');
     await page.selectOption('#seqBass', '2');
     await page.selectOption('#seqBeats', '3');
+    await page.click('#seqRight');
     await page.click('#seqLeft');
     const href = await page.getAttribute('#seqOpen', 'href');
     const studioURL = new URL(href);
     check(studioURL.origin + studioURL.pathname === 'https://nickvuci.github.io/XenStudio/' && studioURL.searchParams.get('from') === 'tonnetz-v2', name + ' targets standalone XenStudio for Tonnetz import');
     const data = JSON.parse(decodeURIComponent(studioURL.hash.slice(9)));
     check(JSON.stringify(data[5]) === '[[4,0,0,13,7],[3,2,0,13,7],[4,0,0,13,6]]', name + ' exact link after reordering');
+    await open('playPop');
     await page.click('#seqPreview');
     await page.waitForFunction(() => document.querySelector('#seqList button')?.getAttribute('aria-pressed') === 'true');
+    check(await page.evaluate(() => document.getElementById('playBtn').classList.contains('is-playing')), name + ' lights the Playback button while playing');
     await page.click('#seqPreview');
+    await close();
     await page.click('#seqDelete');
     check(await steps.count() === 2, name + ' removes a progression step');
     await page.click('#undoBtn');
     check(await steps.count() === 3, name + ' restores a progression step');
     await page.reload();
-    await page.waitForSelector('#seqOpen[href]');
+    await page.waitForSelector('#seqOpen[href]', { state: 'attached' });
     check(await page.getAttribute('#seqOpen', 'href') === href, name + ' progression survives reload');
     if (shots) await page.screenshot({ path: shots + '/' + name + '-progression.png' });
     await page.goto(base + '?demo=22edo');
-    await page.waitForSelector('#seqOpen[href]');
+    await page.waitForSelector('#seqOpen[href]', { state: 'attached' });
     check(await steps.count() === 5, name + ' opens the 22edo example');
     await viewExport('dark-progression');
     if (shots) await page.screenshot({ path: shots + '/' + name + '-view-export.png' });
@@ -388,10 +470,13 @@ try {
     await page.click('#makeBass');
     await page.click('[data-move="1"]');
     await page.click('#commitDraft');
-    await page.waitForSelector('#seqOpen[href]');
+    await page.waitForSelector('#seqOpen[href]', { state: 'attached' });
     check(await steps.count() === 1 && await page.inputValue('#seqBass') === '3', name + ' builds a tetrad with a new bass');
     const built = await page.getAttribute('#seqOpen', 'href');
-    await page.click('[data-depth="solo"]');
+    await choose('depthToggle', '[data-depth="solo"]');
+    await page.waitForTimeout(300);
+    check((await stored(page)).view.layers === 'solo' && (await page.getAttribute('#depthToggle', 'aria-label')) === 'Planes: Solo',
+      name + ' the planes button switches to Solo and shows it');
     await page.click('#editStep');
     await page.click('#removeVoice');
     await page.click('#buildClose');
@@ -422,7 +507,7 @@ try {
     await steps.first().click();
     await page.selectOption('#seqBeats', '3');
     await page.click('#seqReplace');
-    await page.click('[data-tool="down"]');
+    await shape('down');
     const middle = await centre();
     const tapMiddle = () => opts.hasTouch ? page.touchscreen.tap(middle.x, middle.y) : page.mouse.click(middle.x, middle.y);
     await tapMiddle();
@@ -432,14 +517,17 @@ try {
     await tapMiddle();
     check(await steps.count() === 7 && String((await sequence())[1]) === '4,0,0,13,6', name + ' insert after selected step');
     await page.click('#seqClear');
+    check(await page.isHidden('#ideaPanel') && await page.isVisible('#seqIdeas'), name + ' an empty track offers Ideas without opening them');
+    await page.click('#seqIdeas');
     await page.locator('#ideaList button').first().click();
     await page.click('#addIdea');
     await page.click('#closeIdeas');
     check(await steps.count() === 1, name + ' starts with an auditioned shape');
     await page.selectOption('#seqBeats', '1');
+    await page.click('#seqRepeat');
+    await open('playPop');
     await page.fill('#seqTempo', '300');
     await page.locator('#seqTempo').blur();
-    await page.click('#seqRepeat');
     await page.click('#seqLoop');
     await page.click('#seqPreview');
     await page.waitForTimeout(700);

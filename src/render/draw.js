@@ -12,7 +12,13 @@ export function drawScene(p, scene, palette, opts = {}) {
   const vs = opts.viewStyle || {};
   const draft = opts.draft;
   const members = draft ? draft.coords.map(c => scene.nodeIndex.get(coordId(c))).filter(Boolean) : [];
+  const dark = (() => {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(palette.canvas || '')?.slice(1).map(h => parseInt(h, 16))
+      || /rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(palette.canvas || '')?.slice(1).map(Number);
+    return !!m && (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 < 0.4;
+  })();
   const ctx = {
+    dark,
     p, scene, palette, opts, vs, draft, members,
     sounding: draft ? new Set(members.map(n => n.id)) : (opts.sounding || new Set()),
     selectedId: draft?.coords[draft.active] ? coordId(draft.coords[draft.active]) : opts.selected || null,
@@ -91,23 +97,46 @@ function drawDraft({ p, palette, members }) {
   }
 }
 
-function drawChordShape(p, c, strength, width, is3d, pairWidth = width * 2) {
+function drawBadge({ p, palette, scene }, c) {
+  const mono = palette.fontMono;
+  const spacing = scene.dims === 3 ? scene.projector.spacing : scene.view.spacing;
+  if (!c.steps?.length) return;
+  const pts = c.points;
+  const cx = pts.reduce((sum, q) => sum + q.x, 0) / pts.length;
+  const cy = pts.reduce((sum, q) => sum + q.y, 0) / pts.length;
+  const size = Math.min(15, spacing * 0.19) * Math.min(1.5, c.scale || 1);
+  if (size < 7) return;
+  const nums = c.steps.map(i => i + 1);
+  const text = nums.length > 3 ? nums.slice(0, 2).join('·') + '…' : nums.join('·');
+  const w = p.measure(text, { font: mono, size, weight: 600 });
+  const r = Math.max(size * 0.78, w / 2 + size * 0.35);
+  const a = (c.alpha ?? 1) * (c.tone ?? 1);
+  p.circle(cx, cy, r, { fill: palette.canvas, stroke: c.color, width: Math.max(1, size / 9), alpha: a });
+  p.text(cx, cy + size * 0.04, text, { font: mono, size, weight: 600, fill: palette.ink, alpha: a });
+}
+
+function drawChordShape(ctx, c, strength, width, is3d, pairWidth = width * 2) {
+  const { p, dark } = ctx;
+  // Placed chords are a strong wash that fills most of the triangle; copies a light one.
+  // On a dark ground a colour sinks, so it needs more of itself to read as bright.
+  const look = c.echo ? (dark ? { fill: 0.36, edge: 0.7, inner: 0.5 } : { fill: 0.24, edge: 0.55, inner: 0.4 })
+    : (dark ? { fill: 0.8, edge: 1, inner: 0.85 } : { fill: 0.62, edge: 1, inner: 0.75 });
   const pts = c.hull.length >= 3 ? c.hull : c.points;
   const cx = pts.reduce((s, q) => s + q.x, 0) / pts.length;
   const cy = pts.reduce((s, q) => s + q.y, 0) / pts.length;
-  const k = 0.86;
+  const k = c.echo ? 0.86 : 0.92;
   const inset = pts.map(q => ({ x: cx + (q.x - cx) * k, y: cy + (q.y - cy) * k }));
   if (inset.length >= 3) {
-    p.polygon(inset, { fill: c.color, fillAlpha: 0.3 * strength, stroke: c.color, width, alpha: 0.95 * strength });
+    p.polygon(inset, { fill: c.color, fillAlpha: look.fill * strength, stroke: c.color, width, alpha: look.edge * strength });
     if (is3d && c.points.length > 3) {
       // show the solid's inner edges too, so a tetrad reads as a tetrahedron
       for (let a = 0; a < c.points.length; a++) for (let b = a + 1; b < c.points.length; b++) {
         const A = c.points[a], B = c.points[b];
-        p.line(cx + (A.x - cx) * k, cy + (A.y - cy) * k, cx + (B.x - cx) * k, cy + (B.y - cy) * k, { stroke: c.color, width: width * 0.6, alpha: 0.6 * strength });
+        p.line(cx + (A.x - cx) * k, cy + (A.y - cy) * k, cx + (B.x - cx) * k, cy + (B.y - cy) * k, { stroke: c.color, width: width * 0.6, alpha: look.inner * strength });
       }
     }
   } else if (inset.length === 2) {
-    p.line(inset[0].x, inset[0].y, inset[1].x, inset[1].y, { stroke: c.color, width: pairWidth, alpha: 0.6 * strength });
+    p.line(inset[0].x, inset[0].y, inset[1].x, inset[1].y, { stroke: c.color, width: pairWidth, alpha: look.inner * strength });
   }
 }
 
@@ -143,7 +172,7 @@ function draw2D(ctx) {
       alpha: dimmed(e.a) || dimmed(e.b) ? 0.25 : 0.85,
     });
   }
-  for (const c of chordShapes) drawChordShape(p, c, 1, Math.max(1.5, spacing / 28), false, Math.max(3, spacing / 10));
+  for (const c of chordShapes) drawChordShape(ctx, c, 1, Math.max(1.5, spacing / 28), false, Math.max(3, spacing / 10));
   drawGhost(ctx, opts.ghost);
   if (draft) drawDraft(ctx);
 
@@ -177,6 +206,7 @@ function draw2D(ctx) {
       if (n.id === coordId(draft.coords[draft.bass])) p.circle(n.x, n.y, radiusOf(n) + 2, { stroke: palette.gold, width: 3 });
     }
   }
+  for (const c of chordShapes) drawBadge(ctx, c);
 }
 
 // ── 3D ──
@@ -227,7 +257,7 @@ function draw3D(ctx) {
     if (focusMode && Math.max(...c.coords.map(q => layerWeight('focus', (q[2] || 0) - scene.projector.focus[2]))) < 0.3) continue;
     const strength = (c.alpha ?? 1) * Math.max(0.25, c.tone ?? 1);
     if (strength < 0.01) continue;
-    drawChordShape(p, c, strength, Math.min(5, Math.max(1.5, scene.view.spacing / 28) * (c.scale || 1)), true);
+    drawChordShape(ctx, c, strength, Math.min(5, Math.max(1.5, scene.view.spacing / 28) * (c.scale || 1)), true);
   }
   drawGhost(ctx, opts.ghost);
   if (draft) drawDraft(ctx);
@@ -280,6 +310,7 @@ function draw3D(ctx) {
       if (draft && n.id === coordId(draft.coords[draft.bass])) p.circle(n.x, n.y, radiusOf(n) + 2, { stroke: palette.gold, width: 3, alpha: seeOf(n) });
     }
   }
+  for (const c of backToFront(chordShapes)) drawBadge(ctx, c);
 }
 
 /** Resolve the drawing palette from CSS custom properties on an element. */

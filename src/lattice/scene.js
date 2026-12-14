@@ -3,20 +3,20 @@
 // draws from this one model. Pure: no DOM.
 //
 // 2D fills the screen with the k = 0 plane. 3D builds a block of
-// coordinates −radius … radius on all three axes around the focus note and
+// independent width and layer counts around the focus note and
 // looks at it through a perspective camera. In 3D the scene alone decides how
 // big and how visible each note is (see appearance3D), so drawing and picking
 // always agree, and nothing pops in or out while the camera moves.
 
 import { createProjector, convexHull, coordId, blockCorners } from './geometry.js?v=1.3.0';
 import { smoothstep, NEAR_CLIP } from './camera.js?v=1.3.0';
-import { resolveChordTypes, expandPlacements } from '../overlays/chords.js';
+import { resolveChordTypes, stepShapes } from '../overlays/chords.js';
 import { resolveScale, commaTest } from '../overlays/scale.js';
 
 const MAX_NODES = 12000;
 
 // 3D look, in lattice units (one unit = one node spacing) and screen pixels.
-export const NODE_RADIUS_3D = 0.75;    // × view.nodeSize: notes are a little smaller in 3D
+export const NODE_RADIUS_3D = 0.55;    // × view.nodeSize: notes are a little smaller in 3D
 export const NEAR_FADE_DEFAULT = 2.5;  // notes this close to the camera start to fade
 const NEAR_FADE_START = 0.3;           // … and are gone at this fraction of it
 const FOG = 0.55;                      // the back of the block keeps 45% of its strength
@@ -100,8 +100,9 @@ export function buildScene(state, bundle, view) {
     // A block of notes around the focus; it moves with the focus, so the whole lattice can be walked.
     const R = proj.radius;
     const S = 2 * R + 1;
+    const K = view.planes ?? R, depth = 2 * K + 1;
     const [fi, fj, fk] = proj.focus;
-    grid = { S, i0: fi - R, j0: fj - R, k0: fk - R, cells: new Array(S * S * S).fill(null) };
+    grid = { S, depth, i0: fi - R, j0: fj - R, k0: fk - K, cells: new Array(S * S * depth).fill(null) };
     nodeIndex = gridIndex(grid);
     // Project with the camera's basis directly: this runs for every note in every frame.
     const cam = proj.camera;
@@ -110,7 +111,7 @@ export function buildScene(state, bundle, view) {
     const b = proj.geometry.basis;
     const gap = view.planeGap ?? 1;
     const refPpu = proj.spacing;
-    for (let k = fk - R; k <= fk + R; k++) {
+    for (let k = fk - K; k <= fk + K; k++) {
       if (layerWeight(layerMode, k - fk) <= 0) continue;
       for (let i = fi - R; i <= fi + R; i++) {
         for (let j = fj - R; j <= fj + R; j++) {
@@ -132,7 +133,7 @@ export function buildScene(state, bundle, view) {
           };
           look(node);
           push(node);
-          grid.cells[((i - grid.i0) * S + (j - grid.j0)) * S + (k - grid.k0)] = node;
+          grid.cells[((i - grid.i0) * S + (j - grid.j0)) * grid.depth + (k - grid.k0)] = node;
         }
       }
     }
@@ -170,7 +171,7 @@ export function buildScene(state, bundle, view) {
   const neighbour = grid
     ? (n, d) => {
       const i = n.i + d[0] - grid.i0, j = n.j + d[1] - grid.j0, k = n.k + d[2] - grid.k0;
-      return i < 0 || j < 0 || k < 0 || i >= grid.S || j >= grid.S || k >= grid.S ? null : grid.cells[(i * grid.S + j) * grid.S + k];
+      return i < 0 || j < 0 || k < 0 || i >= grid.S || j >= grid.S || k >= grid.depth ? null : grid.cells[(i * grid.S + j) * grid.depth + k];
     }
     : (n, d) => nodeIndex.get(coordId([n.i + d[0], n.j + d[1], n.k + d[2]]));
   function forEachEdge(fn) {
@@ -206,10 +207,8 @@ export function buildScene(state, bundle, view) {
 
   const types = state.chords.types;
   const resolved = resolveChordTypes(types, tuning, gens, proj.toLayout, dims);
-  const placements = dims === 3 ? state.chords.placements : state.chords.placements.filter(p => !(p.root[2] || 0));
-  const repeats = placements.some(p => types.find(t => t.id === p.typeId)?.repeat);
-  const instances = expandPlacements(placements, types, resolved, tuning, gens, repeats ? keyIndex() : new Map());
-  const typeById = new Map(types.map(t => [t.id, t]));
+  // Every progression step is drawn, with faint copies at equivalent positions (View → Chord copies).
+  const instances = stepShapes(state.progression.steps, tuning, gens, state.progression.steps.length && state.view.echoes ? keyIndex() : new Map(), state.view.echoes !== false);
   const chordShapes = [];
   for (const inst of instances) {
     if (dims === 2 && inst.coords.some(c => c[2])) continue;
@@ -231,7 +230,7 @@ export function buildScene(state, bundle, view) {
     if (maxX < -margin || maxY < -margin || minX > view.width + margin || minY > view.height + margin) continue;
     const depth = projected.reduce((s, p) => s + p.depth, 0) / projected.length;
     const scaleF = projected.reduce((s, p) => s + p.scale, 0) / projected.length;
-    chordShapes.push({ ...inst, color: typeById.get(inst.typeId)?.color || '#1640c8', points: pts, hull: convexHull(pts), depth, scale: scaleF, ...shade });
+    chordShapes.push({ ...inst, points: pts, hull: convexHull(pts), depth, scale: scaleF, ...shade });
   }
 
   return {
@@ -251,8 +250,8 @@ function gridIndex(grid) {
     const p = id.split(',');
     const i = Number(p[0]) - grid.i0, j = Number(p[1]) - grid.j0, k = Number(p[2] || 0) - grid.k0;
     if (!Number.isInteger(i) || !Number.isInteger(j) || !Number.isInteger(k)) return undefined;
-    if (i < 0 || j < 0 || k < 0 || i >= grid.S || j >= grid.S || k >= grid.S) return undefined;
-    return grid.cells[(i * grid.S + j) * grid.S + k] || undefined;
+    if (i < 0 || j < 0 || k < 0 || i >= grid.S || j >= grid.S || k >= grid.depth) return undefined;
+    return grid.cells[(i * grid.S + j) * grid.depth + k] || undefined;
   };
   return { get: at, has: id => at(id) !== undefined };
 }
@@ -277,7 +276,7 @@ function appearance3D(vs, view, proj, layerMode) {
   const nearA = NEAR_FADE_START * fade, nearB = fade;
   // Fog runs from the camera's pivot to the back of the block.
   let span = 0;
-  for (const p of blockCorners(proj.geometry.id, proj.radius, view.planeGap ?? 1)) span = Math.max(span, Math.hypot(p.x, p.y, p.z));
+  for (const p of blockCorners(proj.geometry.id, proj.radius, view.planeGap ?? 1, view.planes)) span = Math.max(span, Math.hypot(p.x, p.y, p.z));
   const fogA = proj.camera.distance, fogB = proj.camera.distance + 1.2 * span;
   const textOnly = vs.nodeStyle === 'labels';
   // Perspective would make the nearest notes fill the screen; ease their size toward a limit

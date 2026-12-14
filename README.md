@@ -6,22 +6,23 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 
 ## Build a chord across planes
 
-[Open the 22edo tetrahedral lattice](https://generalizedtonnetz.nickvuci.com/?geometry=tetrahedral&edo=22). Choose **Build** (B) and tap nodes to add or remove them. Or choose a starting shape and tap its root. **Next** cycles through overlapping candidates for a newly added note.
+[Open the 22edo tetrahedral lattice](https://generalizedtonnetz.nickvuci.com/?geometry=tetrahedral&edo=22). Choose **Build** (B) in the dock and tap nodes to add or remove them. Or choose a starting shape and tap its root. **Next** cycles through overlapping candidates for a newly added note.
 
-- **All** shows the full lattice. **Focus** fades neighbouring planes. **Solo** isolates one plane. Step up or down to pick notes on another plane without losing your chord.
-- Drag to orbit. Switch **Orbit** to **Pan** to slide the view. Adjust **View → Plane gap** to separate planes visually without retuning them.
+- The planes button on the right shows how planes are drawn. Open it to choose **All** (the full lattice), **Focus** (neighbouring planes fade) or **Solo** (one plane). Step up or down with ▲ ▼ to pick notes on another plane without losing your chord.
+- Drag to orbit. Press the orbit button on the right to make one-finger drags pan instead. Adjust **View → Plane gap** to separate planes visually without retuning them.
 - Select a note in the tray to locate it. Move it with the axis arrows, choose **Set bass**, then **Hear**. **Add step** sends the chord to the progression.
 - Select a progression step and choose **Notes** to revise it. **Save step** keeps its duration. Close with × or Escape to discard the draft.
 
 ## Write a progression
 
-[Open the progression planner](https://generalizedtonnetz.nickvuci.com/?mode=progression) or choose **Progression** in the dock.
+Every chord you put on the lattice is a step of the progression. The track under the lattice lists the steps in order, and the lattice draws every step with its number. Every placed chord is drawn at full strength, and the selected step also has a blue outline. A chord that comes back (I–IV–I) is drawn once and numbered `1·3`.
 
-1. Try a starting chord and choose **Add step**. You can also tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**.
-2. Select a step and open **Ideas**. Tap a suggestion to hear the transition. **Add after** inserts it and offers the next set of ideas. Close with × to keep the progression unchanged.
-3. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches, or use the arrows to reorder steps.
-4. Set **Bass** and **Beats** per step. The blue outline shows the chord and the gold ring marks the bass. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
-5. Open **XenStudio** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
+1. Tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**. Each chord is added as the next step. Tap a chord that is already there to remove it (Undo brings it back). To bring a chord back later in the progression (I–IV–I), select its step and use **Repeat**, or tap it while **Insert** is on. Or open **Ideas** for a starting chord.
+2. Drag a step along the track to reorder it. On touch, hold the step for a moment, then drag. With **Play** chosen in the dock, tap a chord on the lattice to select its step.
+3. Select a step and open **Ideas**. Tap a suggestion to hear the transition. **Add after** inserts it and offers the next set of ideas. Close with × to keep the progression unchanged.
+4. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches. The arrows also move a step.
+5. Set **Bass** and **Beats** per step. A step's width on the track follows its beats. The blue outline shows the chord and the gold ring marks the bass. Open **Playback** in the top bar. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
+6. Open **XenStudio** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
 
 Ideas use your current tuning and chord shapes, including custom shapes. They share a lattice vertex with the selected chord and favour chords within your scale, then common pitch classes. Hidden scale notes are excluded. The audition uses one beat per chord so you can compare changes quickly. Added ideas inherit the selected step's duration.
 
@@ -44,6 +45,7 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   `7\12 · 700.00¢ · ≈ 3/2 (−1.96¢)`. On the Tonnetz the third direction (↘) is
   always derived as → minus ↗, so the triangles always close.
 - **Layouts.** Triangular (Tonnetz) or square, any rotation, with pan, zoom and pinch.
+  The bottom button on the right shows the current layout and opens to switch.
 - **3D.** A third axis (default 7/4) in two layouts: *prism* (Tonnetz planes
   stacked along the third axis) and *tetrahedral* (all three axes at 60°, so
   4:5:6:7 is a regular tetrahedron). A block of notes (up to 17 per side) sits
@@ -60,7 +62,7 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   - **All** shows every plane, **Focus** draws the focused plane in full and fades
     its neighbours, **Solo** shows it alone. Taps go to the notes you can see:
     a faded note never blocks the one behind it;
-  - View → Camera sets the distance, block size, turn, tilt, perspective (field of
+  - View → Camera sets the distance, width, layers, turn, tilt, perspective (field of
     view), how near notes start to fade, and the plane gap. If you fly out of the
     block, a button takes you back; Recentre (⌖) resets the camera.
   The 3D view is drawn by the app itself (perspective, back to front), so it needs
@@ -68,12 +70,16 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
 - **One chord model.** The Up and Down triangles from the original Tonnetz, the
   otonal and utonal tetrads in 3D (root, →, ↗, ↑ and their mirror image), plus any
   chord you type as steps (`0 4 7`), an otonal ratio (`4:5:6`) or ratios
-  (`1/1 6/5 3/2`). Click inside a chord's shape to place or remove it. *Repeat*
-  draws it at every position with the same pitch.
+  (`1/1 6/5 3/2`). Click inside a chord's shape to add it to the progression, and again to remove it.
+  Every placed chord also shows faintly at every other position with the same
+  pitch classes (in an EDO or a temperament; in JI no other position has them).
+  These copies have no number, are not steps, and taps pass through them to the
+  lattice. Turn them off with *View → Chord copies*. Editing a chord's name or colour updates its steps;
+  steps keep their notes when its pitches change.
 - **Scales.** Typed degrees, MOS (named `xL ys`, with modes; in a temperament
   from its generator in cents, up to 36 notes) or an odd-limit set;
-  highlight, dim or hide the rest. *Place the chord on every root in the scale*
-  fills in every chord that fits the scale.
+  highlight, dim or hide the rest. *Fill scale* in a chord's editor adds that
+  chord on every scale degree where it fits, in pitch order.
 - **Commas.** In JI, find every ratio within a cents window (and its inversion),
   listed smallest first and drawn in burgundy dashed rings. In an EDO or a
   temperament the same switch shows the *tempering view*: every note that sounds
@@ -87,17 +93,22 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   **Custom** retains the paper frame, resolution, background and caption settings.
 - **Old links still work.** Share links and saved state from the previous
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
-- **Layout.** One top bar holds the tuning (EDO size and name as one pill), the axes
-  and the layout picker; Scale, View, Export and a shortcuts list open as menus
-  (bottom sheets on phones). Menus move keyboard focus in and back out on Escape.
+- **Layout.** One top bar holds the tuning (EDO size and name as one pill) and the
+  axes; Scale, View, Export and a shortcuts list open as menus (bottom sheets on
+  phones). Map-style controls on the right of the lattice hold the camera, the 3D
+  planes, undo and the lattice type. Choices that rarely change are one button
+  that shows the current choice and extends to show the rest; picking one, Escape,
+  Tab or a press elsewhere collapses it. Menus move keyboard focus in and back out
+  on Escape.
 - **Clicking.** The dock at the bottom of the lattice picks what a click does
-  (keys 0–9 too):
-  - *Play*: hear notes, or a whole placed chord by clicking inside it.
+  (keys 0–9 and B):
+  - *Play*: hear notes, or click inside a chord to select its step and hear it.
   - *Scale*: click notes to add or remove them from the scale (starting from the
     current MOS or odd-limit set if one is shown).
-  - *Any*: click inside a shape to place or remove it, click a note to hear it.
-  - *a chord*: place that chord; `⋯` (or right-click) edits it, `+` adds one.
-  Hovering shows a dashed preview of the chord a click would place or remove.
+  - *Any*: click inside a shape to add it as a step, or click it again to remove it; click a note to hear it.
+  - *Build* lets you pick individual notes. The shape menu lists named chords, their counts, editing controls and an option to clear the track.
+  Hovering shows a dashed preview of the chord a click would add or remove.
+  Undo removes a step added by mistake, and the track's bin deletes the selected step.
 - **Saved setups.** Name the current lattice (tuning, chords, scale, view) in the
   tuning menu and reopen it later in one click; they stay in this browser.
 - **Undo.** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or the buttons on the right) undo
@@ -148,7 +159,7 @@ src/overlays/         chord shapes, progression voicing, XenStudio links, scales
 src/render/           drawing code and two painters (canvas, SVG)
 src/state/            schema, sanitising, legacy migration, share links
 src/audio/            Web Audio engine
-src/ui/               store, lattice view, progression editor, exporter
+src/ui/               store, lattice view, flyouts, progression editor, exporter
 src/main.js           UI wiring and start-up
 ```
 
