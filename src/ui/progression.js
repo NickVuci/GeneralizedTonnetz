@@ -363,7 +363,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   window.addEventListener('pagehide', stop);
   return {
     append, commitStep, removeSteps, render, stop, current, selectStep, cancelAction, action: () => mode,
-    // The step drawn at full strength on the lattice; while an idea is tried, none (-1).
+    // The selected step; while an idea is tried, none (-1).
     selectedIndex: () => (showingIdea && idea ? -1 : stepAtCursor() ? selected : null),
   };
 }

@@ -152,7 +152,7 @@ const view = createLatticeView({
   onClick: handleCanvasClick,
   getOverlayOptions: (scene, screen) => {
     afterRender(scene);
-    const opts = { selected: ui.selected, sounding: ui.sounding, ghost: ui.ghost, hovered: ui.hover?.id || null, currentStep: progression.selectedIndex() };
+    const opts = { selected: ui.selected, sounding: ui.sounding, ghost: ui.ghost, hovered: ui.hover?.id || null };
     const draft = builder.current();
     if (draft) {
       opts.draft = { coords: draft.coords.map(c => [...c]), bass: draft.bass, active: builder.active() };
@@ -215,10 +215,12 @@ function afterRender() {
 // ── clicking the lattice ──
 // One function decides what a click at a point would do; the click handler and
 // the hover preview both use it, so the preview always matches the click.
+// Only placed chords count: their faint repeated copies cannot be tapped or hovered.
 function placedShapeAt(px, py) {
   const scene = view.getScene();
   let best = null;
   for (const c of scene?.chordShapes || []) {
+    if (c.echo) continue;
     const hull = c.hull.length >= 3 ? c.hull : null;
     if (!hull || !pointInPolygon(px, py, hull)) continue;
     const area = polygonArea(hull);
@@ -295,9 +297,8 @@ function handleCanvasClick(px, py) {
     ui.selected = t.node.id;
     playCoords([t.node.c]);
   } else if (t.kind === 'playChord') {
-    // A step on the lattice selects it on the track; an echo just sounds.
-    if (t.shape.steps?.length) progression.selectStep(nextOf(t.shape.steps));
-    else playCoords(t.shape.coords);
+    // A chord on the lattice selects its step on the track.
+    progression.selectStep(nextOf(t.shape.steps));
   } else if (t.kind === 'scale') {
     toggleScaleNote(t.node);
   } else if (t.kind === 'place') {

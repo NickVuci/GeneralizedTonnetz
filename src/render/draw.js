@@ -82,10 +82,9 @@ export function drawScene(p, scene, palette, opts = {}) {
     });
   };
 
-  // Progression steps: the current step at full strength, the others softer,
-  // and repeated copies (echoes) faint. Without a current step all are equal.
-  const current = opts.currentStep ?? null;
-  const emphasis = c => c.echo ? 0.35 : current === null || !c.steps || c.steps.includes(current) ? 1 : 0.55;
+  // Every placed chord (a progression step) at full strength; the selected one also gets
+  // the blue outline of the draft below. Repeated copies (echoes) are faint and unnumbered.
+  const emphasis = c => (c.echo ? 0.35 : 1);
 
   const drawChord = c => {
     if (focusMode && c.coords.every(q => Math.abs((q[2] || 0) - focusK) >= 2)) return;

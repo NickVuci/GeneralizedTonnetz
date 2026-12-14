@@ -15,7 +15,7 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 
 ## Write a progression
 
-Every chord you put on the lattice is a step of the progression. The track under the lattice lists the steps in order, and the lattice draws every step with its number. The selected step is drawn at full strength and the others are faded. A chord that comes back (I–IV–I) is drawn once and numbered `1·3`.
+Every chord you put on the lattice is a step of the progression. The track under the lattice lists the steps in order, and the lattice draws every step with its number. Every placed chord is drawn at full strength, and the selected step also has a blue outline. A chord that comes back (I–IV–I) is drawn once and numbered `1·3`.
 
 1. Tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**. Each chord is added as the next step. Tap a chord that is already there to remove it (Undo brings it back). To bring a chord back later in the progression (I–IV–I), select its step and use **Repeat**, or tap it while **Insert** is on. Or open **Ideas** for a starting chord.
 2. Drag a step along the track to reorder it. On touch, hold the step for a moment, then drag. With **Play** chosen in the dock, tap a chord on the lattice to select its step.
@@ -64,7 +64,8 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   chord you type as steps (`0 4 7`), an otonal ratio (`4:5:6`) or ratios
   (`1/1 6/5 3/2`). Click inside a chord's shape to add it to the progression, and again to remove it.
   *Repeat everywhere* also draws that chord's steps faintly at every position
-  with the same pitches. Editing a chord's name or colour updates its steps;
+  with the same pitches. These copies have no number, are not steps, and taps
+  pass through them to the lattice. Editing a chord's name or colour updates its steps;
   steps keep their notes when its pitches change.
 - **Scales.** Typed degrees, MOS (named `xL ys`, with modes; in a temperament
   from its generator in cents, up to 36 notes) or an odd-limit set;
