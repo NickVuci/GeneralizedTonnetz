@@ -5,8 +5,8 @@
 //       Page Up/Down change plane, Shift+arrows orbit.
 
 import { pickNodes } from '../lattice/picking.js';
-import { buildScene } from '../lattice/scene.js?v=1.1.0';
-import { drawScene, paletteFromCss } from '../render/draw.js?v=1.1.0';
+import { buildScene } from '../lattice/scene.js?v=1.3.0';
+import { drawScene, paletteFromCss } from '../render/draw.js?v=1.3.0';
 import { canvasPainter } from '../render/painter.js';
 import { pointInPolygon, polygonArea, convexHull, coordId, getGeometry } from '../lattice/geometry.js';
 

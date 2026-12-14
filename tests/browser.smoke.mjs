@@ -108,11 +108,13 @@ try {
     check(await page.isHidden('#readout'), `${name}: no readout until a note is hovered or chosen`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-start.png` });
 
-    // With "Any", clicking a note plays it; clicking inside a triangle places a chord
+    // With "Any", clicking a note plays it; clicking inside a triangle adds a chord to the progression
+    const stepCount = async () => (await stored(page)).progression?.steps?.length || 0;
     const c = await centre();
+    check(await page.isVisible('#seqList') && await page.isHidden('#seqControls'), `${name}: the empty track is shown without its controls`);
     await page.mouse.click(c.x, c.y);
     await page.waitForTimeout(300);
-    check(!((await stored(page)).chords?.placements?.length), `${name}: clicking a note does not place a chord`);
+    check(await stepCount() === 0, `${name}: clicking a note does not place a chord`);
     check(await page.isVisible('#readout'), `${name}: clicking a note shows its readout`);
     if (name === 'desktop') {
       await page.mouse.move(c.x + 36, c.y - 21);
@@ -121,25 +123,63 @@ try {
     }
     await page.mouse.click(c.x + 72 * 0.5, c.y - 72 * 0.29);
     await page.waitForTimeout(400);
-    check((await stored(page)).chords?.placements?.length === 1, `${name}: clicking inside a triangle places a chord`);
+    check(await stepCount() === 1, `${name}: clicking inside a triangle adds a step`);
     check((await page.textContent('#dock')).includes('Up1'), `${name}: the dock counts the placed chord`);
+    check(await page.locator('#seqList .chip').count() === 1, `${name}: the step appears on the track`);
 
     // Undo and redo
     await page.click('#undoBtn');
     await page.waitForTimeout(300);
-    check((await stored(page)).chords.placements.length === 0, `${name}: undo removes the chord`);
+    check(await stepCount() === 0, `${name}: undo removes the chord`);
     if (name === 'desktop') await page.keyboard.press('Control+Shift+Z');
     else await page.click('#redoBtn');
     await page.waitForTimeout(300);
-    check((await stored(page)).chords.placements.length === 1, `${name}: redo brings it back`);
+    check(await stepCount() === 1, `${name}: redo brings it back`);
 
-    // Clear all, then undo from the toast
-    await page.click('#clearAllChip');
+    // Every chord stays on the lattice: a returning chord is a new step, and a third one follows
+    await page.mouse.click(c.x + 36, c.y + 21);
+    await page.mouse.click(c.x + 72 * 0.5, c.y - 72 * 0.29);
     await page.waitForTimeout(300);
-    check((await stored(page)).chords.placements.length === 0, `${name}: the bin clears all chords`);
+    const placed = (await stored(page)).progression.steps;
+    check(placed.length === 3 && placed[1].typeId === 'down' && JSON.stringify(placed[0].coords) === JSON.stringify(placed[2].coords),
+      `${name}: tapping an existing chord adds it again (I–IV–I)`);
+    // With Play, tapping a chord on the lattice selects its step
+    await page.click('[data-tool="play"]');
+    await page.mouse.click(c.x + 36, c.y + 21);
+    await page.waitForTimeout(200);
+    check(await page.getAttribute('#seqList .chip:nth-child(2)', 'aria-pressed') === 'true', `${name}: Play selects the tapped step`);
+    check(await stepCount() === 3, `${name}: and does not add one`);
+    await page.click('[data-tool="any"]');
+
+    // Drag the last step to the front of the track
+    const chipBox = async i => page.locator('#seqList .chip').nth(i).boundingBox();
+    const last = await chipBox(2), first = await chipBox(0);
+    if (opts.hasTouch) {
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      const y = last.y + last.height / 2;
+      await touch('touchStart', last.x + 20, y);
+      await page.waitForTimeout(450);
+      for (let k = 1; k <= 8; k++) await touch('touchMove', last.x + 20 - (last.x - first.x + 10) * k / 8, y);
+      await touch('touchEnd');
+    } else {
+      await page.mouse.move(last.x + 20, last.y + last.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(first.x + 5, first.y + first.height / 2, { steps: 8 });
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(300);
+    const dragged = (await stored(page)).progression.steps.map(st => st.typeId);
+    check(JSON.stringify(dragged) === '["up","up","down"]' && await page.getAttribute('#seqList .chip:nth-child(1)', 'aria-pressed') === 'true',
+      `${name}: dragging a step reorders the track (got ${JSON.stringify(dragged)})`);
+
+    // Clear the progression, then undo from the toast
+    await page.click('#seqClear');
+    await page.waitForTimeout(300);
+    check(await stepCount() === 0, `${name}: Clear empties the progression`);
     await page.click('#toast button');
     await page.waitForTimeout(300);
-    check((await stored(page)).chords.placements.length === 1, `${name}: the toast's Undo restores them`);
+    check(await stepCount() === 3, `${name}: the toast's Undo restores it`);
 
     // Scale tool: click notes to build a scale
     await page.click('[data-tool="scale"]');
@@ -245,7 +285,7 @@ try {
     const c3 = await centre();
     await page.mouse.click(c3.x, c3.y);
     await page.waitForTimeout(400);
-    check((await stored(page)).chords.placements.some(p => p.typeId === 'otonal'), `${name}: a tetrad can be placed in 3D`);
+    check((await stored(page)).progression.steps.some(p => p.typeId === 'otonal'), `${name}: a tetrad can be placed in 3D`);
 
     // Moving through the 3D lattice: plane stepper, top view, double-click to fly
     await page.click('#layerUpBtn');
@@ -283,16 +323,17 @@ try {
     await open('exportPop');
     await page.click('#resetAllBtn');
     await page.waitForTimeout(400);
-    check((await stored(page)).chords.placements.length === 0, `${name}: reset clears the lattice`);
+    check(await stepCount() === 0, `${name}: reset clears the lattice`);
     await page.click('#toast button');
     await page.waitForTimeout(300);
-    check((await stored(page)).chords.placements.length > 0, `${name}: reset can be undone`);
+    check(await stepCount() > 0, `${name}: reset can be undone`);
 
     // An old Generalized Tonnetz link still opens
     const legacy = Buffer.from(JSON.stringify({ version: 7, edo: 19, axisRight: 11, axisUpRight: 6, axisDownRight: 5, overlayAnchors: { up: [{ q: 1, r: 1 }], down: [] } })).toString('base64');
     await page.goto(`${base}#${legacy}`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.getElementById('edoInput').value === '19');
     check(await page.inputValue('#axis0') === '11\\19', `${name}: an old link restores its axes`);
+    check(await page.locator('#seqList .chip').count() === 1, `${name}: an old link's overlay becomes a step`);
 
     // Saved setups: save the current lattice, change it, reopen the saved one, delete it
     await open('tuningPop');
@@ -320,7 +361,9 @@ try {
     check(await page.isVisible('#lattice'), `${name}: and the app still opens`);
 
     // Compose using actual touch events on phone. The lattice must stay put after the first tap.
-    await page.goto(base + '?mode=progression&domain=edo&edo=22&axes=3/2,5/4,7/4');
+    // (Earlier links left chords in storage; start this progression from an empty track.)
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(base + '?domain=edo&edo=22&axes=3/2,5/4,7/4');
     await page.waitForSelector('#progression');
     await page.click('#resetViewBtn');
     await page.waitForTimeout(300);
@@ -334,6 +377,7 @@ try {
     const steps = page.locator('#seqList button');
     check((await page.locator("#lattice").boundingBox()).height === initialHeight, name + " keeps the lattice still while composing");
     check(await steps.count() === 3, name + ' repeats a chord without removing it');
+    check(await page.isVisible('#seqControls'), name + ' shows the track controls once there are steps');
     await page.selectOption('#seqBass', '2');
     await page.selectOption('#seqBeats', '3');
     await page.click('#seqLeft');
@@ -424,6 +468,8 @@ try {
     await tapMiddle();
     check(await steps.count() === 7 && String((await sequence())[1]) === '4,0,0,13,6', name + ' insert after selected step');
     await page.click('#seqClear');
+    check(await page.isHidden('#ideaPanel') && await page.isVisible('#seqIdeas'), name + ' an empty track offers Ideas without opening them');
+    await page.click('#seqIdeas');
     await page.locator('#ideaList button').first().click();
     await page.click('#addIdea');
     await page.click('#closeIdeas');

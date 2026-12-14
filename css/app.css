@@ -347,11 +347,8 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 }
 .menus { margin-left: auto; }
 
-/* Keep Progression accessible while scrolling through chord types. */
 #dock { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-#compose { color: var(--blue); font-weight: 600; }
-#seqCount:empty { display: none; }
-.app:has(#compose[aria-pressed=true]) .dock { bottom: 10px; }
+.dock { bottom: 10px; }
 #progression {
   flex: none; padding: 9px max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-bottom));
   background: var(--surface-raised); border-top: 1px solid var(--hairline);
@@ -362,7 +359,13 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 #seqList, #seqControls { max-width: 1050px; margin: 0 auto; }
 #seqList { overflow-x: auto; min-height: 51px; font-size: 13px; color: var(--ink-muted); padding: 2px; }
 #seqList:has(>span) { justify-content: center; text-align: center; }
-#seqList .chip { display: grid; gap: 4px; height: 47px; text-align: left; max-width: min(75vw, 320px); border-color: var(--hairline); border-left: 4px solid var(--step); }
+/* A step's width follows its length in beats. Drag a step to move it. */
+#seqList .chip { display: grid; gap: 4px; height: 47px; text-align: left; max-width: min(75vw, 320px); border-color: var(--hairline); border-left: 4px solid var(--step);
+  min-width: calc(64px + var(--beats, 4) * 14px); touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#seqList .chip.is-dragging { opacity: .9; z-index: 1; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); background: var(--surface-raised); position: relative; }
+#seqList.is-sorting .chip:not(.is-dragging) { transition: transform .12s; }
+/* An empty track keeps its height, so the first tap never moves the lattice. */
+#progression.is-empty #seqControls, #progression.is-empty #seqActions > :not(#seqIdeas) { visibility: hidden; }
 #seqList .chip[aria-pressed=true] { border-color: var(--blue); border-left-color: var(--step); }
 #seqList .chip > * { overflow: hidden; text-overflow: ellipsis; }
 #seqList small { font: 400 12px/1 var(--font-mono); color: var(--ink-muted); }
@@ -417,8 +420,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #seqPreview { min-width: 58px; }
 }
 
-/* The progression editor has its own transport. Keep the shape picker in view. */
-#dock.composing :is([data-tool="play"], [data-tool="scale"], .sep:first-of-type) { display: none; }
 @media(max-width: 420px) {
   #tuningName.ji-name { font-size: 0; }
   #tuningName.ji-name::after { content: "JI"; font-size: 13px; }

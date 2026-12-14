@@ -1,4 +1,4 @@
-# Generalized Tonnetz 1.2.0
+# Generalized Tonnetz 1.3.0
 
 [Open the lattice](https://generalizedtonnetz.nickvuci.com/) · [Try five chords in 22edo](https://generalizedtonnetz.nickvuci.com/?demo=22edo) · [Release notes](RELEASE.md)
 
@@ -15,13 +15,14 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 
 ## Write a progression
 
-[Open the progression planner](https://generalizedtonnetz.nickvuci.com/?mode=progression) or choose **Progression** in the dock.
+Every chord you put on the lattice is a step of the progression. The track under the lattice lists the steps in order, and the lattice draws every step with its number. The selected step is drawn at full strength and the others are faded. A chord that comes back (I–IV–I) is drawn once and numbered `1·3`.
 
-1. Try a starting chord and choose **Add step**. You can also tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**.
-2. Select a step and open **Ideas**. Tap a suggestion to hear the transition. **Add after** inserts it and offers the next set of ideas. Close with × to keep the progression unchanged.
-3. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches, or use the arrows to reorder steps.
-4. Set **Bass** and **Beats** per step. The blue outline shows the chord and the gold ring marks the bass. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
-5. Open **XenStudio** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
+1. Tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**. Each chord is added as the next step. Tapping a chord that is already there adds it again. Or open **Ideas** for a starting chord.
+2. Drag a step along the track to reorder it. On touch, hold the step for a moment, then drag. With **Play** chosen in the dock, tap a chord on the lattice to select its step.
+3. Select a step and open **Ideas**. Tap a suggestion to hear the transition. **Add after** inserts it and offers the next set of ideas. Close with × to keep the progression unchanged.
+4. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches. The arrows also move a step.
+5. Set **Bass** and **Beats** per step. A step's width on the track follows its beats. The blue outline shows the chord and the gold ring marks the bass. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
+6. Open **XenStudio** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
 
 Ideas use your current tuning and chord shapes, including custom shapes. They share a lattice vertex with the selected chord and favour chords within your scale, then common pitch classes. Hidden scale notes are excluded. The audition uses one beat per chord so you can compare changes quickly. Added ideas inherit the selected step's duration.
 
@@ -61,12 +62,15 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
 - **One chord model.** The Up and Down triangles from the original Tonnetz, the
   otonal and utonal tetrads in 3D (root, →, ↗, ↑ and their mirror image), plus any
   chord you type as steps (`0 4 7`), an otonal ratio (`4:5:6`) or ratios
-  (`1/1 6/5 3/2`). Click inside a chord's shape to place or remove it. *Repeat*
-  draws it at every position with the same pitch.
+  (`1/1 6/5 3/2`). Click inside a chord's shape to add it to the progression.
+  *Repeat everywhere* also draws that chord's steps faintly at every position
+  with the same pitches. Editing a chord's name or colour updates its steps;
+  steps keep their notes when its pitches change.
 - **Scales.** Typed degrees, MOS (named `xL ys`, with modes; in a temperament
   from its generator in cents, up to 36 notes) or an odd-limit set;
-  highlight, dim or hide the rest. *Place the chord on every root in the scale*
-  fills in every chord that fits the scale.
+  highlight, dim or hide the rest. *Fill scale* in a chord's editor adds that
+  chord on every scale degree where it fits, in pitch order, and repeats it
+  everywhere.
 - **Commas.** In JI, find every ratio within a cents window (and its inversion),
   listed smallest first and drawn in burgundy dashed rings. In an EDO or a
   temperament the same switch shows the *tempering view*: every note that sounds
@@ -85,12 +89,13 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   (bottom sheets on phones). Menus move keyboard focus in and back out on Escape.
 - **Clicking.** The dock at the bottom of the lattice picks what a click does
   (keys 0–9 too):
-  - *Play*: hear notes, or a whole placed chord by clicking inside it.
+  - *Play*: hear notes, or click inside a chord to select its step and hear it.
   - *Scale*: click notes to add or remove them from the scale (starting from the
     current MOS or odd-limit set if one is shown).
-  - *Any*: click inside a shape to place or remove it, click a note to hear it.
-  - *a chord*: place that chord; `⋯` (or right-click) edits it, `+` adds one.
-  Hovering shows a dashed preview of the chord a click would place or remove.
+  - *Any*: click inside a shape to add it as a step, click a note to hear it.
+  - *a chord*: add that chord; `⋯` (or right-click) edits it, `+` adds one.
+  Hovering shows a dashed preview of the chord a click would add.
+  Undo removes a step added by mistake, and the track's bin deletes the selected step.
 - **Saved setups.** Name the current lattice (tuning, chords, scale, view) in the
   tuning menu and reopen it later in one click; they stay in this browser.
 - **Undo.** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or the buttons on the right) undo

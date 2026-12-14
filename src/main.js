@@ -1,22 +1,23 @@
 // Generalized Tonnetz — start-up and UI wiring.
 // Layout: a top bar (tuning, axes, layout, menus), the lattice, a chord dock
-// at the bottom of the lattice, and popovers for tuning, scale, view, export
-// and chord editing.
+// at the bottom of the lattice, the progression track below it, and popovers
+// for tuning, scale, view, export and chord editing. Every chord placed on the
+// lattice is a step of the progression, and every step is drawn on the lattice.
 
-import { createBuilder } from './ui/builder.js?v=1.2.0';
-import { createProgression } from './ui/progression.js?v=1.2.1';
-import { createStore } from './ui/store.js?v=1.1.0';
-import { createLatticeView } from './ui/latticeView.js?v=1.1.0';
+import { createBuilder } from './ui/builder.js?v=1.3.0';
+import { createProgression } from './ui/progression.js?v=1.3.0';
+import { createStore } from './ui/store.js?v=1.3.0';
+import { createLatticeView } from './ui/latticeView.js?v=1.3.0';
 import {
   exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview, drawViewPreview,
-} from './ui/exporter.js?v=1.1.0';
+} from './ui/exporter.js?v=1.3.0';
 import { createTuning, LABEL_FORMATS } from './tuning/tuning.js';
-import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js?v=1.1.0';
+import { defaultState, sanitizeState, PAPER_SIZES } from './state/schema.js?v=1.3.0';
 import {
   encodeStateToHash, decodeStateFromHash, loadStoredState,
   createPresetDocument, parsePresetDocument, loadSavedSetups, saveSavedSetups,
-} from './state/share.js?v=1.1.0';
-import { BUILTIN_SHAPES, CHORD_PALETTE, togglePlacement, rootsInScale, findPlacementIndex, resolveChordTypes } from './overlays/chords.js';
+} from './state/share.js?v=1.3.0';
+import { BUILTIN_SHAPES, CHORD_PALETTE, rootsInScale, resolveChordTypes, placementsToSteps } from './overlays/chords.js';
 import { mosOptions, listCommas } from './overlays/scale.js';
 import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
 import { getGeometry, coordId, pointInPolygon, polygonArea } from './lattice/geometry.js';
@@ -83,7 +84,11 @@ const ui = {
   chordEdit: null,    // chord type id being edited, or 'new'
 };
 
-const store = createStore(await initialState(), { persist: !embed && !demo });
+// Chords placed by earlier versions (and imported presets) become progression steps.
+const store = createStore(await initialState(), {
+  persist: !embed && !demo,
+  normalize: s => (s.chords.placements.length ? placementsToSteps(s, createTuning(s.tuning)) : s),
+});
 
 async function initialState() {
   let state = null;
@@ -95,13 +100,12 @@ async function initialState() {
   if (!state && demo) {
     state = defaultState();
     state.tuning.edo = 22;
-    state.progression.composing = true;
     state.progression.steps = [
       ['up', 0, 0], ['down', -1, 1], ['up', -1, 0], ['up', 1, 0], ['up', 0, 0],
     ].map(([id, x, y], i) => {
       const { name, color } = state.chords.types.find(t => t.id === id);
       const coords = BUILTIN_SHAPES[id].offsets.map(([dx, dy]) => [x + dx, y + dy, 0]);
-      return { name, color, coords, bass: 0, ticks: i === 4 ? 8 : 4 };
+      return { name, color, typeId: id, coords, bass: 0, ticks: i === 4 ? 8 : 4 };
     });
   }
   if (!state && !embed) state = loadStoredState();
@@ -110,7 +114,6 @@ async function initialState() {
 
 function applyUrlParams(state) {
   const s = structuredClone(state);
-  if (params.get('mode') === 'progression') s.progression.composing = true;
   if (params.has('domain')) s.tuning.domain = params.get('domain');
   if (params.has('edo')) s.tuning.edo = Number(params.get('edo'));
   if (params.has('equave')) s.tuning.equave = params.get('equave');
@@ -149,13 +152,13 @@ const view = createLatticeView({
   onClick: handleCanvasClick,
   getOverlayOptions: (scene, screen) => {
     afterRender(scene);
-    const opts = { selected: ui.selected, sounding: ui.sounding, ghost: ui.ghost, hovered: ui.hover?.id || null };
+    const opts = { selected: ui.selected, sounding: ui.sounding, ghost: ui.ghost, hovered: ui.hover?.id || null, currentStep: progression.selectedIndex() };
     const draft = builder.current();
     if (draft) {
       opts.draft = { coords: draft.coords.map(c => [...c]), bass: draft.bass, active: builder.active() };
       opts.selected = null;
       opts.ghost = null;
-    } else if (store.get().progression.composing && progression.current()) {
+    } else if (progression.current()) {
       const step = progression.current();
       opts.draft = { coords: step.coords, bass: step.bass, active: step.bass };
     }
@@ -189,7 +192,6 @@ store.subscribe((state, meta) => {
     builder.resetHits();
     if (meta.source !== 'view') builder.render();
   }
-  if (state.progression.composing) ui.tool = 'chord';
   view.requestRender();
   $('undoBtn').disabled = !store.canUndo();
   $('redoBtn').disabled = !store.canRedo();
@@ -200,7 +202,6 @@ store.subscribe((state, meta) => {
 // Things that depend on the scene (resolved chords, comma list) refresh after each frame.
 let afterTimer = 0;
 function afterRender() {
-  progression.offerStarters();
   clearTimeout(afterTimer);
   afterTimer = setTimeout(() => {
     renderDock();
@@ -251,8 +252,8 @@ function clickTarget(px, py) {
   }
   const usable = s.chords.types.filter(t => !scene.resolvedChords.get(t.id)?.error).map(t => t.id);
   const ids = any ? usable : usable.filter(id => id === s.chords.active);
-  // Named shapes in 3D or progression mode can be rooted directly on a node.
-  const root = (scene.dims === 3 || s.progression.composing) && !any && ids.length && view.nodeAt(px, py, 1);
+  // A named shape can be rooted directly on a node.
+  const root = !any && ids.length && view.nodeAt(px, py, 1);
   let hit = root ? { typeId: ids[0], root: root.c } : view.chordAt(px, py, ids);
   if (!hit && !any && ids.length) {
     const n = view.nodeAt(px, py, 2.2);
@@ -260,11 +261,16 @@ function clickTarget(px, py) {
   }
   if (hit) {
     const type = s.chords.types.find(t => t.id === hit.typeId);
-    const removes = !s.progression.composing && findPlacementIndex(s.chords.placements, type, hit.root, b.tuning, b.gens) >= 0;
-    return { kind: 'place', type, root: hit.root, removes };
+    return { kind: 'place', type, root: hit.root, removes: false };
   }
   const n = view.nodeAt(px, py, 2.2);
   return n ? { kind: 'note', node: n } : null;
+}
+
+// Tapping a chord that returns (steps 1 and 3) cycles through its steps.
+function nextOf(steps) {
+  const at = steps.indexOf(progression.selectedIndex());
+  return steps[(at + 1) % steps.length];
 }
 
 const addOffset = (root, o) => [root[0] + o[0], root[1] + o[1], (root[2] || 0) + (o[2] || 0)];
@@ -272,25 +278,20 @@ const addOffset = (root, o) => [root[0] + o[0], root[1] + o[1], (root[2] || 0) +
 function handleCanvasClick(px, py) {
   if (builder.current()) return builder.pick(px, py);
   const t = clickTarget(px, py);
-  const b = getBundle();
   if (!t) {
     ui.selected = null;
   } else if (t.kind === 'note') {
     ui.selected = t.node.id;
     playCoords([t.node.c]);
   } else if (t.kind === 'playChord') {
-    playCoords(t.shape.coords);
+    // A step on the lattice selects it on the track; an echo just sounds.
+    if (t.shape.steps?.length) progression.selectStep(nextOf(t.shape.steps));
+    else playCoords(t.shape.coords);
   } else if (t.kind === 'scale') {
     toggleScaleNote(t.node);
   } else if (t.kind === 'place') {
-    const s = store.get();
-    if (s.progression.composing) {
-      progression.append(t.type, view.getScene().resolvedChords.get(t.type.id).offsets.map(o => addOffset(t.root, o)));
-      return;
-    }
-    const { placements, added } = togglePlacement(s.chords.placements, t.type, t.root, b.tuning, b.gens);
-    store.update(st => { st.chords.placements = placements; });
-    if (added) playCoords(view.getScene().resolvedChords.get(t.type.id).offsets.map(o => addOffset(t.root, o)));
+    progression.append(t.type, view.getScene().resolvedChords.get(t.type.id).offsets.map(o => addOffset(t.root, o)));
+    return;
   }
   updateGhost();
   updateReadout();
@@ -618,7 +619,7 @@ let saved = loadSavedSetups();
 function setupSummary(state) {
   const t = state.tuning;
   const base = t.domain === 'edo' ? `${t.edo}-EDO` : t.domain === 'ji' ? 'JI' : getTemperament(t.temperament).name;
-  return `${base}${state.progression.steps.length ? ' · ' + state.progression.steps.length + ' steps' : ''}${state.chords.placements.length ? ` · ${state.chords.placements.length} chords` : ''}`;
+  return `${base}${state.progression.steps.length ? ' · ' + state.progression.steps.length + ' steps' : ''}`;
 }
 function renderSaved() {
   const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -698,7 +699,6 @@ const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l
 const ANY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18L12 4z"/><path d="M7.5 12h9"/></svg>';
 const EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
 const SCALE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="7" r="2.2"/></svg>';
-const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
 
 let dockKey = '';
 function renderDock() {
@@ -706,17 +706,17 @@ function renderDock() {
   const scene = view.getScene();
   const types = s.chords.types.filter(t => !scene?.resolvedChords.get(t.id)?.needs3d);
   const counts = new Map();
-  for (const p of s.chords.placements) counts.set(p.typeId, (counts.get(p.typeId) || 0) + 1);
-  const key = JSON.stringify([ui.tool, s.progression.composing, s.chords.active, types.map(t => [t.id, t.name, t.color, scene?.resolvedChords.get(t.id)?.error || '']), [...counts]]);
+  for (const p of s.progression.steps) if (p.typeId) counts.set(p.typeId, (counts.get(p.typeId) || 0) + 1);
+  const key = JSON.stringify([ui.tool, s.chords.active, types.map(t => [t.id, t.name, t.color, scene?.resolvedChords.get(t.id)?.error || '']), [...counts]]);
   if (key === dockKey) return;
   dockKey = key;
   const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const chip = (tool, label, pressed, extra = '', title = '') =>
     `<button type="button" class="chip${extra}" data-tool="${tool}" aria-pressed="${pressed}"${title ? ` title="${esc(title)}"` : ''}>${label}</button>`;
-  let html = chip('play', `${PLAY_ICON}Play`, ui.tool === 'play', '', 'Hear notes and placed chords · 0');
+  let html = chip('play', `${PLAY_ICON}Play`, ui.tool === 'play', '', 'Hear notes, and tap a chord to select its step · 0');
   html += chip('scale', `${SCALE_ICON}Scale`, ui.tool === 'scale', '', 'Click notes to add or remove them from the scale · 1');
   html += '<span class="sep"></span>';
-  html += chip('any', `${ANY_ICON}Any`, ui.tool === 'chord' && (s.chords.active === 'any' || !types.some(t => t.id === s.chords.active)), '', 'Place the shape you click inside · 2');
+  html += chip('any', `${ANY_ICON}Any`, ui.tool === 'chord' && (s.chords.active === 'any' || !types.some(t => t.id === s.chords.active)), '', 'Add the shape you tap inside to the progression · 2');
   for (const t of types) {
     const err = scene?.resolvedChords.get(t.id)?.error;
     const c = counts.get(t.id) || 0;
@@ -725,10 +725,6 @@ function renderDock() {
     if (on) html += `<button type="button" class="chip edit" data-edit="${t.id}" title="Edit ${esc(t.name)}" aria-label="Edit ${esc(t.name)}">${EDIT_ICON}</button>`;
   }
   html += `<button type="button" class="chip" data-edit="new" title="New chord" aria-label="New chord">+</button>`;
-  if (s.chords.placements.length) {
-    html += `<span class="sep"></span><button type="button" class="chip" id="clearAllChip" title="Remove all placed chords" aria-label="Remove all placed chords">${TRASH_ICON}</button>`;
-  }
-  $('dock').classList.toggle('composing', s.progression.composing);
   $('dock').innerHTML = html;
   const dock = $('dock');
   dock.classList.toggle('is-overflowing', dock.scrollWidth > dock.clientWidth + 2);
@@ -745,19 +741,12 @@ $('dock').addEventListener('click', e => {
     if (reopen) { ui.chordEdit = target; openPop('chordPop', edit); }
     return;
   }
-  if (e.target.closest('#clearAllChip')) {
-    const n = store.get().chords.placements.length;
-    store.update(s => { s.chords.placements = []; });
-    undoToast(`Removed ${n} chord${n === 1 ? '' : 's'}`);
-    return;
-  }
   const chip = e.target.closest('[data-tool]');
   if (!chip) return;
   const tool = chip.dataset.tool;
   if (ui.pop === 'chordPop') closePop();
   if (tool === 'play' || tool === 'scale') {
     ui.tool = tool;
-    if (store.get().progression.composing) store.update(s => { s.progression.composing = false; });
     renderDock();
     updateGhost();
     return;
@@ -802,21 +791,34 @@ function renderChordPop() {
   const res = scene?.resolvedChords.get(t.id);
   $('chordInfo').textContent = res?.error || (res?.pitchLabels || []).join(' · ');
   $('chordInfo').classList.toggle('is-error', !!res?.error);
-  const count = store.get().chords.placements.filter(p => p.typeId === t.id).length;
+  const count = store.get().progression.steps.filter(p => p.typeId === t.id).length;
   $('chordClearBtn').textContent = count ? `Clear ${count}` : 'Clear';
   $('chordClearBtn').disabled = !count;
   $('chordDeleteBtn').hidden = !!t.shape;
   $('chordFillBtn').disabled = !scene?.scale.keys || !!res?.error;
-  $('chordFillBtn').title = scene?.scale.keys ? 'Place this chord on every root where it fits the scale' : 'Choose a scale first';
+  $('chordFillBtn').title = scene?.scale.keys ? 'Add this chord on every scale degree where it fits, and repeat it everywhere' : 'Choose a scale first';
+  $('chordClearBtn').title = 'Remove its steps from the progression';
 }
-const updateEdited = (fn, group) => { const id = ui.chordEdit; if (id && id !== 'new') store.update(s => { const t = s.chords.types.find(x => x.id === id); if (t) fn(t); }, { group }); };
+// Steps made from a chord type keep its name and colour in step with it.
+const updateEdited = (fn, group) => {
+  const id = ui.chordEdit;
+  if (!id || id === 'new') return;
+  store.update(s => {
+    const t = s.chords.types.find(x => x.id === id);
+    if (!t) return;
+    fn(t);
+    for (const step of s.progression.steps) if (step.typeId === id) Object.assign(step, { name: t.name, color: t.color });
+  }, { group });
+};
 $('chordColor').addEventListener('input', e => { e.target.dataset.touched = '1'; updateEdited(t => { t.color = e.target.value; }, 'chordColor'); });
 $('chordName').addEventListener('change', e => updateEdited(t => { t.name = e.target.value.trim() || t.name; }));
 $('chordPitches').addEventListener('change', e => updateEdited(t => { t.pitches = e.target.value; }));
 $('chordRepeat').addEventListener('change', e => updateEdited(t => { t.repeat = e.target.checked; }));
 $('chordClearBtn').addEventListener('click', () => {
   const id = ui.chordEdit;
-  store.update(s => { s.chords.placements = s.chords.placements.filter(p => p.typeId !== id); });
+  const n = store.get().progression.steps.filter(p => p.typeId === id).length;
+  store.update(s => { s.progression.steps = s.progression.steps.filter(p => p.typeId !== id); });
+  undoToast(`Removed ${n} step${n === 1 ? '' : 's'}`);
 });
 $('chordDeleteBtn').addEventListener('click', () => {
   const id = ui.chordEdit;
@@ -824,8 +826,8 @@ $('chordDeleteBtn').addEventListener('click', () => {
   closePop();
   undoToast(`Deleted ${name}`);
   store.update(s => {
+    // Its steps stay in the progression with their notes.
     s.chords.types = s.chords.types.filter(t => t.id !== id);
-    s.chords.placements = s.chords.placements.filter(p => p.typeId !== id);
     if (s.chords.active === id) s.chords.active = 'any';
   });
 });
@@ -834,15 +836,29 @@ $('chordFillBtn').addEventListener('click', () => {
   const b = getBundle();
   const type = editedType();
   if (!type || !scene?.scale.keys) return;
-  // One placement per pitch class, drawn everywhere with Repeat, so the pattern follows panning.
-  const roots = rootsInScale({ ...type, repeat: true }, scene.resolvedChords.get(type.id), scene.nodes, scene.scale.keys, b.tuning, b.gens);
+  // One step per scale degree, rooted near the middle of the view, in pitch order.
+  // Repeat draws each one at every equivalent position, so the pattern fills the lattice.
+  const roots = new Set(rootsInScale({ ...type, repeat: false }, scene.resolvedChords.get(type.id), scene.nodes, scene.scale.keys, b.tuning, b.gens).map(coordId));
+  const { width, height } = scene.view;
+  const period = b.tuning.equaveCents;
+  const best = new Map();
+  for (const n of scene.nodes) {
+    if (!roots.has(n.id)) continue;
+    const d = Math.hypot(n.x - width / 2, n.y - height / 2);
+    if (!best.has(n.key) || d < best.get(n.key).d) best.set(n.key, { n, d });
+  }
+  const steps = store.get().progression.steps;
+  const have = new Set(steps.filter(p => p.typeId === type.id).map(p => b.tuning.key(b.tuning.pitchAt(p.coords[0], b.gens))));
+  const offsets = scene.resolvedChords.get(type.id).offsets;
+  const fresh = [...best.values()].filter(({ n }) => !have.has(n.key))
+    .sort((x, y) => mod(b.tuning.cents(x.n.pitch), period) - mod(b.tuning.cents(y.n.pitch), period))
+    .slice(0, Math.max(0, 128 - steps.length))
+    .map(({ n }) => ({ name: type.name, color: type.color, typeId: type.id, coords: offsets.map(o => addOffset(n.c, o)), bass: 0, ticks: 4 }));
   store.update(st => {
     st.chords.types.find(t => t.id === type.id).repeat = true;
-    const keyOf = r => b.tuning.key(b.tuning.pitchAt(r, b.gens));
-    const existing = new Set(st.chords.placements.filter(p => p.typeId === type.id).map(p => keyOf(p.root)));
-    for (const r of roots) if (!existing.has(keyOf(r))) st.chords.placements.push({ typeId: type.id, root: r });
+    st.progression.steps.push(...fresh);
   });
-  toast(roots.length ? `${type.name} × ${roots.length}` : `${type.name} does not fit this scale`);
+  toast(fresh.length ? `Added ${type.name} × ${fresh.length}` : best.size ? `${type.name} is already on every degree` : `${type.name} does not fit this scale`);
 });
 // Live check of the pitches being typed: what they resolve to here, or why not.
 function previewNewChord() {

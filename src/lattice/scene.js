@@ -5,8 +5,8 @@
 // 2D fills the screen with the k = 0 plane. 3D builds a block of
 // coordinates −radius … radius on all three axes and projects it.
 
-import { createProjector, convexHull, coordId } from './geometry.js?v=1.1.0';
-import { resolveChordTypes, expandPlacements } from '../overlays/chords.js';
+import { createProjector, convexHull, coordId } from './geometry.js?v=1.3.0';
+import { resolveChordTypes, stepShapes } from '../overlays/chords.js';
 import { resolveScale, commaTest } from '../overlays/scale.js';
 
 const MAX_NODES = 12000;
@@ -86,9 +86,8 @@ export function buildScene(state, bundle, view) {
 
   const types = state.chords.types;
   const resolved = resolveChordTypes(types, tuning, gens, proj.toLayout, dims);
-  const placements = dims === 3 ? state.chords.placements : state.chords.placements.filter(p => !(p.root[2] || 0));
-  const instances = expandPlacements(placements, types, resolved, tuning, gens, byKey);
-  const typeById = new Map(types.map(t => [t.id, t]));
+  // Every progression step is drawn; steps of a repeated type also echo faintly.
+  const instances = stepShapes(state.progression.steps, types, tuning, gens, byKey);
   const chordShapes = [];
   for (const inst of instances) {
     if (dims === 2 && inst.coords.some(c => c[2])) continue;
@@ -100,7 +99,7 @@ export function buildScene(state, bundle, view) {
     if (maxX < -margin || maxY < -margin || minX > view.width + margin || minY > view.height + margin) continue;
     const depth = projected.reduce((s, p) => s + p.depth, 0) / projected.length;
     const scaleF = projected.reduce((s, p) => s + p.scale, 0) / projected.length;
-    chordShapes.push({ ...inst, color: typeById.get(inst.typeId)?.color || '#1640c8', points: pts, hull: convexHull(pts), depth, scale: scaleF });
+    chordShapes.push({ ...inst, points: pts, hull: convexHull(pts), depth, scale: scaleF });
   }
 
   return {

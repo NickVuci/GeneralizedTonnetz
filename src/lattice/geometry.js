@@ -47,6 +47,12 @@ export function getGeometry(id) {
   return GEOMETRIES[id] || GEOMETRIES.triangular;
 }
 
+/** Coordinates → layout space for a geometry, without a camera. */
+export function layoutFor(id) {
+  const { basis } = getGeometry(id);
+  return (i, j, k = 0) => layoutOf(basis, i, j, k);
+}
+
 export const coordId = c => `${c[0]},${c[1]},${c[2] || 0}`;
 
 function layoutOf(basis, i, j, k = 0) {

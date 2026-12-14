@@ -82,15 +82,21 @@ export function drawScene(p, scene, palette, opts = {}) {
     });
   };
 
+  // Progression steps: the current step at full strength, the others softer,
+  // and repeated copies (echoes) faint. Without a current step all are equal.
+  const current = opts.currentStep ?? null;
+  const emphasis = c => c.echo ? 0.35 : current === null || !c.steps || c.steps.includes(current) ? 1 : 0.55;
+
   const drawChord = c => {
     if (focusMode && c.coords.every(q => Math.abs((q[2] || 0) - focusK) >= 2)) return;
+    const e = emphasis(c);
     const pts = c.hull.length >= 3 ? c.hull : c.points;
     const cx = pts.reduce((s, q) => s + q.x, 0) / pts.length;
     const cy = pts.reduce((s, q) => s + q.y, 0) / pts.length;
     const k = 0.86;
     const inset = pts.map(q => ({ x: cx + (q.x - cx) * k, y: cy + (q.y - cy) * k }));
-    const f = is3d ? fog(c.depth) * Math.max(0.25, Math.max(...c.coords.map(q => layerWeight((q[2] || 0) - focusK)))) : 1;
-    const w = Math.max(1.5, spacing / 28) * (c.scale || 1);
+    const f = e * (is3d ? fog(c.depth) * Math.max(0.25, Math.max(...c.coords.map(q => layerWeight((q[2] || 0) - focusK)))) : 1);
+    const w = Math.max(1.5, spacing / 28) * (c.scale || 1) * (e < 1 ? 0.75 : 1);
     if (inset.length >= 3) {
       p.polygon(inset, { fill: c.color, fillAlpha: 0.3 * f, stroke: c.color, width: w, alpha: 0.95 * f });
       if (is3d && c.points.length > 3) {
@@ -103,6 +109,25 @@ export function drawScene(p, scene, palette, opts = {}) {
     } else if (inset.length === 2) {
       p.line(inset[0].x, inset[0].y, inset[1].x, inset[1].y, { stroke: c.color, width: Math.max(3, spacing / 10), alpha: 0.6 * f });
     }
+  };
+
+  // Step numbers at the centre of each shape: "2", or "1·3" for a chord that returns.
+  const drawBadge = c => {
+    if (!c.steps?.length) return;
+    if (focusMode && c.coords.every(q => Math.abs((q[2] || 0) - focusK) >= 2)) return;
+    const pts = c.points;
+    const cx = pts.reduce((sum, q) => sum + q.x, 0) / pts.length;
+    const cy = pts.reduce((sum, q) => sum + q.y, 0) / pts.length;
+    const size = Math.min(15, spacing * 0.19) * (c.scale || 1);
+    if (size < 7) return;
+    const nums = c.steps.map(i => i + 1);
+    const text = nums.length > 3 ? nums.slice(0, 2).join('·') + '…' : nums.join('·');
+    const w = p.measure(text, { font: mono, size, weight: 600 });
+    const r = Math.max(size * 0.78, w / 2 + size * 0.35);
+    const e = emphasis(c);
+    const a = e * (is3d ? fog(c.depth) : 1);
+    p.circle(cx, cy, r, { fill: palette.canvas, stroke: c.color, width: Math.max(1, size / 9), alpha: Math.max(0.5, a) });
+    p.text(cx, cy + size * 0.04, text, { font: mono, size, weight: 600, fill: e === 1 ? palette.ink : palette.inkMuted, alpha: Math.max(0.6, a) });
   };
 
   // Dashed preview of the chord a click would place (or remove).
@@ -181,12 +206,15 @@ export function drawScene(p, scene, palette, opts = {}) {
     const off = nodes.filter(n => focusMode && n.layer !== 0);
     const on = focusMode ? nodes.filter(n => n.layer === 0) : nodes;
     for (const n of [...backToFront(off, byDepth), ...backToFront(on, byDepth)]) drawNode(n);
+    for (const c of backToFront(chordShapes, byDepth)) drawBadge(c);
   } else {
     for (const e of edges) drawEdge(e);
     for (const c of chordShapes) drawChord(c);
     drawGhost(opts.ghost);
     if (draft) drawDraft();
     for (const n of nodes) drawNode(n);
+    // Step numbers sit in the empty middle of each shape, above everything else.
+    for (const c of chordShapes) drawBadge(c);
   }
 
   if (draft || is3d && sounding.size) {

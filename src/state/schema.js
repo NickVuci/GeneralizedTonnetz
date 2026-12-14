@@ -32,7 +32,7 @@ export function defaultState() {
     chords: { types: defaultChordTypes(), placements: [], active: 'any' },
     scale: { source: 'none', degrees: '', mosGenerator: '', mosSize: 7, mosRotation: 0, oddLimit: 5, display: 'highlight' },
     commas: { enabled: false, min: 0, max: 30, inverse: true, hideOthers: false },
-    progression: { composing: false, bpm: 100, steps: [] },
+    progression: { bpm: 100, steps: [] },
     audio: { enabled: true, baseHz: 261.63, timbre: 'mellow' },
     export: { paper: 'A4', orientation: 'portrait', dpi: 300, transparent: false, light: true, caption: true },
   };
@@ -54,18 +54,22 @@ export const MAX_VOICES = 16;
 export const validCoord = c => Array.isArray(c) && c.length === 3 &&
   c.every(n => Number.isInteger(n) && Math.abs(n) <= 512);
 
-function sanitizeProgression(p) {
+// Every step is drawn on the lattice; typeId (optional) links a step to the
+// chord type it came from, for its colour and "Repeat everywhere".
+function sanitizeProgression(p, typeIds) {
   const steps = [];
   for (const step of Array.isArray(p?.steps) ? p.steps.slice(0, MAX_STEPS) : []) {
     const coords = step?.coords;
     if (!Array.isArray(coords) || !coords.length || coords.length > MAX_VOICES || !coords.every(validCoord)) continue;
+    const typeId = safeId(step.typeId);
     steps.push({
       name: str(step.name, 'Chord', 40), color: hex(step.color, CHORD_PALETTE[0]),
+      typeId: typeId && typeIds.has(typeId) ? typeId : null,
       coords: coords.map(c => [...c]), bass: intIn(step.bass, 0, 0, coords.length - 1),
       ticks: intIn(step.ticks, 4, 1, 16),
     });
   }
-  return { composing: bool(p?.composing, false), bpm: intIn(p?.bpm, 100, 30, 300), steps };
+  return { bpm: intIn(p?.bpm, 100, 30, 300), steps };
 }
 
 export function sanitizeState(raw) {
@@ -105,6 +109,8 @@ export function sanitizeState(raw) {
       types.splice(Math.min(types.length, Object.keys(BUILTIN_SHAPES).indexOf(def.shape)), 0, def);
     }
   }
+  // Placements are the chords of earlier versions and imported presets. They are
+  // kept here only until placementsToSteps turns them into progression steps.
   const placements = [];
   for (const pl of Array.isArray(c.placements) ? c.placements.slice(0, 4000) : []) {
     const id = safeId(pl?.typeId);
@@ -178,7 +184,7 @@ export function sanitizeState(raw) {
       inverse: bool(k.inverse, true),
       hideOthers: bool(k.hideOthers, false),
     },
-    progression: sanitizeProgression(raw.progression),
+    progression: sanitizeProgression(raw.progression, seen),
     audio: {
       enabled: bool(a.enabled, true),
       baseHz: numIn(a.baseHz, 261.63, 20, 2000),
@@ -262,7 +268,7 @@ export function migrateLegacyTonnetz(raw) {
     const type = types.find(t => t.id === step.role);
     // Keep the old bass choice even though the new shape lists the right vertex second.
     const coords = BUILTIN_SHAPES[type.shape].offsets.map(([i, j]) => [step.q + step.r + i, j - step.r, 0]);
-    steps.push({ name: type.name, color: type.color, coords, bass: [0, 2, 1][step.bass], ticks: step.ticks });
+    steps.push({ name: type.name, color: type.color, typeId: type.id, coords, bass: [0, 2, 1][step.bass], ticks: step.ticks });
   }
 
   const paper = Object.keys(PAPER_SIZES).includes(raw.canvasSize) ? raw.canvasSize : 'A4';
@@ -283,7 +289,7 @@ export function migrateLegacyTonnetz(raw) {
       markUnison: raw.highlightZero !== false,
     },
     chords: { types, placements, active: 'any' },
-    progression: { composing: seq?.composing, bpm: seq?.bpm, steps },
+    progression: { bpm: seq?.bpm, steps },
     audio: { ...d.audio, baseHz: seq?.hz ?? d.audio.baseHz },
     scale: { ...d.scale, source: degrees.trim() ? 'degrees' : 'none', degrees },
     export: { ...d.export, paper, orientation: raw.orientation === 'landscape' ? 'landscape' : 'portrait' },

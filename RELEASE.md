@@ -1,8 +1,16 @@
-# Generalized Tonnetz 1.0.1
+# Generalized Tonnetz 1.3.0
 
-Released December 12, 2026
+[Play the 22edo example](https://generalizedtonnetz.nickvuci.com/?demo=22edo) or [start a progression](https://generalizedtonnetz.nickvuci.com/).
 
-[Play the 22edo example](https://generalizedtonnetz.nickvuci.com/?demo=22edo) or [start a progression](https://generalizedtonnetz.nickvuci.com/?mode=progression).
+## One mode for chords and progressions in 1.3.0
+
+- The separate overlay and **Progression** modes are now one. Every chord tapped onto the lattice becomes the next step, and every step stays drawn on the lattice with its number. The selected step is drawn at full strength and the others are faded.
+- The progression track is always shown below the lattice. Drag a step to reorder it (on touch, hold it first). A step's width follows its beats.
+- With **Play**, tapping a chord selects its step. Tapping a chord with a chord tool adds it again, so I–IV–I takes three taps.
+- **Repeat everywhere** draws a chord's steps faintly at every equivalent position. **Fill scale** adds the chord on each scale degree where it fits, in pitch order.
+- Chords placed in earlier versions, old share links and imported EDO Lattice presets open as steps, in the order they were placed. A repeated chord becomes one step per pitch class. `?mode=progression` links still open.
+
+## Current view export in 1.0.1
 
 ## Current view export in 1.0.1
 

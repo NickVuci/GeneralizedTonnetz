@@ -2,8 +2,10 @@
 // A chord type is either a fixed shape (coordinate offsets from the root, like
 // GT's Up/Down triangles) or a list of pitches ("0 4 7", "4:5:6", "1/1 5/4 3/2").
 // Pitch lists are resolved once to the closest shape around the root, so every
-// chord then behaves the same way: click inside it to toggle, optional repeat at
-// every equivalent position, fill from a scale. Pure: no DOM.
+// chord then behaves the same way: click inside it to add it to the progression,
+// optional repeat at every equivalent position, fill from a scale. Pure: no DOM.
+
+import { layoutFor, getGeometry } from '../lattice/geometry.js';
 
 // Offsets are [i, j, k]. Tetrads use the third axis, so they need a 3D layout.
 export const BUILTIN_SHAPES = {
@@ -122,52 +124,6 @@ function compareDesc(a, b) {
 const add = (r, o) => [r[0] + o[0], r[1] + o[1], (r[2] || 0) + (o[2] || 0)];
 
 /**
- * Expand placements into drawable instances.
- * nodeIndex: Map "i,j" → node; byKey: Map pitchKey → nodes (visible).
- * Returns [{ typeId, root: [i,j], coords: [[i,j]] }]
- */
-export function expandPlacements(placements, types, resolved, tuning, gens, byKey) {
-  const typeById = new Map(types.map(t => [t.id, t]));
-  const instances = [];
-  const seen = new Set();
-  for (const pl of placements) {
-    const type = typeById.get(pl.typeId);
-    const res = resolved.get(pl.typeId);
-    if (!type || !res || res.error || res.offsets.length === 0) continue;
-    let roots = [pl.root];
-    if (type.repeat) {
-      const key = tuning.key(tuning.pitchAt(pl.root, gens));
-      const nodes = byKey.get(key) || [];
-      roots = nodes.map(n => n.c);
-      if (!roots.length) continue;
-    }
-    for (const r of roots) {
-      const k = `${pl.typeId}|${r[0]},${r[1]},${r[2] || 0}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      instances.push({ typeId: pl.typeId, root: r, coords: res.offsets.map(o => add(r, o)) });
-    }
-  }
-  return instances;
-}
-
-/** Does a placement of this type at `root` already exist (including repeated copies)? */
-export function findPlacementIndex(placements, type, root, tuning, gens) {
-  const key = type.repeat ? tuning.key(tuning.pitchAt(root, gens)) : null;
-  return placements.findIndex(pl => {
-    if (pl.typeId !== type.id) return false;
-    if (pl.root[0] === root[0] && pl.root[1] === root[1] && (pl.root[2] || 0) === (root[2] || 0)) return true;
-    return key !== null && tuning.key(tuning.pitchAt(pl.root, gens)) === key;
-  });
-}
-
-export function togglePlacement(placements, type, root, tuning, gens) {
-  const idx = findPlacementIndex(placements, type, root, tuning, gens);
-  if (idx >= 0) return { placements: placements.filter((_, k) => k !== idx), added: false };
-  return { placements: [...placements, { typeId: type.id, root: [root[0], root[1], root[2] || 0] }], added: true };
-}
-
-/**
  * Roots (visible nodes) where every chord tone is in the scale.
  * With `repeat`, one root per pitch class is enough.
  */
@@ -185,4 +141,70 @@ export function rootsInScale(type, res, nodes, scaleKeys, tuning, gens) {
     roots.push(n.c);
   }
   return roots;
+}
+
+const STEP_LIMIT = 128;
+const inReach = c => c.every(n => Number.isInteger(n) && Math.abs(n) <= 512);
+
+/**
+ * Turn placed chords (earlier versions, imported presets) into progression steps,
+ * after any existing steps and in the order they were placed. A repeated type
+ * needs one step per pitch class: its copies are drawn at every equivalent position.
+ * `bundle` is { tuning, gens }. Returns a new state with no placements left.
+ */
+export function placementsToSteps(state, bundle) {
+  const { types, placements } = state.chords;
+  if (!placements?.length) return state;
+  const { tuning, gens } = bundle;
+  const geometry = state.view.geometry;
+  const resolved = resolveChordTypes(types, tuning, gens, layoutFor(geometry), getGeometry(geometry).dims);
+  const steps = [...state.progression.steps];
+  const seen = new Set();
+  for (const pl of placements) {
+    if (steps.length >= STEP_LIMIT) break;
+    const type = types.find(t => t.id === pl.typeId);
+    const res = resolved.get(pl.typeId);
+    if (!type || !res || (res.error && !res.needs3d)) continue;
+    // A tetrad placed in 3D stays a step in a 2D layout (it is simply not drawn there).
+    const offsets = res.needs3d ? BUILTIN_SHAPES[type.shape].offsets : res.offsets;
+    if (!offsets.length) continue;
+    const key = type.repeat ? `${type.id}|${tuning.key(tuning.pitchAt(pl.root, gens))}` : `${type.id}|${pl.root.join()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const coords = offsets.map(o => add(pl.root, o));
+    if (!coords.every(inReach)) continue;
+    steps.push({ name: type.name, color: type.color, typeId: type.id, coords, bass: 0, ticks: 4 });
+  }
+  return { ...state, chords: { ...state.chords, placements: [] }, progression: { ...state.progression, steps } };
+}
+
+/**
+ * Steps of the progression as drawable shapes. Steps with the same notes share
+ * one shape that lists every step number. A step whose chord type repeats
+ * also gets faint copies (echo: true) at every visible equivalent position.
+ * byKey: Map pitchKey → visible nodes. Returns [{ coords, color, typeId, steps, echo }]
+ */
+export function stepShapes(steps, types, tuning, gens, byKey) {
+  const repeat = new Set(types.filter(t => t.repeat).map(t => t.id));
+  const shapes = new Map();
+  const id = coords => coords.map(c => `${c[0]},${c[1]},${c[2] || 0}`).sort().join(';');
+  steps.forEach((step, i) => {
+    const k = id(step.coords);
+    const shape = shapes.get(k);
+    if (shape) shape.steps.push(i);
+    else {
+      shapes.set(k, { coords: step.coords, color: step.color, typeId: step.typeId, steps: [i], echo: false });
+    }
+  });
+  steps.forEach(step => {
+    if (!repeat.has(step.typeId)) return;
+    const first = step.coords[0];
+    for (const n of byKey.get(tuning.key(tuning.pitchAt(first, gens))) || []) {
+      const d = n.c.map((v, x) => v - (first[x] || 0));
+      const coords = step.coords.map(c => add(c, d));
+      const k = id(coords);
+      if (!shapes.has(k)) shapes.set(k, { coords, color: step.color, typeId: step.typeId, steps: [], echo: true });
+    }
+  });
+  return [...shapes.values()];
 }

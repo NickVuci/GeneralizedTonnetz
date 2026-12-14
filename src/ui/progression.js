@@ -74,9 +74,9 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
 
   function controls() {
     const trying = !panel.hidden, empty = !stepAtCursor();
-    $('seqActions').hidden = trying || !!mode || empty;
+    $('seqActions').hidden = trying || !!mode;
     $('seqPrompt').hidden = !mode;
-    $('seqEdit').hidden = trying || empty;
+    $('seqEdit').hidden = trying;
     $('seqIdeas').setAttribute('aria-expanded', trying);
     $('seqInsert').disabled = $('seqRepeat').disabled = empty || full();
     $('seqReplace').disabled = empty;
@@ -153,16 +153,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     ideas.scrollLeft = 0;
   }
   $('seqIdeas').onclick = () => showIdeas();
-  // Resolve starting shapes against the newly rendered tuning and geometry.
-  function offerStarters() {
-    if (seq().composing && !seq().steps.length && panel.hidden) showIdeas(true);
-  }
   $('closeIdeas').onclick = $('seqCancel').onclick = cancelAction;
-  function escape() {
-    const handled = cancelAction();
-    if (!seq().steps.length && seq().composing) offerStarters();
-    return handled;
-  }
   add.onclick = () => {
     if (!idea || full()) return;
     const step = idea.step;
@@ -183,28 +174,26 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   }
   function render() {
     stop();
-    const { composing, steps, bpm } = seq();
-    if (!panel.hidden || !composing || (mode && JSON.stringify(lastSteps) !== JSON.stringify(steps))) cancelAction();
+    const { steps, bpm } = seq();
+    if (!panel.hidden || (mode && JSON.stringify(lastSteps) !== JSON.stringify(steps))) cancelAction();
     lastSteps = steps;
     $('seqLength').textContent = steps.reduce((sum, step) => sum + step.ticks, 0) / 2 + ' ♩';
-    $('compose').setAttribute('aria-pressed', composing);
-    $('seqCount').textContent = steps.length || '';
-    $('progression').hidden = !composing;
-    if (!composing) return;
     const state = store.get(), bundle = getBundle();
     voices = steps.map(s => voiceStep(s, bundle, state.audio.baseHz));
     const empty = !steps.length;
+    $('progression').classList.toggle('is-empty', empty);
     list.replaceChildren();
     if (empty) {
       selected = -1;
       const hint = document.createElement('span');
-      hint.textContent = 'Tap a shape to add it, or try a chord below.';
+      hint.textContent = 'Tap a shape on the lattice to start a progression.';
       list.append(hint);
     }
     steps.forEach((s, i) => {
       const button = document.createElement('button');
       button.className = 'chip';
       button.style.setProperty('--step', s.color);
+      button.style.setProperty('--beats', s.ticks / 2);
       const labels = voices[i].labels;
       const title = document.createElement('strong'), info = document.createElement('small');
       title.textContent = (i + 1) + ' · ' + s.name + '  ' + labels.join(' ');
@@ -212,7 +201,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
       button.title = title.textContent + ' · ' + info.textContent;
       button.append(title, info);
       button.setAttribute('aria-pressed', 'false');
-      button.onclick = () => { cancelAction(); select(i); locate(stepAtCursor()); audition(); };
+      button.onclick = () => selectStep(i);
       list.append(button);
     });
     for (const el of $('seqEdit').querySelectorAll('button, select')) el.disabled = empty;
@@ -247,26 +236,99 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     activate();
     cancelAction();
     if (!replace) selected = action === 'insert' ? selected + 1 : seq().steps.length;
-    change(p => {
-      p.composing = true;
-      p.steps.splice(selected, replace ? 1 : 0, step);
-    });
+    change(p => { p.steps.splice(selected, replace ? 1 : 0, step); });
     audition();
   }
   function append(type, coords) {
-    commitStep({ name: type.name, color: type.color, coords, bass: 0, ticks: 4 }, false);
+    commitStep({ name: type.name, color: type.color, typeId: type.id, coords, bass: 0, ticks: 4 }, false);
   }
-  function move(by) {
-    const from = selected;
-    selected += by;
-    change(p => p.steps.splice(selected, 0, ...p.steps.splice(from, 1)));
+  function moveStep(from, to) {
+    if (from === to) return;
+    selected = to;
+    change(p => p.steps.splice(to, 0, ...p.steps.splice(from, 1)));
   }
-  $('compose').onclick = () => {
-    activate();
-    change(p => { p.composing = !p.composing; });
-  };
-  $('seqLeft').onclick = () => move(-1);
-  $('seqRight').onclick = () => move(1);
+  // Select a step from the track or the lattice: show it, then hear it.
+  function selectStep(i) {
+    if (!seq().steps[i]) return;
+    cancelAction();
+    select(i);
+    locate(stepAtCursor());
+    audition();
+  }
+  $('seqLeft').onclick = () => moveStep(selected, selected - 1);
+  $('seqRight').onclick = () => moveStep(selected, selected + 1);
+
+  // Drag a step along the track to reorder it. With a mouse or pen the drag
+  // starts after a few pixels; on touch it needs a short hold, so a swipe
+  // still scrolls the track.
+  let drag = null, swallowClick = false;
+  const chips = () => [...list.querySelectorAll('.chip')];
+  function beginDrag() {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    const all = chips();
+    const box = list.getBoundingClientRect();
+    drag.active = true;
+    drag.mids = all.map(el => { const r = el.getBoundingClientRect(); return r.left - box.left + list.scrollLeft + r.width / 2; });
+    drag.shift = drag.chip.getBoundingClientRect().width + (parseFloat(getComputedStyle(list).columnGap) || 0);
+    drag.chip.classList.add('is-dragging');
+    list.classList.add('is-sorting');
+    try { drag.chip.setPointerCapture(drag.id); } catch { /* pointer already gone */ }
+    navigator.vibrate?.(8);
+  }
+  function dragTo(clientX) {
+    const box = list.getBoundingClientRect();
+    if (clientX < box.left + 32) list.scrollLeft -= 10;
+    else if (clientX > box.right - 32) list.scrollLeft += 10;
+    const dx = clientX - drag.x0 + list.scrollLeft - drag.scroll;
+    const mid = drag.mids[drag.from] + dx;
+    let to = drag.from;
+    while (to < drag.mids.length - 1 && mid > drag.mids[to + 1]) to++;
+    while (to > 0 && mid < drag.mids[to - 1]) to--;
+    drag.to = to;
+    chips().forEach((el, k) => {
+      if (el === drag.chip) el.style.transform = `translateX(${dx}px)`;
+      else if (k > drag.from && k <= to) el.style.transform = `translateX(${-drag.shift}px)`;
+      else if (k < drag.from && k >= to) el.style.transform = `translateX(${drag.shift}px)`;
+      else el.style.transform = '';
+    });
+  }
+  function endDrag(commit) {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    const { active, from, to } = drag;
+    drag = null;
+    if (!active) return;
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 0);
+    for (const el of chips()) { el.style.transform = ''; el.classList.remove('is-dragging'); }
+    list.classList.remove('is-sorting');
+    if (commit && from !== to) { cancelAction(); moveStep(from, to); }
+  }
+  list.addEventListener('pointerdown', e => {
+    const chip = e.target.closest('.chip');
+    if (!chip || e.button > 0 || drag) return;
+    const touch = e.pointerType === 'touch';
+    drag = { chip, id: e.pointerId, from: chips().indexOf(chip), to: -1, x0: e.clientX, scroll: list.scrollLeft, touch, active: false };
+    drag.to = drag.from;
+    if (touch) drag.timer = setTimeout(beginDrag, 300);
+  });
+  list.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.active) {
+      if (Math.abs(e.clientX - drag.x0) < 6) return;
+      if (drag.touch) { endDrag(false); return; } // a swipe: let the track scroll
+      beginDrag();
+    }
+    e.preventDefault();
+    dragTo(e.clientX);
+  });
+  list.addEventListener('pointerup', e => { if (drag?.id === e.pointerId) endDrag(true); });
+  list.addEventListener('pointercancel', e => { if (drag?.id === e.pointerId) endDrag(false); });
+  list.addEventListener('touchmove', e => { if (drag?.active) e.preventDefault(); }, { passive: false });
+  list.addEventListener('contextmenu', e => { if (e.target.closest('.chip')) e.preventDefault(); });
+  list.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+
   $('seqDelete').onclick = () => change(p => p.steps.splice(selected, 1));
   $('seqClear').onclick = () => {
     change(p => { p.steps = []; });
@@ -288,5 +350,9 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   };
   open.onclick = stop;
   window.addEventListener('pagehide', stop);
-  return { append, commitStep, render, stop, current, offerStarters, cancelAction: escape, action: () => mode };
+  return {
+    append, commitStep, render, stop, current, selectStep, cancelAction, action: () => mode,
+    // The step drawn at full strength on the lattice; while an idea is tried, none (-1).
+    selectedIndex: () => (showingIdea && idea ? -1 : stepAtCursor() ? selected : null),
+  };
 }
