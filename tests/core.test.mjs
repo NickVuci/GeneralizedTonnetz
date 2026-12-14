@@ -314,8 +314,9 @@ test('3D block: node count, centre and perspective', () => {
   assert.equal(scene.dims, 3);
   // five planes (radius 2), each reaching across the screen
   assert.deepEqual([...new Set(scene.nodes.map(n => n.k))].sort(), [-1, -2, 0, 1, 2]);
-  assert.ok(scene.nodes.length > 125 && scene.nodes.length <= 9000);
-  assert.ok(scene.nodes.every(n => n.x > -60 && n.x < 860 && n.scale < 2.5));
+  assert.ok(scene.nodes.length > 125 && scene.nodes.length <= 3000);
+  assert.ok(scene.nodes.every(n => Math.abs(n.i) <= 6 && Math.abs(n.j) <= 6));
+  assert.ok(scene.nodes.every(n => n.x > -60 && n.x < 860 && n.scale < 1.8));
   // zooming out reaches further across the plane
   const reach = sc => Math.max(...sc.nodes.map(n => Math.abs(n.i)));
   assert.ok(reach(scene) > reach(buildScene(state, bundle, { ...view, spacing: 120 })));

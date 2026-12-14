@@ -31,7 +31,7 @@ export function buildScene(state, bundle, view) {
     const s = proj.project(c);
     if (s.x < -margin || s.y < -margin || s.x > view.width + margin || s.y > view.height + margin) return;
     // In 3D, skip notes that would pass the camera or loom over the whole view.
-    if (dims === 3 && !(s.scale > 0 && s.scale < 2.5)) return;
+    if (dims === 3 && !(s.scale > 0 && s.scale < 1.8)) return;
     const pitch = tuning.pitchAt(c, gens);
     const key = tuning.key(pitch);
     const node = {
@@ -54,12 +54,13 @@ export function buildScene(state, bundle, view) {
   if (dims === 3) {
     // Planes around the focus; they move with the focus, so the whole lattice can be walked.
     // "Block" sets how many planes (radius above and below); across each plane the notes
-    // reach the edges of the screen, so zooming out shows more of the lattice.
+    // keep the block's size until zooming out leaves room, then reach about to the screen's edge (at most 6 steps).
     const R = proj.radius;
     const [fi, fj, fk] = proj.focus;
-    const reach = Math.hypot(view.width, view.height) / 2 / view.spacing + Math.hypot(view.panX || 0, view.panY || 0);
-    let P = Math.max(R, Math.min(14, Math.ceil(reach * 1.4) + 1));
-    while (P > R && (2 * P + 1) ** 2 * (2 * R + 1) > 9000) P--;
+    // Only once zoomed out past the block do the planes widen, to about the screen's narrow side.
+    const reach = Math.min(view.width, view.height) / 2 / view.spacing;
+    let P = Math.max(R, Math.min(6, Math.ceil(reach)));
+    while (P > R && (2 * P + 1) ** 2 * (2 * R + 1) > 3000) P--;
     for (let i = fi - P; i <= fi + P; i++) for (let j = fj - P; j <= fj + P; j++) for (let k = fk - R; k <= fk + R; k++) addNode([i, j, k]);
   } else {
     let range = proj.visibleRange(margin);
