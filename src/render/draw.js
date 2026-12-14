@@ -85,28 +85,37 @@ export function drawScene(p, scene, palette, opts = {}) {
   // Every placed chord (a progression step) at full strength; the selected one also gets
   // the blue outline of the draft below. Repeated copies (echoes) are faint and unnumbered.
   const emphasis = c => (c.echo ? 0.35 : 1);
+  // Is the background dark? (relative luminance of the canvas colour, from #rrggbb or rgb())
+  const dark = (() => {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(palette.canvas || '')?.slice(1).map(h => parseInt(h, 16))
+      || /rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(palette.canvas || '')?.slice(1).map(Number);
+    return !!m && (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 < 0.4;
+  })();
 
   const drawChord = c => {
     if (focusMode && c.coords.every(q => Math.abs((q[2] || 0) - focusK) >= 2)) return;
-    const e = emphasis(c);
+    // Placed chords are a strong wash that fills most of the triangle; copies a light one.
+    // On a dark ground a colour sinks, so it needs more of itself to read as bright.
+    const look = c.echo ? (dark ? { fill: 0.36, edge: 0.7, inner: 0.5 } : { fill: 0.24, edge: 0.55, inner: 0.4 })
+      : (dark ? { fill: 0.8, edge: 1, inner: 0.85 } : { fill: 0.62, edge: 1, inner: 0.75 });
     const pts = c.hull.length >= 3 ? c.hull : c.points;
     const cx = pts.reduce((s, q) => s + q.x, 0) / pts.length;
     const cy = pts.reduce((s, q) => s + q.y, 0) / pts.length;
-    const k = 0.86;
+    const k = c.echo ? 0.86 : 0.92;
     const inset = pts.map(q => ({ x: cx + (q.x - cx) * k, y: cy + (q.y - cy) * k }));
-    const f = e * (is3d ? fog(c.depth) * Math.max(0.25, Math.max(...c.coords.map(q => layerWeight((q[2] || 0) - focusK)))) : 1);
-    const w = Math.max(1.5, spacing / 28) * (c.scale || 1) * (e < 1 ? 0.75 : 1);
+    const f = is3d ? fog(c.depth) * Math.max(0.25, Math.max(...c.coords.map(q => layerWeight((q[2] || 0) - focusK)))) : 1;
+    const w = Math.max(c.echo ? 1.25 : 2, spacing / (c.echo ? 34 : 22)) * (c.scale || 1);
     if (inset.length >= 3) {
-      p.polygon(inset, { fill: c.color, fillAlpha: 0.3 * f, stroke: c.color, width: w, alpha: 0.95 * f });
+      p.polygon(inset, { fill: c.color, fillAlpha: look.fill * f, stroke: c.color, width: w, alpha: look.edge * f });
       if (is3d && c.points.length > 3) {
         // show the solid's inner edges too, so a tetrad reads as a tetrahedron
         for (let a = 0; a < c.points.length; a++) for (let b = a + 1; b < c.points.length; b++) {
           const A = c.points[a], B = c.points[b];
-          p.line(cx + (A.x - cx) * k, cy + (A.y - cy) * k, cx + (B.x - cx) * k, cy + (B.y - cy) * k, { stroke: c.color, width: w * 0.6, alpha: 0.6 * f });
+          p.line(cx + (A.x - cx) * k, cy + (A.y - cy) * k, cx + (B.x - cx) * k, cy + (B.y - cy) * k, { stroke: c.color, width: w * 0.6, alpha: look.inner * f });
         }
       }
     } else if (inset.length === 2) {
-      p.line(inset[0].x, inset[0].y, inset[1].x, inset[1].y, { stroke: c.color, width: Math.max(3, spacing / 10), alpha: 0.6 * f });
+      p.line(inset[0].x, inset[0].y, inset[1].x, inset[1].y, { stroke: c.color, width: Math.max(3, spacing / 10), alpha: look.inner * f });
     }
   };
 
