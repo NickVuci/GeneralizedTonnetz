@@ -1,4 +1,4 @@
-# Generalized Tonnetz 1.2.0
+# Generalized Tonnetz 1.3.0
 
 [Open the lattice](https://generalizedtonnetz.nickvuci.com/) · [Try five chords in 22edo](https://generalizedtonnetz.nickvuci.com/?demo=22edo) · [Release notes](RELEASE.md)
 
@@ -6,10 +6,10 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 
 ## Build a chord across planes
 
-[Open the 22edo tetrahedral lattice](https://generalizedtonnetz.nickvuci.com/?geometry=tetrahedral&edo=22). Choose **Build** (B) and tap nodes to add or remove them. Or choose a starting shape and tap its root. **Next** cycles through overlapping candidates for a newly added note.
+[Open the 22edo tetrahedral lattice](https://generalizedtonnetz.nickvuci.com/?geometry=tetrahedral&edo=22). Choose **Build** (B) in the dock and tap nodes to add or remove them. Or choose a starting shape and tap its root. **Next** cycles through overlapping candidates for a newly added note.
 
-- **All** shows the full lattice. **Focus** fades neighbouring planes. **Solo** isolates one plane. Step up or down to pick notes on another plane without losing your chord.
-- Drag to orbit. Switch **Orbit** to **Pan** to slide the view. Adjust **View → Plane gap** to separate planes visually without retuning them.
+- The planes button on the right shows how planes are drawn. Open it to choose **All** (the full lattice), **Focus** (neighbouring planes fade) or **Solo** (one plane). Step up or down with ▲ ▼ to pick notes on another plane without losing your chord.
+- Drag to orbit. Press the orbit button on the right to make one-finger drags pan instead. Adjust **View → Plane gap** to separate planes visually without retuning them.
 - Select a note in the tray to locate it. Move it with the axis arrows, choose **Set bass**, then **Hear**. **Add step** sends the chord to the progression.
 - Select a progression step and choose **Notes** to revise it. **Save step** keeps its duration. Close with × or Escape to discard the draft.
 
@@ -44,13 +44,14 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   `7\12 · 700.00¢ · ≈ 3/2 (−1.96¢)`. On the Tonnetz the third direction (↘) is
   always derived as → minus ↗, so the triangles always close.
 - **Layouts.** Triangular (Tonnetz) or square, any rotation, with pan, zoom and pinch.
+  The bottom button on the right shows the current layout and opens to switch.
 - **3D.** A third axis (default 7/4) in two layouts: *prism* (Tonnetz planes
   stacked along the third axis) and *tetrahedral* (all three axes at 60°, so
   4:5:6:7 is a regular tetrahedron). The view is built around a focus note and
   can be walked through the whole lattice:
   - the plane through the focus is drawn in full; the planes beside it are small,
     faint and unlabelled, farther planes are hidden, and clicks go to the focused
-    plane first (View → "Fade other planes" shows every plane instead);
+    plane first (the planes button on the right switches between All, Focus and Solo);
   - double-click a note (or press F over it) to fly there;
   - arrow keys walk the focused plane, Page Up/Down (or ▲/▼ on the right) change
     plane, and the top-view button looks straight down on the plane;
@@ -80,16 +81,23 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   **Custom** retains the paper frame, resolution, background and caption settings.
 - **Old links still work.** Share links and saved state from the previous
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
-- **Layout.** One top bar holds the tuning (EDO size and name as one pill), the axes
-  and the layout picker; Scale, View, Export and a shortcuts list open as menus
-  (bottom sheets on phones). Menus move keyboard focus in and back out on Escape.
+- **Layout.** One top bar holds the tuning (EDO size and name as one pill) and the
+  axes; Scale, View, Export and a shortcuts list open as menus (bottom sheets on
+  phones). Map-style controls on the right of the lattice hold the camera, the 3D
+  planes, undo and the lattice type. Choices that rarely change are one button
+  that shows the current choice and extends to show the rest; picking one, Escape,
+  Tab or a press elsewhere collapses it. Menus move keyboard focus in and back out
+  on Escape.
 - **Clicking.** The dock at the bottom of the lattice picks what a click does
-  (keys 0–9 too):
+  (keys 0–9 and B too):
   - *Play*: hear notes, or a whole placed chord by clicking inside it.
   - *Scale*: click notes to add or remove them from the scale (starting from the
     current MOS or odd-limit set if one is shown).
-  - *Any*: click inside a shape to place or remove it, click a note to hear it.
-  - *a chord*: place that chord; `⋯` (or right-click) edits it, `+` adds one.
+  - *Build*: pick a chord note by note (see above).
+  - *the shape button*: shows the current shape. Open it to choose *Any* (click
+    inside a shape to place or remove it, click a note to hear it) or a named
+    shape, edit one with `⋯` (or right-click), add one with *New chord*, or clear
+    every placed chord.
   Hovering shows a dashed preview of the chord a click would place or remove.
 - **Saved setups.** Name the current lattice (tuning, chords, scale, view) in the
   tuning menu and reopen it later in one click; they stay in this browser.
@@ -140,7 +148,7 @@ src/overlays/         chord shapes, progression voicing, XenStudio links, scales
 src/render/           drawing code and two painters (canvas, SVG)
 src/state/            schema, sanitising, legacy migration, share links
 src/audio/            Web Audio engine
-src/ui/               store, lattice view, progression editor, exporter
+src/ui/               store, lattice view, flyouts, progression editor, exporter
 src/main.js           UI wiring and start-up
 ```
 
