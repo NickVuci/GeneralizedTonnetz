@@ -6,7 +6,7 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 
 ## Build a chord across planes
 
-[Open the 22edo tetrahedral lattice](https://generalizedtonnetz.nickvuci.com/?geometry=tetrahedral&edo=22). Choose **Build** (B) and tap nodes to add or remove them. Or choose a starting shape and tap its root. **Next** cycles through overlapping candidates for a newly added note.
+[Open the 22edo tetrahedral lattice](https://generalizedtonnetz.nickvuci.com/?geometry=tetrahedral&edo=22). Press **B** (or select a step and choose **Notes**) and tap nodes to add or remove them. Or choose a starting shape and tap its root. **Next** cycles through overlapping candidates for a newly added note.
 
 - **All** shows the full lattice. **Focus** fades neighbouring planes. **Solo** isolates one plane. Step up or down to pick notes on another plane without losing your chord.
 - Drag to orbit. Switch **Orbit** to **Pan** to slide the view. Adjust **View → Plane gap** to separate planes visually without retuning them.
@@ -17,7 +17,7 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 
 Every chord you put on the lattice is a step of the progression. The track under the lattice lists the steps in order, and the lattice draws every step with its number. Every placed chord is drawn at full strength, and the selected step also has a blue outline. A chord that comes back (I–IV–I) is drawn once and numbered `1·3`.
 
-1. Tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**. Each chord is added as the next step. Tap a chord that is already there to remove it (Undo brings it back). To bring a chord back later in the progression (I–IV–I), select its step and use **Repeat**, or tap it while **Insert** is on. Or open **Ideas** for a starting chord.
+1. Tap inside any triangle, choose a named shape and tap its root, or press **B** to pick notes one by one. Each chord is added as the next step. Tap a chord that is already there to remove it (Undo brings it back). To bring a chord back later in the progression (I–IV–I), select its step and use **Repeat**, or tap it while **Insert** is on. Or open **Ideas** for a starting chord.
 2. Drag a step along the track to reorder it. On touch, hold the step for a moment, then drag. With **Play** chosen in the dock, tap a chord on the lattice to select its step.
 3. Select a step and open **Ideas**. Tap a suggestion to hear the transition. **Add after** inserts it and offers the next set of ideas. Close with × to keep the progression unchanged.
 4. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches. The arrows also move a step.

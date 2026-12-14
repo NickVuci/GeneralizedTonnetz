@@ -16,7 +16,6 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     resetHits();
     stopAll();
     panel.hidden = true;
-    $('build').setAttribute('aria-pressed', 'false');
     clearHover();
     view.requestRender();
   }
@@ -28,7 +27,6 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     draft = existing ? structuredClone(existing) : empty();
     active = 0;
     panel.hidden = false;
-    $('build').setAttribute('aria-pressed', 'true');
     $('buildTitle').textContent = editing ? 'Edit chord' : 'Build chord';
     $('commitDraft').textContent = editing ? 'Save step' : progression.action() === 'replace' ? 'Replace' : progression.action() === 'insert' ? 'Insert' : 'Add step';
     seed.replaceChildren(new Option('By hand', ''));
@@ -158,7 +156,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     if (seed.value && draft.coords.length) startShape(draft.coords[active]);
     else render();
   };
-  $('build').onclick = () => draft ? close() : open();
+  const toggle = () => (draft ? close() : open());
   $('buildClose').onclick = close;
   $('buildClear').onclick = () => { draft = { ...empty(), ticks: draft.ticks }; active = 0; resetHits(); render(); };
   $('makeBass').onclick = () => { draft.bass = active; render(); hear(); };
@@ -172,5 +170,5 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     close();
     progression.commitStep(step, editing);
   };
-  return { pick, close, render, resetHits, current: () => draft, active: () => active };
+  return { pick, close, toggle, render, resetHits, current: () => draft, active: () => active };
 }

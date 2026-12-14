@@ -118,13 +118,6 @@ select.field {
 #lattice.is-panning { cursor: grabbing; }
 #lattice:focus-visible { outline-offset: -2px; }
 
-.readout {
-  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 12px rgb(0 0 0 / .08);
-  position: absolute; top: 10px; left: max(12px, env(safe-area-inset-left, 0px));
-  max-width: calc(100% - 80px); padding: 6px 10px; font-size: 13px;
-  background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: var(--radius-sm);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
-}
 .view-tools { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 10px; display: flex; flex-direction: column; gap: 8px; }
 
 .dock {
@@ -457,6 +450,8 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   padding:3px; border:1px solid var(--hairline); border-radius:12px;
   background:var(--surface-raised); box-shadow:0 3px 12px #12193314;
 }
+/* Only the 3D plane controls live here: no box at all in 2D. */
+#pickTools:not(:has(> :not([hidden]))) { display:none; }
 #pickTools button,.nudges button {
   appearance:none; border:0; border-radius:7px; background:transparent; color:var(--ink);
   padding:0 10px; height:34px; font:600 12px var(--font-sans); cursor:pointer;
@@ -464,9 +459,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 #pickTools button:hover,.nudges button:hover { background:var(--blue-soft); }
 #pickTools button[aria-pressed=true] { color:var(--on-blue); background:var(--blue); }
 .depth-modes { padding:0 4px; gap:1px; border-inline:1px solid var(--hairline); }
-#pickTools #build[aria-pressed=false] { color:var(--blue); }
 #panMode { min-width:57px; justify-content:center; }
-.readout { top:58px; }
 #builder {
   flex:none; background:var(--surface-raised); padding:9px 10px max(10px,env(safe-area-inset-bottom));
   border-top:1px solid var(--hairline); display:grid; gap:7px; justify-content:center;
@@ -508,7 +501,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 @media(max-width:365px){
   #pickTools button { font-size:11px; padding-inline:5px; }
   #panMode { min-width:43px; }
-  #build svg { display:none; }
   #builder .btn:not(.icon) { padding-inline:5px; }
   #location { font-size:10px; }
   #seqEdit #seqBass { width:48px; }
@@ -518,7 +510,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #builder { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:3px 16px; padding-block:4px; }
   #pickTools { top:5px; left:5px; }
   #pickTools button { padding-inline:5px; }
-  #pickTools:has(.depth-modes:not([hidden])) + .readout { top:50px; }
   #stage:has(#planeTools:not([hidden])) .view-tools { max-width:calc(100% - 293px); overflow-x:auto; }
   #stage:has(#planeTools:not([hidden])) .tool-group { flex:none; }
   .nudges button { width:27px; }

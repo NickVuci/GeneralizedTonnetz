@@ -105,7 +105,8 @@ try {
     check(await page.isVisible('#derivedChip') && await page.textContent('#axis0Val') === '≈ 3/2'
       && await page.textContent('#axis1Val') === '≈ 5/4' && await page.textContent('#derivedVal') === '≈ 6/5',
       `${name}: the fifth, major third and derived minor third show their 5-limit references`);
-    check(await page.isHidden('#readout'), `${name}: no readout until a note is hovered or chosen`);
+    check(!(await page.$('#readout')) && !(await page.$('#build')), `${name}: no readout bar or Build button on the lattice`);
+    check(await page.isHidden('#pickTools'), `${name}: no empty tool box over a 2D lattice`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-start.png` });
 
     // With "Any", clicking a note plays it; clicking inside a triangle adds a chord to the progression
@@ -115,11 +116,10 @@ try {
     await page.mouse.click(c.x, c.y);
     await page.waitForTimeout(300);
     check(await stepCount() === 0, `${name}: clicking a note does not place a chord`);
-    check(await page.isVisible('#readout'), `${name}: clicking a note shows its readout`);
     if (name === 'desktop') {
       await page.mouse.move(c.x + 36, c.y - 21);
       await page.waitForTimeout(200);
-      check((await page.textContent('#readout')).startsWith('Up · 0 7 4'), `${name}: hovering a triangle previews the chord`);
+      check(await page.evaluate(() => getComputedStyle(document.getElementById('lattice')).cursor) === 'pointer', `${name}: hovering a triangle shows it can be tapped`);
     }
     await page.mouse.click(c.x + 72 * 0.5, c.y - 72 * 0.29);
     await page.waitForTimeout(400);
@@ -427,7 +427,8 @@ try {
 
     await page.evaluate(() => localStorage.clear());
     await page.goto(base + '?geometry=tetrahedral&edo=22');
-    await page.click('#build');
+    await page.locator('#lattice').focus();
+    await page.keyboard.press('b');
     await page.selectOption('#shapeSeed', 'otonal');
     const root = await centre();
     await page.mouse.click(root.x, root.y);

@@ -147,7 +147,7 @@ const view = createLatticeView({
   getState: store.get,
   getBundle,
   onViewChange: patch => store.update(s => { Object.assign(s.view, patch); }, { source: 'view' }),
-  onHover: node => { ui.hover = node; updateReadout(); view.requestRender(); },
+  onHover: node => { ui.hover = node; view.requestRender(); },
   onPointer: (x, y) => { ui.pointer = x === null ? null : { x, y }; queueGhost(); },
   onClick: handleCanvasClick,
   getOverlayOptions: (scene, screen) => {
@@ -179,7 +179,6 @@ const builder = createBuilder({ store, view, progression, getBundle, toast, clea
   closePop();
   ui.pointer = ui.hover = ui.ghost = ui.selected = null;
   ui.sounding = new Set();
-  updateReadout();
 } });
 let geometry = store.get().view.geometry;
 store.subscribe((state, meta) => {
@@ -208,7 +207,6 @@ function afterRender() {
     if (ui.pop === 'scalePop') renderScaleResult();
     if (ui.pop === 'chordPop') renderChordPop();
     if (ui.pop === 'exportPop' && ui.output === 'custom') drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
-    updateReadout();
   }, 60);
 }
 
@@ -312,7 +310,6 @@ function handleCanvasClick(px, py) {
     }
   }
   updateGhost();
-  updateReadout();
   view.requestRender();
 }
 
@@ -340,7 +337,7 @@ function updateGhost() {
   const target = ui.pointer && scene ? clickTarget(ui.pointer.x, ui.pointer.y) : null;
   $('lattice').style.cursor = target ? 'pointer' : '';
   const key = g => (g ? `${g.type?.id}|${g.coords.map(c => c.join(',')).join(';')}|${g.removes}` : '');
-  if (key(prev) !== key(ui.ghost)) { view.requestRender(); updateReadout(); }
+  if (key(prev) !== key(ui.ghost)) { view.requestRender(); }
 }
 function convexHullPts(pts) {
   const sorted = pts.map(q => ({ x: q.x, y: q.y })).sort((a, b) => a.x - b.x || a.y - b.y);
@@ -393,26 +390,6 @@ function playCoords(coords) {
     return state.audio.baseHz * 2 ** ((rootCents + rel) / 1200);
   });
   playFrequencies(freqs, { timbre: state.audio.timbre });
-}
-
-function updateReadout() {
-  const el = $('readout');
-  const scene = view.getScene();
-  // Read notes and their tuning from the same scene: after a tuning change the
-  // previous scene's notes must not be described with the new tuning.
-  if (!scene) { el.hidden = true; return; }
-  const b = { tuning: scene.tuning, gens: scene.gens };
-  const n = (ui.hover && scene.nodeIndex.get(ui.hover.id)) || (!ui.ghost && ui.selected && scene.nodeIndex.get(ui.selected)) || null;
-  if (!n && ui.ghost?.type) {
-    const labels = ui.ghost.coords.map(c => b.tuning.label(b.tuning.pitchAt(c, b.gens), b.tuning.defaultLabel));
-    el.textContent = `${ui.ghost.type.name} · ${labels.join(' ')}${ui.ghost.removes ? ' · tap to remove' : ''}`;
-    el.hidden = false;
-    return;
-  }
-  if (!n) { el.hidden = true; return; }
-  const hz = b.tuning.frequency(n.pitch, store.get().audio.baseHz);
-  el.textContent = `${b.tuning.describe(n.pitch)} · ${hz.toFixed(2)} Hz`;
-  el.hidden = false;
 }
 
 // ── toast ──
@@ -508,7 +485,7 @@ document.addEventListener('keydown', e => {
     if (ui.pop) closePop();
     else if (builder.current()) builder.close();
     else if (progression.cancelAction()) return;
-    else if (ui.selected) { ui.selected = null; updateReadout(); view.requestRender(); }
+    else if (ui.selected) { ui.selected = null; view.requestRender(); }
     return;
   }
   const tag = document.activeElement?.tagName;
@@ -519,7 +496,7 @@ document.addEventListener('keydown', e => {
     if ((k === 'z' && e.shiftKey) || k === 'y') { if (store.redo()) e.preventDefault(); return; }
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key.toLowerCase() === 'b') { if (!e.repeat) $('build').click(); return; }
+  if (e.key.toLowerCase() === 'b') { if (!e.repeat) builder.toggle(); return; }
   if ((e.key === 'f' || e.key === 'F') && (ui.hover || ui.selected)) {
     // F: fly to the hovered (or selected) note
     const n = ui.hover || view.getScene()?.nodeIndex.get(ui.selected);
@@ -945,7 +922,6 @@ $('commaList').addEventListener('click', e => {
   const c = btn.dataset.coords.split(',').map(Number);
   ui.selected = coordId(c);
   playCoords([[0, 0, 0], c]);
-  updateReadout();
 });
 
 function renderScaleResult() {
@@ -1250,7 +1226,6 @@ function syncAll() {
   if (ui.pop === 'exportPop' && ui.output === 'custom') drawExportPreview($('exportPreview'), s, b, view.size());
   renderDock();
   progression.render();
-  updateReadout();
 }
 
 // ── theme ──
