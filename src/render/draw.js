@@ -10,8 +10,10 @@ export function drawScene(p, scene, palette, opts = {}) {
   const { nodes, edges, chordShapes, scale, display, commas } = scene;
   const spacing = scene.view.spacing;
   const vs = opts.viewStyle || {};
-  // 3D notes are drawn a little smaller so the block stays readable
-  const baseR = Math.max(2, spacing * (vs.nodeSize ?? 0.26) * (scene.dims === 3 ? 0.75 : 1));
+  // 3D notes are drawn smaller so the block stays readable, and grow only gently as they
+  // come nearer (the square root of their perspective scale), so near notes don't crowd the view.
+  const baseR = Math.max(2, spacing * (vs.nodeSize ?? 0.26) * (scene.dims === 3 ? 0.55 : 1));
+  const grow = sc => (scene.dims === 3 ? Math.sqrt(sc || 1) : 1);
   const draft = opts.draft;
   const members = draft ? draft.coords.map(c => scene.nodeIndex.get(coordId(c))).filter(Boolean) : [];
   const sounding = draft ? new Set(members.map(n => n.id)) : (opts.sounding || new Set());
@@ -53,12 +55,15 @@ export function drawScene(p, scene, palette, opts = {}) {
   // With every plane shown, only clearly nearer notes stay circles.
   const far = n => is3d && (n.scale || 1) < (focusMode ? 0.92 : 1.12);
   // Notes the camera is passing (much nearer than the focus) fade out and then vanish.
-  const near = sc => (!is3d || !(sc > 2) ? 1 : Math.max(0, 1 - (sc - 2) / 1.5));
+  // They start fading a little nearer than the focus and are gone before they reach you;
+  // a line fades by its nearer end, a little sooner than a note.
+  const near = sc => (!is3d || !(sc > 1.2) ? 1 : Math.max(0, 1 - (sc - 1.2)));
+  const nearLine = (a, b) => (!is3d ? 1 : Math.max(0, 1 - Math.max(0, Math.max(a, b) - 1.1) / 0.9));
 
   // A note whose label cannot be read at this zoom (long JI ratios far from 1/1)
   // is drawn as a small dot, not a big empty circle. Highlighted notes stay circles.
   const labelFits = n => {
-    const r = baseR * (n.scale || 1);
+    const r = baseR * grow(n.scale);
     let size = r * (vs.labelScale ?? 0.9);
     const w = p.measure(n.label, { font: palette.fontMono, size, weight: 500 });
     if (w > r * 1.8) size = Math.max(6, size * r * 1.8 / w);
@@ -73,7 +78,7 @@ export function drawScene(p, scene, palette, opts = {}) {
   };
 
   // Drawn radius of a note (shared by notes and edge trimming).
-  const radiusOf = n => sounding.has(n.id) ? Math.max(11, baseR * n.scale) : baseR * (n.scale || 1) * (layerWeight(n.layer) < 1 ? 0.42 : isDot(n) ? 0.3 : 1);
+  const radiusOf = n => sounding.has(n.id) ? Math.max(9, baseR * grow(n.scale)) : baseR * grow(n.scale) * (layerWeight(n.layer) < 1 ? 0.42 : isDot(n) ? 0.3 : 1);
 
   const edgeWidth = Math.max(0.75, spacing / 48) * (vs.edgeWidth ?? 1);
   const drawEdge = e => {
@@ -88,8 +93,8 @@ export function drawScene(p, scene, palette, opts = {}) {
     const ux = dx / len, uy = dy / len;
     p.line(e.x1 + ux * ra, e.y1 + uy * ra, e.x2 - ux * rb, e.y2 - uy * rb, {
       stroke: palette.axis[e.axis] || palette.hairline,
-      width: edgeWidth * (is3d ? (e.a.scale + e.b.scale) / 2 : 1) * (lw < 1 ? 0.7 : 1),
-      alpha: (dim ? 0.25 : 0.85) * fog(e.depth) * lw * Math.min(near(e.a.scale), near(e.b.scale)),
+      width: edgeWidth * (is3d ? grow((e.a.scale + e.b.scale) / 2) : 1) * (lw < 1 ? 0.7 : 1),
+      alpha: (dim ? 0.25 : 0.85) * fog(e.depth) * lw * nearLine(e.a.scale, e.b.scale),
     });
   };
 
@@ -115,7 +120,7 @@ export function drawScene(p, scene, palette, opts = {}) {
     const k = c.echo ? 0.86 : 0.92;
     const inset = pts.map(q => ({ x: cx + (q.x - cx) * k, y: cy + (q.y - cy) * k }));
     const f = is3d ? near(c.scale) * fog(c.depth) * Math.max(0.25, Math.max(...c.coords.map(q => layerWeight((q[2] || 0) - focusK)))) : 1;
-    const w = Math.max(c.echo ? 1.25 : 2, spacing / (c.echo ? 34 : 22)) * (c.scale || 1);
+    const w = Math.max(c.echo ? 1.25 : 2, spacing / (c.echo ? 34 : 22)) * grow(c.scale);
     if (inset.length >= 3) {
       p.polygon(inset, { fill: c.color, fillAlpha: look.fill * f, stroke: c.color, width: w, alpha: look.edge * f });
       if (is3d && c.points.length > 3) {
@@ -137,7 +142,7 @@ export function drawScene(p, scene, palette, opts = {}) {
     const pts = c.points;
     const cx = pts.reduce((sum, q) => sum + q.x, 0) / pts.length;
     const cy = pts.reduce((sum, q) => sum + q.y, 0) / pts.length;
-    const size = Math.min(15, spacing * 0.19) * (c.scale || 1);
+    const size = Math.min(15, spacing * 0.19) * grow(c.scale);
     if (size < 7) return;
     const nums = c.steps.map(i => i + 1);
     const text = nums.length > 3 ? nums.slice(0, 2).join('·') + '…' : nums.join('·');
