@@ -35,14 +35,19 @@ export function drawScene(p, scene, palette, opts = {}) {
   };
   const dimmed = n => scale.keys && display === 'dim' && !n.inScale;
 
-  // Depth fog for 3D (all layers): nearest items at full strength, farthest at 35%.
-  let fog = () => 1;
-  if (is3d && !focusMode && nodes.length) {
+  // Depth in 3D: 0 for the nearest note, 1 for the farthest.
+  let depthT = () => 0;
+  if (is3d && nodes.length) {
     let lo = Infinity, hi = -Infinity;
     for (const n of nodes) { lo = Math.min(lo, n.depth); hi = Math.max(hi, n.depth); }
     const span = Math.max(1e-6, hi - lo);
-    fog = d => 1 - 0.65 * Math.min(1, Math.max(0, (d - lo) / span));
+    depthT = d => Math.min(1, Math.max(0, (d - lo) / span));
   }
+  // Depth fog for 3D (all layers): nearest items at full strength, farthest at 35%.
+  const fog = is3d && !focusMode ? d => 1 - 0.65 * depthT(d) : () => 1;
+  // In 3D, notes beyond the nearest part of the view become dots, so the eye goes to the
+  // notes close to the viewer: the nearest quarter with every plane shown, 70% of the focused plane.
+  const far = n => is3d && depthT(n.depth) > (focusMode ? 0.7 : 0.25);
 
   // A note whose label cannot be read at this zoom (long JI ratios far from 1/1)
   // is drawn as a small dot, not a big empty circle. Highlighted notes stay circles.
@@ -55,8 +60,8 @@ export function drawScene(p, scene, palette, opts = {}) {
   };
   const isDot = n => {
     if (n._dot === undefined) {
-      n._dot = !!n.label && vs.nodeStyle !== 'labels' && layerWeight(n.layer) === 1
-        && !n.inScale && !n.isComma && !n.isUnison && !labelFits(n);
+      n._dot = layerWeight(n.layer) === 1 && (far(n) || (!!n.label && vs.nodeStyle !== 'labels'
+        && !n.inScale && !n.isComma && !n.isUnison && !labelFits(n)));
     }
     return n._dot && !sounding.has(n.id) && n.id !== selectedId;
   };
@@ -173,7 +178,9 @@ export function drawScene(p, scene, palette, opts = {}) {
     // A faded note still gets a solid disk in the background colour, so nothing shows through it.
     if (alpha < 1) p.circle(n.x, n.y, r, { fill: palette.canvas });
     if (isDot(n)) {
-      p.circle(n.x, n.y, r, { fill: palette.ink, alpha: alpha * 0.7 });
+      // a dot keeps the note's colour role: gold 1/1, burgundy comma, blue scale note
+      const role = n.isUnison && vs.markUnison !== false ? palette.gold : n.isComma ? palette.burgundy : n.inScale ? palette.blue : palette.ink;
+      p.circle(n.x, n.y, r, { fill: role, alpha: alpha * (role === palette.ink ? 0.7 : 0.9) });
       if (n.id === opts.hovered) p.circle(n.x, n.y, r + 3, { stroke: palette.inkMuted, width: 1.5, alpha: 0.8 });
       return;
     }
