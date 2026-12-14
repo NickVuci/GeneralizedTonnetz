@@ -15,16 +15,13 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 
 ## Write a progression
 
-Every chord you put on the lattice is a step of the progression. The track under the lattice lists the steps in order, and the lattice draws every step with its number. Every placed chord is drawn at full strength, and the selected step also has a blue outline. A chord that comes back (I–IV–I) is drawn once and numbered `1·3`.
+Every chord you put on the lattice is a step of the progression. The compact row appears with the first chord and lists the steps in order, and the lattice draws every step with its number. Every placed chord is drawn at full strength, and the selected step also has a blue outline. A chord that comes back (I–IV–I) is drawn once and numbered `1·3`.
 
-1. Tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**. Each chord is added as the next step. Tap a chord that is already there to remove it (Undo brings it back). To bring a chord back later in the progression (I–IV–I), select its step and use **Repeat**, or tap it while **Insert** is on. Or open **Ideas** for a starting chord.
+1. Tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**. Each chord is added as the next step. Tap a chord that is already there to remove it (Undo brings it back). To bring a chord back later in the progression (I–IV–I), select its step and use **Repeat**, or tap it while **Insert** is on.
 2. Drag a step along the track to reorder it. On touch, hold the step for a moment, then drag. With **Play** chosen in the dock, tap a chord on the lattice to select its step.
-3. Select a step and open **Ideas**. Tap a suggestion to hear the transition. **Add after** inserts it and offers the next set of ideas. Close with × to keep the progression unchanged.
-4. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches. The arrows also move a step.
-5. Set **Bass** and **Beats** per step. A step's width on the track follows its beats. The blue outline shows the chord and the gold ring marks the bass. Open **Playback** in the top bar. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
-6. Open **XenStudio** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
-
-Ideas use your current tuning and chord shapes, including custom shapes. They share a lattice vertex with the selected chord and favour chords within your scale, then common pitch classes. Hidden scale notes are excluded. The audition uses one beat per chord so you can compare changes quickly. Added ideas inherit the selected step's duration.
+3. Select a chord and open **Playback**. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches. The arrows also move a step.
+4. The blue outline shows the chord and the gold ring marks the bass. Open **Playback** in the top bar. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
+5. Open **XenStudio** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
 
 The 22edo example leaves your working setup alone. Save it by name to keep changes.
 
@@ -108,7 +105,7 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   - *Any*: click inside a shape to add it as a step, or click it again to remove it; click a note to hear it.
   - *Build* lets you pick individual notes. The shape menu lists named chords, their counts, editing controls and an option to clear the track.
   Hovering shows a dashed preview of the chord a click would add or remove.
-  Undo removes a step added by mistake, and the track's bin deletes the selected step.
+  Undo removes a step added by mistake, and the bin in Playback deletes the selected step.
 - **Saved setups.** Name the current lattice (tuning, chords, scale, view) in the
   tuning menu and reopen it later in one click; they stay in this browser.
 - **Undo.** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or the buttons on the right) undo

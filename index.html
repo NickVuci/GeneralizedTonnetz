@@ -7,7 +7,7 @@
 <meta name="description" content="Explore 2D and 3D lattices in equal divisions, just intonation and regular temperaments. Build a chord progression and play it in XenStudio.">
 <script>(function(){try{var t=localStorage.getItem('theme');if(!t){var o=localStorage.getItem('tonnetz-theme');if(o==='light'||o==='dark'){t=o;localStorage.setItem('theme',o);}}if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/app.css?v=1.3.0">
+<link rel="stylesheet" href="css/app.css?v=1.3.1">
 <link rel="icon" href="https://nickvuci.com/favicon/favicon.ico?v=2" sizes="any">
 <link rel="icon" type="image/png" sizes="16x16" href="https://nickvuci.com/favicon/favicon-16x16.png?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="https://nickvuci.com/favicon/favicon-32x32.png?v=2">
@@ -105,6 +105,10 @@
     <div class="flyout-menu chord-menu" id="chordMenu" role="group" aria-label="Chord shapes" hidden></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <button type="button" class="btn lost-hint" id="lostHint" hidden title="Fly back to the focused note">The lattice is out of view · <b>Back to it</b></button>
+    <section hidden id="progression" aria-label="Chord progression">
+      <div id="seqList" aria-label="Progression steps. Drag a step to reorder it."></div>
+      <div id="seqPrompt" hidden><span role="status"></span><button class="btn" id="seqCancel">Cancel</button></div>
+    </section>
   </main>
 
   <section id="builder" hidden aria-label="Chord builder">
@@ -131,32 +135,6 @@
       <button class="btn primary" id="commitDraft">Add step</button>
     </div>
   </section>
-  <section id="progression" aria-label="Chord progression">
-    <div id="seqList" aria-label="Progression steps. Drag a step to reorder it."></div>
-    <div id="seqActions" class="seqGroup">
-      <button class="btn" id="seqIdeas" aria-expanded="false" aria-controls="ideaPanel">Ideas</button>
-      <button class="btn" id="seqRepeat" title="Copy this step immediately after itself">Repeat</button>
-      <button class="btn" id="seqInsert" aria-pressed="false" title="Insert the next chord after this step">Insert</button>
-      <button class="btn" id="seqReplace" aria-pressed="false" title="Replace this step with the next chord">Replace</button>
-      <button class="btn danger" id="seqClear">Clear</button>
-    </div>
-    <div id="seqPrompt" hidden><span role="status"></span><button class="btn" id="seqCancel">Cancel</button></div>
-    <div id="ideaPanel" hidden>
-      <div id="ideaBar"><strong id="ideaTitle"></strong><button class="btn primary" id="addIdea" disabled>Add</button><button class="btn icon" id="closeIdeas" aria-label="Close ideas">×</button></div>
-      <div id="ideaList" aria-label="Audition chord ideas"></div>
-    </div>
-    <div id="seqControls">
-      <div class="seqGroup" id="seqEdit">
-        <label>Bass <select class="field mono" id="seqBass"></select></label>
-        <label>Beats <select class="field mono" id="seqBeats"></select></label>
-        <button class="btn" id="editStep" title="Edit individual notes of this chord">Notes</button>
-        <button class="btn icon" id="seqLeft" aria-label="Move earlier" title="Move earlier">←</button>
-        <button class="btn icon" id="seqRight" aria-label="Move later" title="Move later">→</button>
-        <button class="btn icon" id="seqDelete" aria-label="Remove step" title="Remove step"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
-      </div>
-    </div>
-  </section>
-
   <!-- Playback -->
   <section class="pop" id="playPop" role="dialog" aria-label="Playback" hidden>
     <div class="rows">
@@ -166,6 +144,21 @@
       </div>
       <label class="row"><span>Tempo</span><span class="inline"><input class="field mono num" id="seqTempo" type="number" inputmode="numeric" min="30" max="300" step="1" required><span class="unit">BPM</span></span></label>
       <div class="row"><span>Length</span><span class="mono" id="seqLength" title="Total beats"></span></div>
+    </div>
+    <div id="stepTools" hidden>
+      <h3>Selected chord</h3>
+      <div id="seqActions" class="btn-row">
+        <button class="btn" id="seqRepeat" title="Copy this step immediately after itself">Repeat</button>
+        <button class="btn" id="seqInsert" aria-pressed="false" title="Insert the next chord after this step">Insert</button>
+        <button class="btn" id="seqReplace" aria-pressed="false" title="Replace this step with the next chord">Replace</button>
+        <button class="btn danger" id="seqClear">Clear all</button>
+      </div>
+      <div class="btn-row" id="seqEdit">
+        <button class="btn" id="editStep" title="Edit individual notes of this chord">Notes</button>
+        <button class="btn icon" id="seqLeft" aria-label="Move earlier" title="Move earlier">←</button>
+        <button class="btn icon" id="seqRight" aria-label="Move later" title="Move later">→</button>
+        <button class="btn icon" id="seqDelete" aria-label="Remove step" title="Remove step"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+      </div>
     </div>
     <h3>XenStudio</h3>
     <div class="rows">
@@ -321,7 +314,7 @@
       <div><dt>Chord shape</dt><dd>The last button in the dock shows the current shape. Open it to choose another, edit one (⋯), add one or clear every placed chord.</dd></div>
       <div><dt>Lattice</dt><dd>The bottom button on the right shows the current layout. Open it to switch between Tonnetz, square, prism and tetrahedral.</dd></div>
       <div><dt>3D planes</dt><dd>All shows every plane. Focus fades neighbours. Solo isolates one plane. Step between planes with the arrows and spread them apart in View. Notes close to the camera fade so you can see into the block. Tap Orbit to pan instead.</dd></div>
-      <div><dt>Progression</dt><dd>Every chord you tap onto the lattice is a step on the track below it, numbered in order. Tap a chord again to remove it. Drag steps to reorder them. With Play, tap a chord to select its step. Ideas suggests the next chord. Insert or Replace applies to the next shape. Play loops the whole phrase when Loop is on.</dd></div>
+      <div><dt>Progression</dt><dd>Every chord you tap onto the lattice is a step on the track below it, numbered in order. Tap a chord again to remove it. Drag steps to reorder them. With Play, tap a chord to select its step. Open Playback to edit the selected chord. Insert or Replace applies to the next shape. Play loops the whole phrase when Loop is on.</dd></div>
       <div><dt>0 – 9</dt><dd>Play, Scale, Any, then each chord shape</dd></div>
       <div><dt>Right-click shape</dt><dd>Edit it</dd></div>
       <div><dt>↑ ↓ in an axis</dt><dd>Step it</dd></div>
@@ -358,6 +351,6 @@
   </section>
 </div>
 <div id="lightProbe" data-theme="light" hidden></div>
-<script type="module" src="src/main.js?v=1.3.0"></script>
+<script type="module" src="src/main.js?v=1.3.1"></script>
 </body>
 </html>

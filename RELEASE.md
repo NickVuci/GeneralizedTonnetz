@@ -16,7 +16,7 @@
 ## One mode for chords and progressions in 1.3.0
 
 - The separate overlay and **Progression** modes are now one. Every chord tapped onto the lattice becomes the next step, and every step stays drawn on the lattice with its number. Every placed chord is drawn at full strength and the selected step also has a blue outline.
-- The progression track is always shown below the lattice. Drag a step to reorder it (on touch, hold it first). A step's width follows its beats.
+- Chord chips appear below the dock when you add the first step. Drag a chip to reorder it (on touch, hold it first). Select a chip and open **Playback** for editing controls.
 - The shape menu shows step counts and can clear the track. Open Playback in the top bar to play, loop or send the progression to XenStudio.
 - A tap toggles: tapping a chord that is already in the progression removes it (Undo brings it back). To repeat a chord later, such as I–IV–I, use **Repeat** or **Insert**. With **Play**, tapping a chord selects its step.
 - Every placed chord also shows faintly wherever the same pitch classes appear on the lattice (**View → Chord copies** turns this off). The copies have no number and taps pass through them. The per-chord Repeat everywhere setting is gone. **Fill scale** adds the chord on each scale degree where it fits, in pitch order.
@@ -29,7 +29,7 @@
 ## Musical workflow
 
 - Explore equal divisions, just intonation and eleven rank-2 temperaments on triangular, square, prismatic and tetrahedral lattices. Try the scale, MOS and comma tools in **Scale**.
-- Tap chords in order. Use Repeat to bring back a chord. Choose a bass and a duration per step, reorder, audition or undo. Changing the tuning revoices the same vertices.
+- Tap chords in order. Use Repeat to bring back a chord. Choose a bass in Build, drag to reorder, audition or undo. Changing the tuning revoices the same vertices.
 - Open **XenStudio** and press **Play**. The two editable parts share the tempo and beat positions. The bass defaults to the first vertex, normally two octaves lower. A non-octave tuning uses a whole number of equaves. The upper part starts at the first vertex and voices the other classes above it.
 - Save a named setup, copy a link, or export a JSON preset. PNG, SVG and PDF export the visible lattice artwork. Fonts and the PDF exporter are bundled locally.
 

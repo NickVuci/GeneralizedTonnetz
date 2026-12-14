@@ -5,7 +5,7 @@
 // lattice is a step of the progression, and every step is drawn on the lattice.
 
 import { createBuilder } from './ui/builder.js?v=1.3.0';
-import { createProgression } from './ui/progression.js?v=1.3.0';
+import { createProgression } from './ui/progression.js?v=1.3.1';
 import { createStore } from './ui/store.js?v=1.3.0';
 import { createLatticeView } from './ui/latticeView.js?v=1.3.0';
 import { createFlyout, closeFlyout } from './ui/flyout.js?v=1.3.0';
