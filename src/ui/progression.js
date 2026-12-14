@@ -194,12 +194,14 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
       button.className = 'chip';
       button.style.setProperty('--step', s.color);
       button.style.setProperty('--beats', s.ticks / 2);
+      // Just the notes, in the chord's overlay colour: the bass first and bold, then the rest.
       const labels = voices[i].labels;
-      const title = document.createElement('strong'), info = document.createElement('small');
-      title.textContent = (i + 1) + ' · ' + s.name + '  ' + labels.join(' ');
-      info.textContent = 'Bass ' + labels[s.bass] + ' · ' + s.ticks / 2 + ' ♩';
-      button.title = title.textContent + ' · ' + info.textContent;
-      button.append(title, info);
+      const bassNote = document.createElement('b');
+      bassNote.textContent = labels[s.bass];
+      const rest = labels.filter((_, k) => k !== s.bass);
+      button.append(bassNote, ...(rest.length ? [' ' + rest.join(' ')] : []));
+      button.title = `${i + 1} · ${s.name} · bass ${labels[s.bass]} · ${s.ticks / 2} ♩`;
+      button.setAttribute('aria-label', `Step ${button.title}`);
       button.setAttribute('aria-pressed', 'false');
       button.onclick = () => selectStep(i);
       list.append(button);

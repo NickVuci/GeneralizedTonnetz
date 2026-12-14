@@ -357,18 +357,22 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   display: flex; align-items: center; gap: 7px; min-width: 0;
 }
 #seqList, #seqControls { max-width: 1050px; margin: 0 auto; }
-#seqList { overflow-x: auto; min-height: 51px; font-size: 13px; color: var(--ink-muted); padding: 2px; }
+#seqList { overflow-x: auto; height: 44px; flex: none; font-size: 13px; color: var(--ink-muted); padding: 5px; gap: 5px; }
 #seqList:has(>span) { justify-content: center; text-align: center; }
 /* A step's width follows its length in beats. Drag a step to move it. */
-#seqList .chip { display: grid; gap: 4px; height: 47px; text-align: left; max-width: min(75vw, 320px); border-color: var(--hairline); border-left: 4px solid var(--step);
-  min-width: calc(64px + var(--beats, 4) * 14px); touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#seqList .chip.is-dragging { opacity: .9; z-index: 1; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); background: var(--surface-raised); position: relative; }
+/* Each step looks like its chord on the lattice: a wash of the chord's colour with a
+   solid edge, holding only its notes (bass first, in bold). */
+#seqList .chip { display: block; height: 32px; padding: 0 9px; gap: 0; justify-content: center; text-align: center; max-width: min(60vw, 240px);
+  overflow: hidden; text-overflow: ellipsis; font: 400 13px/30px var(--font-mono); color: var(--ink);
+  background: color-mix(in srgb, var(--step) 28%, var(--surface-raised)); border: 1.5px solid var(--step); border-radius: 6px;
+  min-width: calc(30px + var(--beats, 2) * 14px); touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#seqList .chip b { font-weight: 700; }
+#seqList .chip:hover { background: color-mix(in srgb, var(--step) 40%, var(--surface-raised)); }
+#seqList .chip.is-dragging { opacity: .95; z-index: 1; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); position: relative; }
 #seqList.is-sorting .chip:not(.is-dragging) { transition: transform .12s; }
 /* An empty track keeps its height, so the first tap never moves the lattice. */
 #progression.is-empty #seqControls, #progression.is-empty #seqActions > :not(#seqIdeas) { visibility: hidden; }
-#seqList .chip[aria-pressed=true] { border-color: var(--blue); border-left-color: var(--step); }
-#seqList .chip > * { overflow: hidden; text-overflow: ellipsis; }
-#seqList small { font: 400 12px/1 var(--font-mono); color: var(--ink-muted); }
+#seqList .chip[aria-pressed=true] { background: color-mix(in srgb, var(--step) 45%, var(--surface-raised)); box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--blue); }
 #seqControls { justify-content: space-between; gap: 8px; margin-top: 7px; }
 .seqGroup { font: 500 12px var(--font-sans); }
 .seqGroup .field { font-size: 14px; width: 70px; padding-left: 6px; }
@@ -398,8 +402,8 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #progression { padding-block: 3px; }
   #seqControls { flex-direction: row; margin-top: 2px; overflow-x: auto; }
   .seqGroup { width: max-content; flex: none; }
-  #seqList .chip { height: 36px; }
-  #seqList { min-height: 40px; }
+  #seqList .chip { height: 30px; line-height: 28px; }
+  #seqList { height: 40px; }
   .view-tools { flex-direction: row; }
   .view-tools .tool-group { flex-direction: row; }
 }
@@ -541,7 +545,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 #seqList:has(>span) { line-height:1.3; }
 #seqList, #seqControls, #ideaPanel, #seqActions, #seqPrompt { min-width:0; }
 #seqList:has(>span) { background:var(--surface); border:1px dashed var(--hairline); border-radius:8px; padding:4px 12px; }
-#seqList .chip strong, #ideaList strong { font-size:13px; }
+#ideaList strong { font-size:13px; }
 @media(max-width:940px) and (min-height:501px) {
   #seqControls { flex-direction:column; }
   #seqActions, #seqTransport, #seqEdit { margin-inline:auto; width:100%; max-width:540px; justify-content:space-between; gap:4px; }
@@ -558,7 +562,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #seqTempo::-webkit-inner-spin-button { appearance:none; }
   #seqPreview { min-width:56px; }
   #seqPrompt { font-size:12px; }
-  #seqList small { font-size:11px; }
   #ideaPanel { margin-top:4px; }
   #ideaList { margin-top:5px; }
 }
