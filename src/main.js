@@ -685,6 +685,7 @@ onInput('radiusInput', (s, el) => { s.view.radius = Number(el.value); }, { sourc
 onInput('yawInput', (s, el) => { s.view.yaw = Number(el.value); }, { source: 'view' });
 onInput('pitchInput', (s, el) => { s.view.pitch = Number(el.value); }, { source: 'view' });
 onChange('edgesInput', (s, el) => { s.view.showEdges = el.checked; });
+onChange('echoesInput', (s, el) => { s.view.echoes = el.checked; });
 onInput('gapInput', (s, el) => { s.view.planeGap = Number(el.value); }, { source: 'view' });
 for (const button of document.querySelectorAll('[data-depth]')) {
   button.onclick = () => store.update(s => { s.view.layers = button.dataset.depth; }, { source: 'view' });
@@ -794,7 +795,6 @@ function renderChordPop() {
   $('chordPop').querySelector('.pop-head b').textContent = isNew ? 'New chord' : t.name;
   $('chordAddActions').hidden = !isNew;
   $('chordEditActions').hidden = isNew;
-  $('chordRepeatRow').hidden = isNew;
   $('chordPitches').hidden = !isNew && !!t.shape;
   $('chordQuick').hidden = !isNew;
   if (isNew) {
@@ -805,7 +805,6 @@ function renderChordPop() {
   setVal('chordColor', t.color);
   setVal('chordName', t.name);
   setVal('chordPitches', t.pitches);
-  setVal('chordRepeat', t.repeat);
   const res = scene?.resolvedChords.get(t.id);
   $('chordInfo').textContent = res?.error || (res?.pitchLabels || []).join(' · ');
   $('chordInfo').classList.toggle('is-error', !!res?.error);
@@ -814,7 +813,7 @@ function renderChordPop() {
   $('chordClearBtn').disabled = !count;
   $('chordDeleteBtn').hidden = !!t.shape;
   $('chordFillBtn').disabled = !scene?.scale.keys || !!res?.error;
-  $('chordFillBtn').title = scene?.scale.keys ? 'Add this chord on every scale degree where it fits, and repeat it everywhere' : 'Choose a scale first';
+  $('chordFillBtn').title = scene?.scale.keys ? 'Add this chord on every scale degree where it fits' : 'Choose a scale first';
   $('chordClearBtn').title = 'Remove its steps from the progression';
 }
 // Steps made from a chord type keep its name and colour in step with it.
@@ -831,7 +830,6 @@ const updateEdited = (fn, group) => {
 $('chordColor').addEventListener('input', e => { e.target.dataset.touched = '1'; updateEdited(t => { t.color = e.target.value; }, 'chordColor'); });
 $('chordName').addEventListener('change', e => updateEdited(t => { t.name = e.target.value.trim() || t.name; }));
 $('chordPitches').addEventListener('change', e => updateEdited(t => { t.pitches = e.target.value; }));
-$('chordRepeat').addEventListener('change', e => updateEdited(t => { t.repeat = e.target.checked; }));
 $('chordClearBtn').addEventListener('click', () => {
   const id = ui.chordEdit;
   const n = store.get().progression.steps.filter(p => p.typeId === id).length;
@@ -855,7 +853,6 @@ $('chordFillBtn').addEventListener('click', () => {
   const type = editedType();
   if (!type || !scene?.scale.keys) return;
   // One step per scale degree, rooted near the middle of the view, in pitch order.
-  // Repeat draws each one at every equivalent position, so the pattern fills the lattice.
   const roots = new Set(rootsInScale({ ...type, repeat: false }, scene.resolvedChords.get(type.id), scene.nodes, scene.scale.keys, b.tuning, b.gens).map(coordId));
   const { width, height } = scene.view;
   const period = b.tuning.equaveCents;
@@ -872,10 +869,7 @@ $('chordFillBtn').addEventListener('click', () => {
     .sort((x, y) => mod(b.tuning.cents(x.n.pitch), period) - mod(b.tuning.cents(y.n.pitch), period))
     .slice(0, Math.max(0, 128 - steps.length))
     .map(({ n }) => ({ name: type.name, color: type.color, typeId: type.id, coords: offsets.map(o => addOffset(n.c, o)), bass: 0, ticks: 4 }));
-  store.update(st => {
-    st.chords.types.find(t => t.id === type.id).repeat = true;
-    st.progression.steps.push(...fresh);
-  });
+  store.update(st => { st.progression.steps.push(...fresh); });
   toast(fresh.length ? `Added ${type.name} × ${fresh.length}` : best.size ? `${type.name} is already on every degree` : `${type.name} does not fit this scale`);
 });
 // Live check of the pitches being typed: what they resolve to here, or why not.
@@ -1203,6 +1197,7 @@ function syncAll() {
   document.querySelectorAll('[data-2d]').forEach(el => { el.hidden = three; });
   syncViewControls();
   setVal('edgesInput', s.view.showEdges);
+  setVal('echoesInput', s.view.echoes);
 
   setVal('unisonInput', s.view.markUnison);
   setVal('soundInput', s.audio.enabled);

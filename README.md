@@ -63,15 +63,15 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   otonal and utonal tetrads in 3D (root, →, ↗, ↑ and their mirror image), plus any
   chord you type as steps (`0 4 7`), an otonal ratio (`4:5:6`) or ratios
   (`1/1 6/5 3/2`). Click inside a chord's shape to add it to the progression, and again to remove it.
-  *Repeat everywhere* also draws that chord's steps faintly at every position
-  with the same pitches. These copies have no number, are not steps, and taps
-  pass through them to the lattice. Editing a chord's name or colour updates its steps;
+  Every placed chord also shows faintly at every other position with the same
+  pitch classes (in an EDO or a temperament; in JI no other position has them).
+  These copies have no number, are not steps, and taps pass through them to the
+  lattice. Turn them off with *View → Chord copies*. Editing a chord's name or colour updates its steps;
   steps keep their notes when its pitches change.
 - **Scales.** Typed degrees, MOS (named `xL ys`, with modes; in a temperament
   from its generator in cents, up to 36 notes) or an odd-limit set;
   highlight, dim or hide the rest. *Fill scale* in a chord's editor adds that
-  chord on every scale degree where it fits, in pitch order, and repeats it
-  everywhere.
+  chord on every scale degree where it fits, in pitch order.
 - **Commas.** In JI, find every ratio within a cents window (and its inversion),
   listed smallest first and drawn in burgundy dashed rings. In an EDO or a
   temperament the same switch shows the *tempering view*: every note that sounds

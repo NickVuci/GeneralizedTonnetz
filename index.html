@@ -214,6 +214,7 @@
       </div></div>
       <label class="row slider"><span>Size</span><input type="range" id="nodeSizeInput" min="0.08" max="0.48" step="0.01"><output class="val mono" id="nodeSizeVal"></output></label>
       <label class="toggle"><span>Edges</span><input type="checkbox" class="switch" id="edgesInput"></label>
+      <label class="toggle" title="Faint copies of each placed chord wherever the same notes appear"><span>Chord copies</span><input type="checkbox" class="switch" id="echoesInput"></label>
       <label class="toggle"><span>Mark 1/1 in gold</span><input type="checkbox" class="switch" id="unisonInput"></label>
     </div>
     <h3>Camera</h3>
@@ -312,7 +313,6 @@
         <button type="button" data-name="Minor 7th" data-pitches="10:12:15:18">Minor 7th</button>
       </div>
       <div class="summary mono" id="chordInfo"></div>
-      <label class="toggle" id="chordRepeatRow"><input type="checkbox" id="chordRepeat">Repeat everywhere</label>
       <div class="btn-row" id="chordEditActions">
         <button type="button" class="btn" id="chordFillBtn">Fill scale</button>
         <button type="button" class="btn" id="chordClearBtn">Clear</button>

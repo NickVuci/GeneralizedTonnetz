@@ -86,8 +86,8 @@ export function buildScene(state, bundle, view) {
 
   const types = state.chords.types;
   const resolved = resolveChordTypes(types, tuning, gens, proj.toLayout, dims);
-  // Every progression step is drawn; steps of a repeated type also echo faintly.
-  const instances = stepShapes(state.progression.steps, types, tuning, gens, byKey);
+  // Every progression step is drawn, with faint copies at equivalent positions (View → Chord copies).
+  const instances = stepShapes(state.progression.steps, tuning, gens, byKey, state.view.echoes !== false);
   const chordShapes = [];
   for (const inst of instances) {
     if (dims === 2 && inst.coords.some(c => c[2])) continue;

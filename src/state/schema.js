@@ -27,7 +27,7 @@ export function defaultState() {
       geometry: 'triangular', rotation: 0, spacing: 72, cx: 0, cy: 0,
       yaw: -30, pitch: 25, radius: 2, panX: 0, panY: 0, spacing3d: 84, planeGap: 1, focus: [0, 0, 0], layers: 'focus',
       labels: { edo: 'steps', ji: 'ratio', temperament: 'gen' },
-      nodeStyle: 'circles', nodeSize: 0.26, showEdges: true, markUnison: true,
+      nodeStyle: 'circles', nodeSize: 0.26, showEdges: true, markUnison: true, echoes: true,
     },
     chords: { types: defaultChordTypes(), placements: [], active: 'any' },
     scale: { source: 'none', degrees: '', mosGenerator: '', mosSize: 7, mosRotation: 0, oddLimit: 5, display: 'highlight' },
@@ -55,7 +55,7 @@ export const validCoord = c => Array.isArray(c) && c.length === 3 &&
   c.every(n => Number.isInteger(n) && Math.abs(n) <= 512);
 
 // Every step is drawn on the lattice; typeId (optional) links a step to the
-// chord type it came from, for its colour and "Repeat everywhere".
+// chord type it came from, so its name and colour follow the type.
 function sanitizeProgression(p, typeIds) {
   const steps = [];
   for (const step of Array.isArray(p?.steps) ? p.steps.slice(0, MAX_STEPS) : []) {
@@ -161,6 +161,7 @@ export function sanitizeState(raw) {
       nodeStyle: oneOf(v.nodeStyle, ['circles', 'labels'], 'circles'),
       nodeSize: numIn(v.nodeSize, d.view.nodeSize, 0.08, 0.48),
       showEdges: bool(v.showEdges, true),
+      echoes: bool(v.echoes, true),
       markUnison: bool(v.markUnison, true),
     },
     chords: {

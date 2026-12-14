@@ -3,7 +3,7 @@
 // GT's Up/Down triangles) or a list of pitches ("0 4 7", "4:5:6", "1/1 5/4 3/2").
 // Pitch lists are resolved once to the closest shape around the root, so every
 // chord then behaves the same way: click inside it to add it to the progression,
-// optional repeat at every equivalent position, fill from a scale. Pure: no DOM.
+// faint copies at every equivalent position, fill from a scale. Pure: no DOM.
 
 import { layoutFor, getGeometry } from '../lattice/geometry.js';
 
@@ -178,14 +178,16 @@ export function placementsToSteps(state, bundle) {
   return { ...state, chords: { ...state.chords, placements: [] }, progression: { ...state.progression, steps } };
 }
 
+// Faint copies are capped so a long progression in a fine EDO stays quick to draw.
+const MAX_ECHOES = 3000;
+
 /**
  * Steps of the progression as drawable shapes. Steps with the same notes share
- * one shape that lists every step number. A step whose chord type repeats
- * also gets faint copies (echo: true) at every visible equivalent position.
+ * one shape that lists every step number. With `echoes`, every step also gets
+ * faint copies (echo: true) at every visible position with the same pitch classes.
  * byKey: Map pitchKey → visible nodes. Returns [{ coords, color, typeId, steps, echo }]
  */
-export function stepShapes(steps, types, tuning, gens, byKey) {
-  const repeat = new Set(types.filter(t => t.repeat).map(t => t.id));
+export function stepShapes(steps, tuning, gens, byKey, echoes = true) {
   const shapes = new Map();
   const id = coords => coords.map(c => `${c[0]},${c[1]},${c[2] || 0}`).sort().join(';');
   steps.forEach((step, i) => {
@@ -196,14 +198,16 @@ export function stepShapes(steps, types, tuning, gens, byKey) {
       shapes.set(k, { coords: step.coords, color: step.color, typeId: step.typeId, steps: [i], echo: false });
     }
   });
-  steps.forEach(step => {
-    if (!repeat.has(step.typeId)) return;
+  let count = 0;
+  if (echoes) steps.forEach(step => {
     const first = step.coords[0];
     for (const n of byKey.get(tuning.key(tuning.pitchAt(first, gens))) || []) {
       const d = n.c.map((v, x) => v - (first[x] || 0));
       const coords = step.coords.map(c => add(c, d));
       const k = id(coords);
-      if (!shapes.has(k)) shapes.set(k, { coords, color: step.color, typeId: step.typeId, steps: [], echo: true });
+      if (shapes.has(k) || count >= MAX_ECHOES) continue;
+      shapes.set(k, { coords, color: step.color, typeId: step.typeId, steps: [], echo: true });
+      count++;
     }
   });
   return [...shapes.values()];

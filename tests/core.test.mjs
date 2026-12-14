@@ -189,15 +189,17 @@ test('placed chords become steps after the progression, one per pitch class when
   assert.deepEqual(again.progression.steps, out.progression.steps);
 });
 
-test('steps share a shape when they return, and a repeated type echoes at every equivalent position', () => {
+test('steps share a shape when they return, and every step echoes at equivalent positions', () => {
   const { tuning, gens } = createTuning({ domain: 'edo', edo: 12, axes: ['7', '4'] });
-  const types = defaultChordTypes().map(t => ({ ...t, repeat: t.id === 'up' }));
   const byKey = new Map([[0, [{ c: [0, 0, 0] }, { c: [0, 3, 0] }, { c: [4, -1, 0] }]]]);
   const up = { typeId: 'up', color: '#111111', coords: [[0, 0, 0], [1, 0, 0], [0, 1, 0]] };
   const down = { typeId: 'down', color: '#222222', coords: [[1, 0, 0], [0, 1, 0], [1, 1, 0]] };
-  const shapes = stepShapes([up, down, { ...up, coords: [...up.coords].reverse() }], types, tuning, gens, byKey);
+  const list = [up, down, { ...up, coords: [...up.coords].reverse() }];
+  // (the Down's bass is pitch 7: no other visible node holds it here, so it has no copies)
+  const shapes = stepShapes(list, tuning, gens, byKey);
   assert.deepEqual(shapes.map(s => [s.steps, s.echo]), [[[0, 2], false], [[1], false], [[], true], [[], true]]);
   assert.deepEqual(shapes[2].coords, [[0, 3, 0], [1, 3, 0], [0, 4, 0]]);
+  assert.equal(stepShapes(list, tuning, gens, byKey, false).length, 2);
 });
 
 // ── scale and commas ──
@@ -228,8 +230,13 @@ test('scene builds nodes, edges and chord shapes', () => {
   const scene = buildScene(state, bundle, { width: 600, height: 400, spacing: 60, cx: 0, cy: 0, rotation: 0 });
   assert.ok(scene.nodes.length > 50);
   assert.ok(scene.edges.length > scene.nodes.length);
-  assert.equal(scene.chordShapes.length, 1); // a step off the 2D plane is not drawn
-  assert.deepEqual(scene.chordShapes[0].steps, [0]);
+  const placed = scene.chordShapes.filter(c => !c.echo);
+  assert.equal(placed.length, 1); // a step off the 2D plane is not drawn
+  assert.deepEqual(placed[0].steps, [0]);
+  // 12-EDO repeats every pitch class, so the step also shows faintly elsewhere
+  assert.ok(scene.chordShapes.some(c => c.echo && c.steps.length === 0));
+  state.view.echoes = false;
+  assert.equal(buildScene(state, bundle, { width: 600, height: 400, spacing: 60, cx: 0, cy: 0, rotation: 0 }).chordShapes.length, 1);
   const origin = scene.nodeIndex.get('0,0,0');
   assert.equal(origin.x, 300);
   assert.equal(origin.y, 200);
