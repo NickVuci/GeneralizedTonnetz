@@ -112,7 +112,8 @@ try {
     // With "Any", clicking a note plays it; clicking inside a triangle adds a chord to the progression
     const stepCount = async () => (await stored(page)).progression?.steps?.length || 0;
     const c = await centre();
-    check(await page.isVisible('#seqList') && await page.isHidden('#seqControls'), `${name}: the empty track is shown without its controls`);
+    check(await page.isVisible('#seqList') && await page.isDisabled('#seqDelete') && await page.isDisabled('#seqRepeat'), `${name}: the empty track shows its controls disabled`);
+    check(await page.isHidden('#seqPreview'), `${name}: playback lives in its own menu`);
     await page.mouse.click(c.x, c.y);
     await page.waitForTimeout(300);
     check(await stepCount() === 0, `${name}: clicking a note does not place a chord`);
@@ -387,7 +388,7 @@ try {
     await steps.first().click();
     await page.click('#seqRepeat');
     check(await steps.count() === 3, name + ' repeats a chord with Repeat');
-    check(await page.isVisible('#seqControls'), name + ' shows the track controls once there are steps');
+    check(await page.isEnabled('#seqDelete'), name + ' enables the track controls once there are steps');
     await page.selectOption('#seqBass', '2');
     await page.selectOption('#seqBeats', '3');
     await page.click('#seqRight');
@@ -397,19 +398,22 @@ try {
     check(studioURL.origin + studioURL.pathname === 'https://nickvuci.github.io/XenStudio/' && studioURL.searchParams.get('from') === 'tonnetz-v2', name + ' targets standalone XenStudio for Tonnetz import');
     const data = JSON.parse(decodeURIComponent(studioURL.hash.slice(9)));
     check(JSON.stringify(data[5]) === '[[4,0,0,13,7],[3,2,0,13,7],[4,0,0,13,6]]', name + ' exact link after reordering');
+    await open('playPop');
     await page.click('#seqPreview');
     await page.waitForFunction(() => document.querySelector('#seqList button')?.getAttribute('aria-pressed') === 'true');
+    check(await page.evaluate(() => document.getElementById('playBtn').classList.contains('is-playing')), name + ' lights the Playback button while playing');
     await page.click('#seqPreview');
+    await close();
     await page.click('#seqDelete');
     check(await steps.count() === 2, name + ' removes a progression step');
     await page.click('#undoBtn');
     check(await steps.count() === 3, name + ' restores a progression step');
     await page.reload();
-    await page.waitForSelector('#seqOpen[href]');
+    await page.waitForSelector('#seqOpen[href]', { state: 'attached' });
     check(await page.getAttribute('#seqOpen', 'href') === href, name + ' progression survives reload');
     if (shots) await page.screenshot({ path: shots + '/' + name + '-progression.png' });
     await page.goto(base + '?demo=22edo');
-    await page.waitForSelector('#seqOpen[href]');
+    await page.waitForSelector('#seqOpen[href]', { state: 'attached' });
     check(await steps.count() === 5, name + ' opens the 22edo example');
     await viewExport('dark-progression');
     if (shots) await page.screenshot({ path: shots + '/' + name + '-view-export.png' });
@@ -436,7 +440,7 @@ try {
     await page.click('#makeBass');
     await page.click('[data-move="1"]');
     await page.click('#commitDraft');
-    await page.waitForSelector('#seqOpen[href]');
+    await page.waitForSelector('#seqOpen[href]', { state: 'attached' });
     check(await steps.count() === 1 && await page.inputValue('#seqBass') === '3', name + ' builds a tetrad with a new bass');
     const built = await page.getAttribute('#seqOpen', 'href');
     await page.click('[data-depth="solo"]');
@@ -487,9 +491,10 @@ try {
     await page.click('#closeIdeas');
     check(await steps.count() === 1, name + ' starts with an auditioned shape');
     await page.selectOption('#seqBeats', '1');
+    await page.click('#seqRepeat');
+    await open('playPop');
     await page.fill('#seqTempo', '300');
     await page.locator('#seqTempo').blur();
-    await page.click('#seqRepeat');
     await page.click('#seqLoop');
     await page.click('#seqPreview');
     await page.waitForTimeout(700);

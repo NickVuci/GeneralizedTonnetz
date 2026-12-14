@@ -23,6 +23,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     cancel?.();
     cancel = null;
     preview.textContent = playLabel;
+    $('playBtn').classList.remove('is-playing');
   }
   function audition() {
     const audio = store.get().audio;
@@ -356,7 +357,8 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     cancelAction();
     const rows = voices.map((v, i) => ({ frequencies: v.frequencies, ticks: seq().steps[i].ticks }));
     cancel = previewSequence(rows, seq().bpm, store.get().audio.timbre, select, stop, () => loop);
-    if (cancel) preview.textContent = 'Stop';
+    // The Playback menu button stays lit while the progression plays, so it can be found to stop it.
+    if (cancel) { preview.textContent = 'Stop'; $('playBtn').classList.add('is-playing'); }
     else toast('Audio unavailable');
   };
   open.onclick = stop;

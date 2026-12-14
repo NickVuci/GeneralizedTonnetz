@@ -44,6 +44,7 @@
     <div class="spacer"></div>
 
     <div class="group menus">
+      <button type="button" class="btn menu-btn" data-pop="playPop" id="playBtn" aria-haspopup="dialog" aria-label="Playback" title="Playback"><svg class="play-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg><span class="label">Playback</span></button>
       <button type="button" class="btn menu-btn" data-pop="scalePop" id="scaleBtn" aria-haspopup="dialog">Scale<span class="dot" id="scaleDot" hidden></span></button>
       <button type="button" class="btn menu-btn" data-pop="viewPop" aria-haspopup="dialog">View</button>
       <button type="button" class="btn menu-btn" data-pop="exportPop" aria-haspopup="dialog">Export</button>
@@ -136,15 +137,24 @@
         <button class="btn icon" id="seqRight" aria-label="Move later" title="Move later">→</button>
         <button class="btn icon" id="seqDelete" aria-label="Remove step" title="Remove step"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
       </div>
-      <div class="seqGroup" id="seqTransport">
-        <button class="btn" id="seqPreview">Play</button>
-        <button class="btn" id="seqLoop" aria-pressed="false" title="Loop the entire progression">Loop</button>
-        <label>BPM <input class="field mono" id="seqTempo" type="number" inputmode="numeric" min="30" max="300" step="1" required></label>
-        <span id="seqLength" title="Total beats"></span>
-        <a class="btn primary" id="seqOpen" target="_blank" rel="noopener" title="Open Bass and Chords in XenStudio, then press Play">XenStudio <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
-      </div>
     </div>
-    <div id="seqMessage" role="status" hidden></div>
+  </section>
+
+  <!-- Playback -->
+  <section class="pop" id="playPop" role="dialog" aria-label="Playback" hidden>
+    <div class="rows">
+      <div class="btn-row" id="seqTransport">
+        <button class="btn primary" id="seqPreview">Play</button>
+        <button class="btn" id="seqLoop" aria-pressed="false" title="Loop the entire progression">Loop</button>
+      </div>
+      <label class="row"><span>Tempo</span><span class="inline"><input class="field mono num" id="seqTempo" type="number" inputmode="numeric" min="30" max="300" step="1" required><span class="unit">BPM</span></span></label>
+      <div class="row"><span>Length</span><span class="mono" id="seqLength" title="Total beats"></span></div>
+    </div>
+    <h3>XenStudio</h3>
+    <div class="rows">
+      <a class="btn" id="seqOpen" target="_blank" rel="noopener" title="Open Bass and Chords in XenStudio, then press Play">Open in XenStudio <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+      <div id="seqMessage" role="status" hidden></div>
+    </div>
   </section>
 
   <!-- Tuning -->

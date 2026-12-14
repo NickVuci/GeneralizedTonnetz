@@ -363,17 +363,24 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 #seqList .chip:hover { background: color-mix(in srgb, var(--step) 40%, var(--surface-raised)); }
 #seqList .chip.is-dragging { opacity: .95; z-index: 1; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); position: relative; }
 #seqList.is-sorting .chip:not(.is-dragging) { transition: transform .12s; }
-/* An empty track keeps its height, so the first tap never moves the lattice. */
-#progression.is-empty #seqControls, #progression.is-empty #seqActions > :not(#seqIdeas) { visibility: hidden; }
+/* An empty track shows its controls disabled, so the first tap never moves the lattice. */
 #seqList .chip[aria-pressed=true] { background: color-mix(in srgb, var(--step) 45%, var(--surface-raised)); box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--blue); }
 #seqControls { justify-content: space-between; gap: 8px; margin-top: 7px; }
 .seqGroup { font: 500 12px var(--font-sans); }
 .seqGroup .field { font-size: 14px; width: 70px; padding-left: 6px; }
 #seqBass { width: 100px; }
-#seqTempo { width: 64px; }
-#seqOpen { text-decoration: none; }
+/* Playback menu */
+#seqTempo { width: 72px; }
+#seqTransport .btn { flex: 1; justify-content: center; }
+#seqOpen { text-decoration: none; justify-content: center; }
 #seqOpen[aria-disabled=true] { opacity: .5; cursor: default; }
-#seqMessage { text-align: center; font-size: 12px; margin-top: 5px; color: var(--alert); }
+#seqMessage { font-size: 12px; color: var(--alert); }
+.menu-btn .play-ico { width: 12px; height: 12px; fill: currentColor; margin-right: 5px; flex: none; }
+#playBtn.is-playing { color: var(--on-blue); background: var(--blue); border-color: var(--blue); }
+@media (max-width: 760px) {
+  #playBtn .label { display: none; }
+  #playBtn .play-ico { margin-right: 0; }
+}
 @media(max-width: 790px) {
   #seqControls { flex-direction: column; }
   .seqGroup { width: 100%; justify-content: space-between; max-width: 480px; gap: 4px; }
@@ -381,7 +388,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   .seqGroup .btn:not(.icon) { padding: 0 8px; }
   .seqGroup .field { width: 60px; padding-right: 18px; background-position: right 4px center; }
   #seqBass { width: 76px; }
-  #seqTempo { padding: 0 4px; width: 48px; font-size: 16px; }
   .chip { padding: 0 8px; }
   #dock .chip[data-tool] svg { display: none; }
   #dock .edit svg { display: block; }
@@ -402,7 +408,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 }
 .axis-name.rise { transform: rotate(-45deg); }
 .axis-name.fall { transform: rotate(45deg); }
-#seqPreview { min-width: 76px; justify-content: center; }
 @media(max-width: 400px) {
   .axis { padding-inline: 4px; }
   .axis-name { margin-right: 3px; }
@@ -414,7 +419,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 @media(max-width: 365px) {
   #tuningName { max-width: 58px; }
   .menus .btn.menu-btn { padding: 0 5px; font-size: 11px; }
-  #seqPreview { min-width: 58px; }
 }
 
 @media(max-width: 420px) {
@@ -523,9 +527,8 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 #seqActions #seqIdeas { background:var(--blue-soft); color:var(--blue); border-color:var(--blue); font-weight:600; }
 #seqClear, #seqCancel, #addIdea { margin-left:auto; }
 #seqPrompt, #ideaBar { font-size:13px; color:var(--blue); }
-#seqLength { white-space:nowrap; color:var(--ink-muted); font:500 12px var(--font-mono); }
+#seqLength { white-space:nowrap; color:var(--ink-muted); }
 #seqLoop[aria-pressed=true] { color:var(--on-blue); background:var(--blue); border-color:var(--blue); }
-#seqTransport { margin-left:auto; }
 #ideaList { overflow-x:auto; padding:0 2px; min-height:34px; font-size:13px; }
 #ideaList .chip { max-width:min(68vw,320px); display:grid; text-align:left; height:34px; padding:1px 8px; gap:1px;
   border-color:var(--hairline); border-left:4px solid var(--step); }
@@ -539,7 +542,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 #ideaList strong { font-size:13px; }
 @media(max-width:940px) and (min-height:501px) {
   #seqControls { flex-direction:column; }
-  #seqActions, #seqTransport, #seqEdit { margin-inline:auto; width:100%; max-width:540px; justify-content:space-between; gap:4px; }
+  #seqActions, #seqEdit { margin-inline:auto; width:100%; max-width:540px; justify-content:space-between; gap:4px; }
   #seqClear { margin-left:0; }
   #ideaPanel { max-width:540px; }
   #ideaList { margin-top:8px; }
@@ -548,18 +551,13 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #progression { padding:6px 8px max(6px,env(safe-area-inset-bottom)); }
   #seqControls { margin-top:5px; gap:5px; }
   #seqActions, #seqPrompt { margin-top:4px; }
-  #seqActions .btn, #seqTransport .btn { font-size:12px; padding-inline:8px; }
-  #seqTempo { padding-inline:3px; width:49px; appearance:textfield; }
-  #seqTempo::-webkit-inner-spin-button { appearance:none; }
-  #seqPreview { min-width:56px; }
+  #seqActions .btn { font-size:12px; padding-inline:8px; }
   #seqPrompt { font-size:12px; }
   #ideaPanel { margin-top:4px; }
   #ideaList { margin-top:5px; }
 }
 @media(max-width:365px) {
-  #seqTransport .btn, #seqActions .btn { padding-inline:5px; font-size:11px; }
-  #seqLength { font-size:10px; }
-  #seqTempo { width:43px; }
+  #seqActions .btn { padding-inline:5px; font-size:11px; }
 }
 @media(max-height:500px) and (orientation:landscape) {
   #progression { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:6px; }
@@ -575,9 +573,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   #seqEdit .field { width:53px; padding-right:17px; background-position:right 4px center; }
   #seqEdit #seqBass { width:65px; }
   #seqEdit .btn.icon { width:30px; }
-  #seqTempo { width:48px; padding-inline:3px; }
-  #seqPreview { min-width:54px; }
-  #seqActions .btn,#seqTransport .btn { padding-inline:6px; font-size:12px; }
+  #seqActions .btn { padding-inline:6px; font-size:12px; }
   #seqList:has(>span) { padding:0 3px; font-size:11px; }
 }
 @media(min-width:941px) and (min-height:501px) {

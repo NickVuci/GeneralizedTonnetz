@@ -21,8 +21,8 @@ Every chord you put on the lattice is a step of the progression. The track under
 2. Drag a step along the track to reorder it. On touch, hold the step for a moment, then drag. With **Play** chosen in the dock, tap a chord on the lattice to select its step.
 3. Select a step and open **Ideas**. Tap a suggestion to hear the transition. **Add after** inserts it and offers the next set of ideas. Close with × to keep the progression unchanged.
 4. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches. The arrows also move a step.
-5. Set **Bass** and **Beats** per step. A step's width on the track follows its beats. The blue outline shows the chord and the gold ring marks the bass. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
-6. Open **XenStudio** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
+5. Set **Bass** and **Beats** per step. A step's width on the track follows its beats. The blue outline shows the chord and the gold ring marks the bass. Open **Playback** in the top bar (▶ on a phone): **Play** starts from the beginning, **Loop** repeats the entire phrase, and **Tempo** sets the BPM. The button stays lit while the progression plays.
+6. In **Playback**, choose **Open in XenStudio** and press **Play** there. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
 
 Ideas use your current tuning and chord shapes, including custom shapes. They share a lattice vertex with the selected chord and favour chords within your scale, then common pitch classes. Hidden scale notes are excluded. The audition uses one beat per chord so you can compare changes quickly. Added ideas inherit the selected step's duration.
 
