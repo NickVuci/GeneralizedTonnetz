@@ -129,8 +129,11 @@ function projector3D(g, view) {
   const focus = view.focus || [0, 0, 0];
   // Turn about the focus note (or an animated centre while flying to a new focus).
   const centre = view.centre || layoutOf(g.basis, focus[0], focus[1], focus[2]);
-  // Camera distance in layout units: far enough for a gentle perspective.
+  // Camera distance in layout units: far enough for a gentle perspective at the default zoom.
   const D = 4 * R + 8;
+  // Zooming moves the camera rather than scaling the picture, so zooming in flies into the
+  // lattice: notes ahead grow and pass you. The focused note always shows at `spacing` px per step.
+  const dist = D * 84 / s;
 
   const toLayout = (i, j, k = 0) => layoutOf(g.basis, i, j, k);
   function camera(p) {
@@ -143,7 +146,9 @@ function projector3D(g, view) {
   }
   function project(c) {
     const q = camera(layoutOf(g.basis, c[0], c[1], c[2] || 0));
-    const f = D / (D + q.depth);
+    // A note at (or behind) the camera gets scale 0, and is left out.
+    const near = dist + q.depth;
+    const f = near > dist * 0.08 ? dist / near : 0;
     return {
       x: hw + (q.x * f + (view.panX || 0)) * s,
       y: hh - (q.up * f + (view.panY || 0)) * s,

@@ -5,6 +5,7 @@ export function pickNodes(scene, x, y, radius, minimum = 8) {
   const hits = [];
   for (const node of scene.nodes) {
     if (focus && Math.abs(node.layer) >= 2) continue;
+    if (node.scale > 3.4) continue; // faded away as the camera passes it
     if (scene.scale.keys && scene.display === 'hide' && !node.inScale && !node.isUnison) continue;
     if (scene.commas?.enabled && scene.commas.hideOthers && !node.isComma && !node.isUnison) continue;
     const off = focus && node.layer !== 0;

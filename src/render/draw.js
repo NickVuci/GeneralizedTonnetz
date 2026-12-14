@@ -29,6 +29,7 @@ export function drawScene(p, scene, palette, opts = {}) {
 
   const hidden = n => {
     if (focusMode && Math.abs(n.layer) >= 2) return true;
+    if (near(n.scale) <= 0.02) return true;
     if (scale.keys && display === 'hide' && !n.inScale && !n.isUnison) return true;
     if (commas?.enabled && commas.hideOthers && !n.isComma && !n.isUnison) return true;
     return false;
@@ -47,7 +48,12 @@ export function drawScene(p, scene, palette, opts = {}) {
   const fog = is3d && !focusMode ? d => 1 - 0.65 * depthT(d) : () => 1;
   // In 3D, notes beyond the nearest part of the view become dots, so the eye goes to the
   // notes close to the viewer: the nearest quarter with every plane shown, 70% of the focused plane.
-  const far = n => is3d && depthT(n.depth) > (focusMode ? 0.7 : 0.25);
+  // Measured from the camera, so moving or zooming changes which notes these are: a note
+  // nearer than the focused note (scale > 1) is a circle, one further back becomes a dot.
+  // With every plane shown, only clearly nearer notes stay circles.
+  const far = n => is3d && (n.scale || 1) < (focusMode ? 0.92 : 1.12);
+  // Notes the camera is passing (much nearer than the focus) fade out and then vanish.
+  const near = sc => (!is3d || !(sc > 2) ? 1 : Math.max(0, 1 - (sc - 2) / 1.5));
 
   // A note whose label cannot be read at this zoom (long JI ratios far from 1/1)
   // is drawn as a small dot, not a big empty circle. Highlighted notes stay circles.
@@ -83,7 +89,7 @@ export function drawScene(p, scene, palette, opts = {}) {
     p.line(e.x1 + ux * ra, e.y1 + uy * ra, e.x2 - ux * rb, e.y2 - uy * rb, {
       stroke: palette.axis[e.axis] || palette.hairline,
       width: edgeWidth * (is3d ? (e.a.scale + e.b.scale) / 2 : 1) * (lw < 1 ? 0.7 : 1),
-      alpha: (dim ? 0.25 : 0.85) * fog(e.depth) * lw,
+      alpha: (dim ? 0.25 : 0.85) * fog(e.depth) * lw * Math.min(near(e.a.scale), near(e.b.scale)),
     });
   };
 
@@ -108,7 +114,7 @@ export function drawScene(p, scene, palette, opts = {}) {
     const cy = pts.reduce((s, q) => s + q.y, 0) / pts.length;
     const k = c.echo ? 0.86 : 0.92;
     const inset = pts.map(q => ({ x: cx + (q.x - cx) * k, y: cy + (q.y - cy) * k }));
-    const f = is3d ? fog(c.depth) * Math.max(0.25, Math.max(...c.coords.map(q => layerWeight((q[2] || 0) - focusK)))) : 1;
+    const f = is3d ? near(c.scale) * fog(c.depth) * Math.max(0.25, Math.max(...c.coords.map(q => layerWeight((q[2] || 0) - focusK)))) : 1;
     const w = Math.max(c.echo ? 1.25 : 2, spacing / (c.echo ? 34 : 22)) * (c.scale || 1);
     if (inset.length >= 3) {
       p.polygon(inset, { fill: c.color, fillAlpha: look.fill * f, stroke: c.color, width: w, alpha: look.edge * f });
@@ -174,7 +180,7 @@ export function drawScene(p, scene, palette, opts = {}) {
     if (isSounding) { fill = palette.blue; stroke = palette.blue; text = palette.onBlue; dash = null; }
     // In 3D, fog fades the outline and label but the fill stays opaque so near notes hide far ones.
     const f = is3d ? fog(n.depth) : 1;
-    const alpha = isSounding ? 1 : (dim ? 0.3 : 1) * (is3d ? 0.45 + 0.55 * f : 1) * (isSounding || n.id === selectedId ? 1 : lw);
+    const alpha = near(n.scale) * (isSounding ? 1 : (dim ? 0.3 : 1) * (is3d ? 0.45 + 0.55 * f : 1) * (isSounding || n.id === selectedId ? 1 : lw));
     // A faded note still gets a solid disk in the background colour, so nothing shows through it.
     if (alpha < 1) p.circle(n.x, n.y, r, { fill: palette.canvas });
     if (isDot(n)) {
