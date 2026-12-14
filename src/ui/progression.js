@@ -242,6 +242,15 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   function append(type, coords) {
     commitStep({ name: type.name, color: type.color, typeId: type.id, coords, bass: 0, ticks: 4 }, false);
   }
+  // Remove steps by index (a chord tapped off the lattice); the selection stays put where it can.
+  function removeSteps(indices) {
+    const gone = new Set(indices);
+    if (!gone.size) return;
+    cancelAction();
+    const before = [...gone].filter(i => i < selected).length;
+    selected = gone.has(selected) ? Math.max(0, selected - before - 1) : selected - before;
+    change(p => { p.steps = p.steps.filter((_, i) => !gone.has(i)); });
+  }
   function moveStep(from, to) {
     if (from === to) return;
     selected = to;
@@ -351,7 +360,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   open.onclick = stop;
   window.addEventListener('pagehide', stop);
   return {
-    append, commitStep, render, stop, current, selectStep, cancelAction, action: () => mode,
+    append, commitStep, removeSteps, render, stop, current, selectStep, cancelAction, action: () => mode,
     // The step drawn at full strength on the lattice; while an idea is tried, none (-1).
     selectedIndex: () => (showingIdea && idea ? -1 : stepAtCursor() ? selected : null),
   };

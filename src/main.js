@@ -260,11 +260,22 @@ function clickTarget(px, py) {
     if (n) hit = { typeId: ids[0], root: n.c };
   }
   if (hit) {
+    // A tap toggles: a chord already in the progression is removed, otherwise it is added.
+    // While Insert or Replace waits for a chord, a tap always places one.
     const type = s.chords.types.find(t => t.id === hit.typeId);
-    return { kind: 'place', type, root: hit.root, removes: false };
+    const coords = scene.resolvedChords.get(type.id).offsets.map(o => addOffset(hit.root, o));
+    const steps = progression.action() ? [] : stepsWith(s.progression.steps, coords);
+    return { kind: 'place', type, root: hit.root, coords, steps, removes: steps.length > 0 };
   }
   const n = view.nodeAt(px, py, 2.2);
   return n ? { kind: 'note', node: n } : null;
+}
+
+// Indices of the steps that hold exactly these notes, in any order.
+function stepsWith(steps, coords) {
+  const key = list => list.map(coordId).sort().join(';');
+  const want = key(coords);
+  return steps.flatMap((step, i) => (key(step.coords) === want ? [i] : []));
 }
 
 // Tapping a chord that returns (steps 1 and 3) cycles through its steps.
@@ -290,8 +301,14 @@ function handleCanvasClick(px, py) {
   } else if (t.kind === 'scale') {
     toggleScaleNote(t.node);
   } else if (t.kind === 'place') {
-    progression.append(t.type, view.getScene().resolvedChords.get(t.type.id).offsets.map(o => addOffset(t.root, o)));
-    return;
+    if (t.removes) {
+      progression.removeSteps(t.steps);
+      const which = t.steps.map(i => i + 1).join(', ');
+      undoToast(`Removed ${t.type.name} · step${t.steps.length === 1 ? '' : 's'} ${which}`);
+    } else {
+      progression.append(t.type, t.coords);
+      return;
+    }
   }
   updateGhost();
   updateReadout();
@@ -387,7 +404,7 @@ function updateReadout() {
   const n = (ui.hover && scene.nodeIndex.get(ui.hover.id)) || (!ui.ghost && ui.selected && scene.nodeIndex.get(ui.selected)) || null;
   if (!n && ui.ghost?.type) {
     const labels = ui.ghost.coords.map(c => b.tuning.label(b.tuning.pitchAt(c, b.gens), b.tuning.defaultLabel));
-    el.textContent = `${ui.ghost.type.name} · ${labels.join(' ')}`;
+    el.textContent = `${ui.ghost.type.name} · ${labels.join(' ')}${ui.ghost.removes ? ' · tap to remove' : ''}`;
     el.hidden = false;
     return;
   }
@@ -716,7 +733,7 @@ function renderDock() {
   let html = chip('play', `${PLAY_ICON}Play`, ui.tool === 'play', '', 'Hear notes, and tap a chord to select its step · 0');
   html += chip('scale', `${SCALE_ICON}Scale`, ui.tool === 'scale', '', 'Click notes to add or remove them from the scale · 1');
   html += '<span class="sep"></span>';
-  html += chip('any', `${ANY_ICON}Any`, ui.tool === 'chord' && (s.chords.active === 'any' || !types.some(t => t.id === s.chords.active)), '', 'Add the shape you tap inside to the progression · 2');
+  html += chip('any', `${ANY_ICON}Any`, ui.tool === 'chord' && (s.chords.active === 'any' || !types.some(t => t.id === s.chords.active)), '', 'Tap a shape to add it to the progression, tap it again to remove it · 2');
   for (const t of types) {
     const err = scene?.resolvedChords.get(t.id)?.error;
     const c = counts.get(t.id) || 0;

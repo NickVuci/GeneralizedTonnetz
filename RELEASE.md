@@ -6,7 +6,7 @@
 
 - The separate overlay and **Progression** modes are now one. Every chord tapped onto the lattice becomes the next step, and every step stays drawn on the lattice with its number. The selected step is drawn at full strength and the others are faded.
 - The progression track is always shown below the lattice. Drag a step to reorder it (on touch, hold it first). A step's width follows its beats.
-- With **Play**, tapping a chord selects its step. Tapping a chord with a chord tool adds it again, so I–IV–I takes three taps.
+- A tap toggles: tapping a chord that is already in the progression removes it (Undo brings it back). To repeat a chord later, such as I–IV–I, use **Repeat** or **Insert**. With **Play**, tapping a chord selects its step.
 - **Repeat everywhere** draws a chord's steps faintly at every equivalent position. **Fill scale** adds the chord on each scale degree where it fits, in pitch order.
 - Chords placed in earlier versions, old share links and imported EDO Lattice presets open as steps, in the order they were placed. A repeated chord becomes one step per pitch class. `?mode=progression` links still open.
 

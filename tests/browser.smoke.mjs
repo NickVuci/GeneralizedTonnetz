@@ -136,13 +136,20 @@ try {
     await page.waitForTimeout(300);
     check(await stepCount() === 1, `${name}: redo brings it back`);
 
-    // Every chord stays on the lattice: a returning chord is a new step, and a third one follows
-    await page.mouse.click(c.x + 36, c.y + 21);
+    // A tap toggles: tapping a chord that is already placed removes it, and Undo brings it back
     await page.mouse.click(c.x + 72 * 0.5, c.y - 72 * 0.29);
     await page.waitForTimeout(300);
+    check(await stepCount() === 0, `${name}: tapping a placed chord removes it`);
+    await page.click('#toast button');
+    await page.waitForTimeout(300);
+    check(await stepCount() === 1, `${name}: the toast's Undo puts it back`);
+    // Every chord stays on the lattice as a step: add a Down and another Up
+    await page.mouse.click(c.x + 36, c.y + 21);
+    await page.mouse.click(c.x - 36, c.y - 21);
+    await page.waitForTimeout(300);
     const placed = (await stored(page)).progression.steps;
-    check(placed.length === 3 && placed[1].typeId === 'down' && JSON.stringify(placed[0].coords) === JSON.stringify(placed[2].coords),
-      `${name}: tapping an existing chord adds it again (I–IV–I)`);
+    check(placed.length === 3 && placed.map(p => p.typeId).join() === 'up,down,up' && JSON.stringify(placed[0].coords) !== JSON.stringify(placed[2].coords),
+      `${name}: each new chord is the next step`);
     // With Play, tapping a chord on the lattice selects its step
     await page.click('[data-tool="play"]');
     await page.mouse.click(c.x + 36, c.y + 21);
@@ -361,6 +368,7 @@ try {
     check(await page.isVisible('#lattice'), `${name}: and the app still opens`);
 
     // Compose using actual touch events on phone. The lattice must stay put after the first tap.
+    // Two chords, then Repeat on the first: a chord can return without a second tap on the lattice.
     // (Earlier links left chords in storage; start this progression from an empty track.)
     await page.evaluate(() => localStorage.clear());
     await page.goto(base + '?domain=edo&edo=22&axes=3/2,5/4,7/4');
@@ -369,17 +377,20 @@ try {
     await page.waitForTimeout(300);
     const point = await centre();
     const initialHeight = (await page.locator("#lattice").boundingBox()).height;
-    for (const dir of [-1, 1, -1]) {
+    for (const dir of [-1, 1]) {
       const x = point.x + 36, y = point.y + dir * 21;
       if (opts.hasTouch) await page.touchscreen.tap(x, y);
       else await page.mouse.click(x, y);
     }
     const steps = page.locator('#seqList button');
     check((await page.locator("#lattice").boundingBox()).height === initialHeight, name + " keeps the lattice still while composing");
-    check(await steps.count() === 3, name + ' repeats a chord without removing it');
+    await steps.first().click();
+    await page.click('#seqRepeat');
+    check(await steps.count() === 3, name + ' repeats a chord with Repeat');
     check(await page.isVisible('#seqControls'), name + ' shows the track controls once there are steps');
     await page.selectOption('#seqBass', '2');
     await page.selectOption('#seqBeats', '3');
+    await page.click('#seqRight');
     await page.click('#seqLeft');
     const href = await page.getAttribute('#seqOpen', 'href');
     const studioURL = new URL(href);

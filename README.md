@@ -17,7 +17,7 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 
 Every chord you put on the lattice is a step of the progression. The track under the lattice lists the steps in order, and the lattice draws every step with its number. The selected step is drawn at full strength and the others are faded. A chord that comes back (I–IV–I) is drawn once and numbered `1·3`.
 
-1. Tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**. Each chord is added as the next step. Tapping a chord that is already there adds it again. Or open **Ideas** for a starting chord.
+1. Tap inside any triangle, choose a named shape and tap its root, or pick notes with **Build**. Each chord is added as the next step. Tap a chord that is already there to remove it (Undo brings it back). To bring a chord back later in the progression (I–IV–I), select its step and use **Repeat**, or tap it while **Insert** is on. Or open **Ideas** for a starting chord.
 2. Drag a step along the track to reorder it. On touch, hold the step for a moment, then drag. With **Play** chosen in the dock, tap a chord on the lattice to select its step.
 3. Select a step and open **Ideas**. Tap a suggestion to hear the transition. **Add after** inserts it and offers the next set of ideas. Close with × to keep the progression unchanged.
 4. **Repeat** copies the selected step, including its bass and duration. **Insert** puts the next shape after it. **Replace** keeps the step's duration. Tap **Notes** to adjust individual pitches. The arrows also move a step.
@@ -62,7 +62,7 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
 - **One chord model.** The Up and Down triangles from the original Tonnetz, the
   otonal and utonal tetrads in 3D (root, →, ↗, ↑ and their mirror image), plus any
   chord you type as steps (`0 4 7`), an otonal ratio (`4:5:6`) or ratios
-  (`1/1 6/5 3/2`). Click inside a chord's shape to add it to the progression.
+  (`1/1 6/5 3/2`). Click inside a chord's shape to add it to the progression, and again to remove it.
   *Repeat everywhere* also draws that chord's steps faintly at every position
   with the same pitches. Editing a chord's name or colour updates its steps;
   steps keep their notes when its pitches change.
@@ -92,9 +92,9 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   - *Play*: hear notes, or click inside a chord to select its step and hear it.
   - *Scale*: click notes to add or remove them from the scale (starting from the
     current MOS or odd-limit set if one is shown).
-  - *Any*: click inside a shape to add it as a step, click a note to hear it.
+  - *Any*: click inside a shape to add it as a step, or click it again to remove it; click a note to hear it.
   - *a chord*: add that chord; `⋯` (or right-click) edits it, `+` adds one.
-  Hovering shows a dashed preview of the chord a click would add.
+  Hovering shows a dashed preview of the chord a click would add or remove.
   Undo removes a step added by mistake, and the track's bin deletes the selected step.
 - **Saved setups.** Name the current lattice (tuning, chords, scale, view) in the
   tuning menu and reopen it later in one click; they stay in this browser.
