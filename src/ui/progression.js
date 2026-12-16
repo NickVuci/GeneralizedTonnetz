@@ -8,37 +8,55 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   const seq = () => store.get().progression;
   const list = $('seqList');
   const tempo = $('seqTempo'), open = $('seqOpen'), preview = $('seqPreview');
-  let selected = seq().steps.length - 1, voices = [], cancel = null;
+  let selected = -1, playing = -1, voices = [], cancel = null;
   let mode = '', loop = false, lastSteps;
   const stepAtCursor = () => seq().steps[selected];
   const full = () => seq().steps.length >= MAX_STEPS;
   const loopButton = $('seqLoop');
   const playLabel = 'Play';
-  const change = fn => store.update(s => fn(s.progression));
+  const change = fn => store.update(s => fn(s.progression), { source: 'progression' });
 
   function stop() {
     cancel?.();
     cancel = null;
     preview.textContent = playLabel;
     $('playBtn').classList.remove('is-playing');
+    if (playing !== -1) {
+      list.children[playing]?.classList.remove('is-playing-step');
+      playing = -1;
+      redraw();
+    }
   }
-  function audition() {
+  function audition(i = selected) {
     const audio = store.get().audio;
-    if (preview.disabled || !stepAtCursor()) return;
+    if (preview.disabled || !voices[i]) return;
     stopAll();
-    playFrequencies(voices[selected].frequencies, { timbre: audio.timbre });
+    playFrequencies(voices[i].frequencies, { timbre: audio.timbre });
   }
   function select(i) {
     list.children[selected]?.setAttribute('aria-pressed', 'false');
-    selected = i;
+    selected = seq().steps[i] ? i : -1;
+    const item = list.children[selected];
+    if (item) {
+      item.setAttribute('aria-pressed', 'true');
+      item.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
+    controls();
+  }
+  // The playhead is not an editing selection and must never open the action row.
+  function highlight(i) {
+    list.children[playing]?.classList.remove('is-playing-step');
+    playing = i;
     const item = list.children[i];
-    const step = stepAtCursor();
-    if (!step) return;
-    item.setAttribute('aria-pressed', 'true');
-    item.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-    $('seqLeft').disabled = i === 0;
-    $('seqRight').disabled = i === voices.length - 1;
+    item?.classList.add('is-playing-step');
+    item?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     redraw();
+  }
+  function deselect() {
+    if (selected === -1) return false;
+    cancelAction();
+    select(-1);
+    return true;
   }
   // Bring distant chords back into view only on explicit selection. Rapid
   // tapping on the lattice should never move it under the musician's finger.
@@ -76,6 +94,8 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   function controls() {
     const empty = !stepAtCursor();
     $('stepTools').hidden = empty;
+    $('seqLeft').disabled = empty || selected === 0;
+    $('seqRight').disabled = empty || selected === seq().steps.length - 1;
     $('seqPrompt').hidden = !mode;
     $('seqInsert').disabled = $('seqRepeat').disabled = empty || full();
     $('seqReplace').disabled = empty;
@@ -97,6 +117,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     return true;
   }
   function arm(action) {
+    if (!stepAtCursor()) return;
     cancelAction();
     activate();
     mode = action;
@@ -115,10 +136,14 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     $('seqMessage').textContent = text;
     $('seqMessage').hidden = !text;
   }
-  function render() {
+  function render(meta = {}) {
     stop();
     const { steps, bpm } = seq();
-    if (mode && JSON.stringify(lastSteps) !== JSON.stringify(steps)) cancelAction();
+    const changed = JSON.stringify(lastSteps) !== JSON.stringify(steps);
+    if (mode && changed) cancelAction();
+    // Imported/undone/external edits must not leave a stale index targeting
+    // a different chord. Edits made here explicitly maintain their selection.
+    if (meta.replaced || (meta.source !== 'progression' && changed)) selected = -1;
     lastSteps = steps;
     $('seqLength').textContent = steps.reduce((sum, step) => sum + step.ticks, 0) / 2 + ' ♩';
     const state = store.get(), bundle = getBundle();
@@ -126,7 +151,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     const empty = !steps.length;
     $('progression').hidden = empty;
     list.replaceChildren();
-    if (empty) selected = -1;
+    if (!steps[selected]) selected = -1;
     steps.forEach((s, i) => {
       const button = document.createElement('button');
       button.className = 'chip';
@@ -140,7 +165,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
       button.title = `${i + 1} · ${s.name} · ${labels.join(' ')}`;
       button.setAttribute('aria-label', `Step ${button.title}`);
       button.setAttribute('aria-pressed', 'false');
-      button.onclick = () => selectStep(i);
+      button.onclick = () => selectStep(i, { toggle: true });
       list.append(button);
     });
     const invalidAxis = bundle.axes.some((a, k) => a.error && steps.some(s => s.coords.some(c => c[k])));
@@ -150,7 +175,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     open.removeAttribute('href');
     message('');
     if (!empty) {
-      select(Math.max(0, Math.min(steps.length - 1, selected)));
+      select(selected);
       try {
         if (invalidAxis) throw Error('Fix the highlighted axis to play this progression.');
         open.href = xenStudioLink(state, bundle, voices);
@@ -164,14 +189,18 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   function commitStep(step, editing, action = mode) {
     if (!step || !step.coords.length || step.coords.length > MAX_VOICES) return toast('Choose a chord with up to 16 notes.');
     if (!step.coords.every(validCoord)) return toast('Choose a chord closer to the origin.');
+    if (editing && !stepAtCursor()) return toast('Select a chord to edit.');
     const replace = editing || (action === 'replace' && !!stepAtCursor());
+    const insert = action === 'insert' && !!stepAtCursor();
     if (!replace && full()) return toast('128 chords reached. Remove a step to add another.');
     if (replace) step.ticks = stepAtCursor().ticks;
+    const index = replace ? selected : insert ? selected + 1 : seq().steps.length;
     activate();
     cancelAction();
-    if (!replace) selected = action === 'insert' ? selected + 1 : seq().steps.length;
-    change(p => { p.steps.splice(selected, replace ? 1 : 0, step); });
-    audition();
+    // Ordinary placement adds and auditions the chord without selecting it.
+    selected = replace || insert ? index : -1;
+    change(p => { p.steps.splice(index, replace ? 1 : 0, step); });
+    audition(index);
   }
   function append(type, coords) {
     commitStep({ name: type.name, color: type.color, typeId: type.id, coords, bass: 0, ticks: 4 }, false);
@@ -182,7 +211,7 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     if (!gone.size) return;
     cancelAction();
     const before = [...gone].filter(i => i < selected).length;
-    selected = gone.has(selected) ? Math.max(0, selected - before - 1) : selected - before;
+    selected = gone.has(selected) ? -1 : selected - before;
     change(p => { p.steps = p.steps.filter((_, i) => !gone.has(i)); });
   }
   function moveStep(from, to) {
@@ -192,8 +221,9 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     change(p => p.steps.splice(to, 0, ...p.steps.splice(from, 1)));
   }
   // Select a step from the track or the lattice: show it, then hear it.
-  function selectStep(i) {
+  function selectStep(i, { toggle = false } = {}) {
     if (!seq().steps[i]) return;
+    if (toggle && selected === i) { deselect(); return; }
     cancelAction();
     select(i);
     locate(stepAtCursor());
@@ -276,10 +306,13 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   $('seqDelete').onclick = () => {
     if (!stepAtCursor()) return;
     cancelAction();
-    change(p => p.steps.splice(selected, 1));
+    const index = selected;
+    selected = -1;
+    change(p => p.steps.splice(index, 1));
     undoToast('Chord deleted');
   };
   $('seqClear').onclick = () => {
+    deselect();
     change(p => { p.steps = []; });
     undoToast('Progression cleared');
   };
@@ -290,8 +323,9 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   preview.onclick = () => {
     if (cancel) return stop();
     cancelAction();
+    deselect();
     const rows = voices.map((v, i) => ({ frequencies: v.frequencies, ticks: seq().steps[i].ticks }));
-    cancel = previewSequence(rows, seq().bpm, store.get().audio.timbre, select, stop, () => loop);
+    cancel = previewSequence(rows, seq().bpm, store.get().audio.timbre, highlight, stop, () => loop);
     // The Playback menu button stays lit while the progression plays, so it can be found to stop it.
     if (cancel) { preview.textContent = 'Stop'; $('playBtn').classList.add('is-playing'); }
     else toast('Audio unavailable');
@@ -299,7 +333,8 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   open.onclick = stop;
   window.addEventListener('pagehide', stop);
   return {
-    append, commitStep, removeSteps, render, stop, current: stepAtCursor, selectStep, cancelAction, action: () => mode,
+    append, commitStep, removeSteps, render, stop, current: stepAtCursor, selectStep, deselect, cancelAction, action: () => mode,
+    highlighted: () => seq().steps[playing] || stepAtCursor(),
     selectedIndex: () => stepAtCursor() ? selected : null,
   };
 }

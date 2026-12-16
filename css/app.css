@@ -514,11 +514,12 @@ svg .fill { fill: currentColor; fill-opacity: .22; }
   background: var(--surface-raised); border: 1px solid var(--hairline);
   border-radius: 11px; box-shadow: 0 3px 12px rgb(0 0 0 / .12);
 }
-/* The block strip (44px) and its attached controls (51px) form one dock.
-   Reserve space for both without resizing the lattice itself. */
-main:has(#progression:not([hidden])) .dock { bottom: calc(109px + env(safe-area-inset-bottom)); }
-main:has(#progression:not([hidden])) .toast { bottom: calc(173px + env(safe-area-inset-bottom)); }
-#seqList { display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 6px; gap: 7px; }
+/* The action row adds height only while a chord is explicitly selected. */
+main:has(#progression:not([hidden])) .dock { bottom: calc(56px + env(safe-area-inset-bottom)); }
+main:has(#progression:not([hidden])) .toast { bottom: calc(118px + env(safe-area-inset-bottom)); }
+main:has(#progression:not([hidden]) #stepTools:not([hidden])) .dock { bottom: calc(109px + env(safe-area-inset-bottom)); }
+main:has(#progression:not([hidden]) #stepTools:not([hidden])) .toast { bottom: calc(173px + env(safe-area-inset-bottom)); }
+#seqList { display: flex; align-items: center; justify-content: safe center; overflow-x: auto; scrollbar-width: none; padding: 6px; gap: 7px; }
 /* Each step looks like its chord on the lattice: a wash of the chord's colour with a
    solid edge, holding only its notes (bass first, in bold). */
 #seqList .chip { display: block; height: 32px; padding: 0 9px; gap: 0; justify-content: center; text-align: center; max-width: min(60vw, 240px);
@@ -530,11 +531,12 @@ main:has(#progression:not([hidden])) .toast { bottom: calc(173px + env(safe-area
 #seqList .chip.is-dragging { opacity: .95; z-index: 1; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); position: relative; }
 #seqList.is-sorting .chip:not(.is-dragging) { transition: transform .12s; }
 #seqList .chip[aria-pressed=true] { background: color-mix(in srgb, var(--step) 45%, var(--surface-raised)); box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--blue); }
+#seqList .chip.is-playing-step { box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--blue); }
 #seqPrompt { position: absolute; bottom: calc(100% + 65px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 85vw; background: var(--surface-raised); border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; font-size: 12px; }
-/* Selected-chord actions stay directly below the scrollable coloured blocks. */
+/* Selected-chord actions appear directly above the scrollable blocks. */
 #stepTools {
   display: flex; align-items: center; justify-content: center; gap: 2px;
-  border-top: 1px solid var(--hairline); padding: 3px;
+  border-bottom: 1px solid var(--hairline); padding: 3px;
 }
 #stepTools .btn {
   border-color: transparent; height: 44px; min-width: 44px; justify-content: center;
