@@ -5,7 +5,7 @@
 // lattice is a step of the progression, and every step is drawn on the lattice.
 
 import { createBuilder } from './ui/builder.js?v=1.3.4';
-import { createProgression } from './ui/progression.js?v=1.3.4';
+import { createProgression } from './ui/progression.js?v=1.3.5';
 import { createStore } from './ui/store.js?v=1.3.3';
 import { bindTuningDraft } from './ui/tuningDraft.js';
 import { createLatticeView } from './ui/latticeView.js?v=1.3.2';
@@ -892,6 +892,11 @@ const chordFly = createFlyout({
   toggle: $('chordToggle'), menu: $('chordMenu'), side: 'above',
   beforeOpen: closePop,
 });
+const stepMoreFly = createFlyout({
+  toggle: $('stepMore'), menu: $('stepMoreMenu'), side: 'above',
+  // Prevent the playback cursor from changing the target while choosing an action.
+  beforeOpen: () => { closePop(); progression.stop(); },
+});
 
 let dockKey = '';
 function renderDock() {
@@ -1568,6 +1573,10 @@ function syncAll() {
   if (ui.pop === 'exportPop' && ui.output === 'custom') drawExportPreview($('exportPreview'), s, b, view.size());
   renderDock();
   progression.render();
+  if (stepMoreFly.isOpen()) {
+    if (progression.current()) stepMoreFly.place();
+    else stepMoreFly.hide();
+  }
   updateReadout();
 }
 

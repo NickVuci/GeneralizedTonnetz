@@ -636,11 +636,19 @@ try {
     const steps = page.locator('#seqList button');
     check((await page.locator("#lattice").boundingBox()).height === initialHeight, name + " keeps the lattice still while composing");
     await steps.first().click();
-    await open('playPop');
-    await page.click('#seqRepeat');
+    check(await page.isVisible('#stepTools') && await page.isVisible('#editStep')
+      && await page.isDisabled('#seqLeft') && await page.isEnabled('#seqRight'),
+      name + ' chord controls are available immediately and respect the first-step boundary');
+    const trackBox = await page.locator('#seqList').boundingBox();
+    const actionsBox = await page.locator('#stepTools').boundingBox();
+    const dockBox = await page.locator('#dock').boundingBox();
+    check(actionsBox.y >= trackBox.y + trackBox.height - 1
+      && dockBox.y + dockBox.height <= trackBox.y
+      && actionsBox.x >= 0 && actionsBox.x + actionsBox.width <= opts.viewport.width,
+      name + ' attached chord controls remain below the blocks, clear of the dock and within the viewport');
+    await choose('stepMore', '#seqRepeat');
     check(await steps.count() === 3, name + ' repeats a chord with Repeat');
     check(await page.isEnabled('#seqDelete'), name + ' enables the track controls once there are steps');
-    await open('playPop');
     await page.click('#seqRight');
     await page.click('#seqLeft');
     const href = await page.getAttribute('#seqOpen', 'href');
@@ -649,13 +657,16 @@ try {
     const data = JSON.parse(decodeURIComponent(studioURL.hash.slice(9)));
     check(JSON.stringify(data[5]) === '[[4,0,0,13,7],[4,0,0,13,7],[4,0,0,13,6]]', name + ' exact link after reordering');
     await open('playPop');
+    check(await page.locator('#playPop #stepTools').count() === 0
+      && await page.locator('#playPop #seqClear').count() === 1,
+      name + ' Playback contains only progression-wide actions');
     await page.click('#seqPreview');
     await page.waitForFunction(() => document.querySelector('#seqList button')?.getAttribute('aria-pressed') === 'true');
     check(await page.evaluate(() => document.getElementById('playBtn').classList.contains('is-playing')), name + ' lights the Playback button while playing');
     await page.click('#seqPreview');
+    await close();
     await page.click('#seqDelete');
     check(await steps.count() === 2, name + ' removes a progression step');
-    await close();
     await page.click('#undoBtn');
     check(await steps.count() === 3, name + ' restores a progression step');
     await page.reload();
@@ -699,12 +710,10 @@ try {
     await page.waitForTimeout(300);
     check((await stored(page)).view.layers === 'solo' && (await page.getAttribute('#depthToggle', 'aria-label')) === 'Planes: Solo',
       name + ' the planes button switches to Solo and shows it');
-    await open('playPop');
     await page.click('#editStep');
     await page.click('#removeVoice');
     await page.click('#buildClose');
     check(await page.getAttribute('#seqOpen', 'href') === built, name + ' cancelling a draft preserves the chord');
-    await open('playPop');
     await page.click('#editStep');
     await page.click('#removeVoice');
     await page.click('#commitDraft');
@@ -713,23 +722,20 @@ try {
     await page.goto(base + '?demo=22edo');
     await steps.nth(1).click();
     const sequence = async () => JSON.parse(decodeURIComponent(new URL(await page.getAttribute('#seqOpen', 'href')).hash.slice(9)))[5];
-    await open('playPop');
-    await page.click('#seqRepeat');
+    await choose('stepMore', '#seqRepeat');
     const repeated = await sequence();
     check(repeated.length === 6 && String(repeated[1]) === String(repeated[2]), name + ' duplicates step including bass and duration');
     await page.click('#undoBtn');
     check(await steps.count() === 5, name + ' undo removes just the duplicate');
     await steps.first().click();
-    await open('playPop');
-    await page.click('#seqReplace');
+    await choose('stepMore', '#seqReplace');
     await shape('down');
     const middle = await centre();
     const tapMiddle = () => opts.hasTouch ? page.touchscreen.tap(middle.x, middle.y) : page.mouse.click(middle.x, middle.y);
     await tapMiddle();
     const replaced = await sequence();
     check(replaced.length === 5 && String(replaced[0]) === '4,0,0,13,6', name + ' replacement keeps duration');
-    await open('playPop');
-    await page.click('#seqInsert');
+    await choose('stepMore', '#seqInsert');
     await tapMiddle();
     check(await steps.count() === 6 && String((await sequence())[1]) === '4,0,0,13,6', name + ' insert after selected step');
     await open('playPop');
@@ -738,8 +744,9 @@ try {
     check(await page.isHidden('#progression'), name + ' hides the track after clearing');
     await tapMiddle();
     check(await steps.count() === 1, name + ' shows the first chord immediately');
-    await open('playPop');
-    await page.click('#seqRepeat');
+    check(await page.isDisabled('#seqLeft') && await page.isDisabled('#seqRight'),
+      name + ' a single chord cannot be moved beyond either edge');
+    await choose('stepMore', '#seqRepeat');
     await open('playPop');
     await page.fill('#seqTempo', '300');
     await page.locator('#seqTempo').blur();
