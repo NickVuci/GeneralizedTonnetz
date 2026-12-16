@@ -127,6 +127,29 @@ try {
     check(await page.isHidden('#fadeToggle'), name + ' hides depth fade in 2D');
     check(await page.isHidden('#readout'), `${name}: no readout until a note is hovered or chosen`);
     check(await page.evaluate(() => { const d = document.getElementById('dock'); return d.scrollWidth <= d.clientWidth + 1; }), `${name}: the dock fits without scrolling`);
+    const dockMetrics = () => page.evaluate(() => {
+      const d = document.getElementById('dock');
+      const buttons = [...d.querySelectorAll('.dock-choice')];
+      return { fits: d.scrollWidth <= d.clientWidth + 1, widths: buttons.map(b => b.getBoundingClientRect().width),
+        layout: buttons.every(b => {
+          const label = b.querySelector('.dock-label').getBoundingClientRect();
+          const selection = b.querySelector('.dock-selection').getBoundingClientRect();
+          return selection.top >= label.bottom && label.left === selection.left
+            && b.querySelector('.dock-icon').getBoundingClientRect().width > 0
+            && b.getBoundingClientRect().height >= 44;
+        }) };
+    });
+    const defaultDock = await dockMetrics();
+    check(defaultDock.layout && await page.textContent('#scaleToggle .dock-label') === 'Scale'
+      && await page.textContent('#chordToggle .dock-label') === 'Chord'
+      && await page.textContent('#scaleToggleName') === 'Off'
+      && await page.textContent('#chordToggleName') === 'Any', name + ' two-line buttons retain permanent labels and default selections');
+    if (name === 'phone') {
+      await page.setViewportSize({ width: 320, height: 700 });
+      const narrow = await dockMetrics();
+      check(narrow.fits && narrow.layout, name + ' 320px keeps both labels, icons and buttons on a single row');
+      await page.setViewportSize(opts.viewport);
+    }
     check(await page.isHidden('#layoutMenu') && (await page.getAttribute('#layoutToggle', 'aria-label')) === 'Lattice: Tonnetz',
       `${name}: the lattice button shows the current type and starts collapsed`);
     await page.click('#layoutToggle');
@@ -252,15 +275,18 @@ try {
     await page.press('#scaleDegreesInput', 'ArrowLeft');
     check(await page.evaluate(() => document.activeElement.id) === 'scaleDegreesInput', name + ' text input keeps its caret');
     await page.press('#scaleDegreesInput', 'Enter');
-    check(await page.isHidden('#scaleMenu') && await page.getAttribute('#scaleToggle', 'aria-label') === 'Scale: Degrees',
+    check(await page.isHidden('#scaleMenu') && await page.getAttribute('#scaleToggle', 'aria-label') === 'Scale: 3 notes',
       name + ' Enter closes and preserves the selected scale');
+    check(await page.textContent('#scaleToggleName') === '3 notes' && await page.textContent('#scaleToggle .dock-label') === 'Scale', name + ' typed degrees update only the second line');
     await page.click('#scaleToggle');
     await page.click('[data-source="odd"]');
     check(await page.isVisible('#oddLimitInput') && await page.isHidden('#scaleDegreesInput'),
       name + ' odd-limit settings replace the degrees field');
+    check(await page.textContent('#scaleToggleName') === '5-odd-limit', name + ' odd limit is shown in the dock');
     await page.click('[data-source="mos"]');
     check(await page.isVisible('#mosSizeSelect') && await page.isVisible('#mosGeneratorInput') && await page.isHidden('#oddLimitInput'),
       name + ' MOS settings replace odd-limit settings');
+    check(await page.textContent('#scaleToggleName') === '5L 2s MOS', name + ' resolved MOS label is shown in the dock');
     await page.click('[data-display="dim"]');
     await page.waitForTimeout(300);
     check((await stored(page)).scale.display === 'dim', name + ' scale display remains configurable');
@@ -405,6 +431,7 @@ try {
     check(await page.isHidden('#scaleMenu'), name + ' Turn off closes the scale flyout');
 
     // A new chord from the shape list
+    const beforeChordDock = await dockMetrics();
     await choose('chordToggle', '[data-edit="new"]');
     check(await page.isVisible('#chordPop'), `${name}: New chord opens the chord editor`);
     check(await page.isDisabled('#chordAddBtn'), `${name}: Add is disabled until the pitches are valid`);
@@ -416,11 +443,20 @@ try {
     await page.click('#chordQuick [data-name="Major"]');
     check(!(await page.isDisabled('#chordAddBtn')), `${name}: a starter that fits enables Add`);
     await page.fill('#chordPitches', '4:5:6');
-    await page.fill('#chordName', 'Harmonic 7');
+    const longChordName = 'Harmonic 7 with a long custom name';
+    await page.fill('#chordName', longChordName);
     await page.click('#chordAddBtn');
     await page.waitForTimeout(200);
-    check((await page.textContent('#chordToggle')).includes('Harmonic 7') && (await page.textContent('#chordMenu')).includes('Harmonic 7'),
-      `${name}: the new chord becomes the current shape`);
+    check(await page.textContent('#chordToggleName') === longChordName && (await page.textContent('#chordMenu')).includes(longChordName)
+      && await page.textContent('#chordToggle .dock-label') === 'Chord'
+      && await page.getAttribute('#chordToggle', 'aria-label') === 'Chord: ' + longChordName,
+      `${name}: the new chord becomes the current shape, without replacing the Chord label`);
+    const afterChordDock = await dockMetrics();
+    check(afterChordDock.fits && afterChordDock.layout
+      && afterChordDock.widths.every((w, i) => Math.abs(w - beforeChordDock.widths[i]) < 1),
+      name + ' long custom names never cause the dock to resize or scroll');
+    check(await page.locator('#chordToggleName').evaluate(el => el.scrollWidth > el.clientWidth
+      && getComputedStyle(el).textOverflow === 'ellipsis'), name + ' long chord name truncates visually but remains accessible');
 
     // 3D: tetrahedral layout, orbit, place an otonal tetrad on 1/1
     await choose('layoutToggle', '[data-geometry="tetrahedral"]');

@@ -29,7 +29,7 @@ export function mosOptions(tuning, generatorText) {
 
 /**
  * Resolve the scale part of state to a Set of pitch keys.
- * Returns { keys: Set|null, summary: string, error: string|null, pitches: [] }.
+ * Returns { keys: Set|null, summary: string, error: string|null, pitches: [], shortLabel?: string }.
  */
 export function resolveScale(scale, tuning, axisTexts) {
   const src = scale?.source || 'none';
@@ -55,12 +55,12 @@ export function resolveScale(scale, tuning, axisTexts) {
         // Modes in generator order: mode r+1 starts the chain r generators lower.
         const pitches = [];
         for (let j = -r; j < k - r; j++) for (let m = 0; m < tuning.periods; m++) pitches.push({ g: j, m });
-        return finish(pitches, `${pick.label} · generator ${formatCents(generator)} · mode ${r + 1} of ${k}`);
+        return finish(pitches, `${pick.label} · generator ${formatCents(generator)} · mode ${r + 1} of ${k}`, /notes$/.test(pick.label) ? `${pick.size}-note MOS` : `${pick.label} MOS`);
       }
       const pick = options.find(o => o.size === Number(scale.mosSize)) || options.find(o => o.size === 7) || options[0];
       if (!pick) return { keys: null, summary: '', error: `No MOS for generator ${generator}\\${tuning.edo}`, pitches: [] };
       const pcs = rotateScale(pick.pitchClasses, Number(scale.mosRotation) || 0, tuning.edo);
-      return finish(pcs, `${pick.label} · generator ${generator}\\${tuning.edo} · mode ${(Number(scale.mosRotation) || 0) % pick.size + 1} of ${pick.size}`);
+      return finish(pcs, `${pick.label} · generator ${generator}\\${tuning.edo} · mode ${(Number(scale.mosRotation) || 0) % pick.size + 1} of ${pick.size}`, /notes$/.test(pick.label) ? `${pick.size}-note MOS` : `${pick.label} MOS`);
     }
 
     if (src === 'odd') {
@@ -69,22 +69,30 @@ export function resolveScale(scale, tuning, axisTexts) {
       if (tuning.domain === 'temperament') {
         const pitches = [];
         for (const x of set) { try { pitches.push(tuning.resolveInterval(x.ratio.toFractionString())); } catch { /* outside the subgroup */ } }
-        return finish(pitches, `${limit}-odd-limit · ${pitches.length} of ${set.length} intervals in ${tuning.temperament.basis.join('.')}`);
+        return finish(pitches, `${limit}-odd-limit · ${pitches.length} of ${set.length} intervals in ${tuning.temperament.basis.join('.')}`, `${limit}-odd-limit`);
       }
       const pitches = tuning.domain === 'ji'
         ? set.map(x => reduceToEquave(x.ratio, tuning.equave))
         : set.map(x => mod(mapRatioToSteps(x.ratio, tuning.edo, tuning.equave), tuning.edo));
-      return finish(pitches, `${limit}-odd-limit · ${set.length} intervals${tuning.domain === 'edo' ? ' by patent val' : ''}`);
+      return finish(pitches, `${limit}-odd-limit · ${set.length} intervals${tuning.domain === 'edo' ? ' by patent val' : ''}`, `${limit}-odd-limit`);
     }
   } catch (err) {
     return { keys: null, summary: '', error: err.message, pitches: [] };
   }
   return { keys: null, summary: '', error: null, pitches: [] };
 
-  function finish(pitches, summary) {
+  function finish(pitches, summary, shortLabel) {
     const keys = new Set(pitches.map(p => tuning.key(p)));
-    return { keys, summary, error: null, pitches };
+    return { keys, summary, error: null, pitches, shortLabel: shortLabel ?? `${keys.size} ${keys.size === 1 ? 'note' : 'notes'}` };
   }
+}
+
+/** Brief dock subtitle; the full summary and error remain in the scale menu. */
+export function scaleDockLabel(scale, resolved, picking = false) {
+  if (!scale || scale.source === 'none') return picking ? 'Pick notes' : 'Off';
+  if (resolved?.error) return 'Invalid scale';
+  if (resolved?.shortLabel) return resolved.shortLabel;
+  return picking ? 'Pick notes' : '0 notes';
 }
 
 /**

@@ -7,7 +7,7 @@
 <meta name="description" content="Explore 2D and 3D lattices in equal divisions, just intonation and regular temperaments. Build a chord progression and play it in XenStudio.">
 <script>(function(){try{var t=localStorage.getItem('theme');if(!t){var o=localStorage.getItem('tonnetz-theme');if(o==='light'||o==='dark'){t=o;localStorage.setItem('theme',o);}}if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/app.css?v=1.3.6">
+<link rel="stylesheet" href="css/app.css?v=1.3.7">
 <link rel="icon" href="https://nickvuci.com/favicon/favicon.ico?v=2" sizes="any">
 <link rel="icon" type="image/png" sizes="16x16" href="https://nickvuci.com/favicon/favicon-16x16.png?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="https://nickvuci.com/favicon/favicon-32x32.png?v=2">
@@ -108,9 +108,17 @@
     <!-- What a click on the lattice does. -->
     <div class="dock" id="dock" role="toolbar" aria-label="Click tools">
       <button type="button" class="chip" data-tool="play" aria-pressed="false" title="Hear notes and placed chords · 0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span class="label">Play</span></button>
-      <button type="button" class="chip" id="scaleToggle" aria-label="Scale" title="Choose or edit a scale"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="7" r="2.2"/></svg><span class="name" id="scaleToggleName">Scale</span><svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4"/></svg></button>
+      <button type="button" class="chip dock-choice" id="scaleToggle" aria-label="Scale: Off" title="Choose or edit a scale">
+        <span class="dock-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="7" r="2.2"/></svg></span>
+        <span class="dock-copy"><span class="dock-label">Scale</span><span class="dock-selection" id="scaleToggleName">Off</span></span>
+        <svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4"/></svg>
+      </button>
       <span class="sep"></span>
-      <button type="button" class="chip" id="chordToggle" title="Chord shape · right-click to edit"></button>
+      <button type="button" class="chip dock-choice" id="chordToggle" aria-label="Chord: Any" title="Choose a chord shape">
+        <span class="dock-icon" aria-hidden="true" id="chordToggleIcon"><svg viewBox="0 0 24 24"><path d="M3 20h18L12 4z"/><path d="M7.5 12h9"/></svg></span>
+        <span class="dock-copy"><span class="dock-label">Chord</span><span class="dock-selection" id="chordToggleName">Any</span></span>
+        <svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4"/></svg>
+      </button>
     </div>
     <div class="flyout-menu dock-menu scale-menu" id="scaleMenu" role="group" aria-label="Scale options" hidden>
       <div class="dock-row"><button type="button" class="dock-opt" data-tool="scale" aria-pressed="false" title="Tap lattice notes to add or remove them · 1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="7" r="2.2"/></svg><span class="name">Pick notes</span><kbd>1</kbd></button></div>
@@ -325,7 +333,7 @@
     <dl class="keys">
       <div><dt>New chord → Pick notes</dt><dd>Tap nodes to add or remove voices. Tap a pitch to hear and adjust it. Next cycles through overlapping nodes. Notes edits a progression step.</dd></div>
       <div><dt>Scale</dt><dd>Open the Scale button in the dock to pick notes, enter degrees, choose a MOS or an odd-limit set, or turn the scale off.</dd></div>
-      <div><dt>Chord shape</dt><dd>The last button in the dock shows the current shape. Open it to choose another, edit one (⋯), add one or clear every placed chord.</dd></div>
+      <div><dt>Chord shape</dt><dd>The Chord button in the dock shows the selected shape beneath its label. Open it to choose another, edit one (⋯), add one or clear every placed chord.</dd></div>
       <div><dt>Lattice</dt><dd>The bottom button on the right shows the current layout. Open it to switch between Tonnetz, square, prism and tetrahedral.</dd></div>
       <div><dt>3D planes</dt><dd>All shows every plane. Focus fades neighbours. Solo isolates one plane. Step between planes with the arrows and spread them apart in View. Notes close to the camera fade so you can see into the block. Tap Orbit to pan instead.</dd></div>
       <div><dt>Progression</dt><dd>Every chord you tap onto the lattice is a step on the track below it, numbered in order. Tap a chord again to remove it. Drag steps to reorder them. With Play, tap a chord to select its step. Open Playback to edit the selected chord. Insert or Replace applies to the next shape. Play loops the whole phrase when Loop is on.</dd></div>
@@ -366,6 +374,6 @@
   </section>
 </div>
 <div id="lightProbe" data-theme="light" hidden></div>
-<script type="module" src="src/main.js?v=1.3.6"></script>
+<script type="module" src="src/main.js?v=1.3.7"></script>
 </body>
 </html>

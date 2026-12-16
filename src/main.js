@@ -20,7 +20,7 @@ import {
   createPresetDocument, parsePresetDocument, loadSavedSetups, saveSavedSetups,
 } from './state/share.js?v=1.3.3';
 import { BUILTIN_SHAPES, CHORD_PALETTE, rootsInScale, resolveChordTypes, placementsToSteps } from './overlays/chords.js';
-import { mosOptions, listCommas } from './overlays/scale.js';
+import { mosOptions, listCommas, resolveScale, scaleDockLabel } from './overlays/scale.js?v=1.3.7';
 import { TEMPERAMENTS, getTemperament } from './tuning/temperaments.js';
 import { getGeometry, coordId, pointInPolygon, polygonArea } from './lattice/geometry.js?v=1.3.0';
 import { MIN_DISTANCE } from './lattice/camera.js?v=1.3.0';
@@ -846,7 +846,6 @@ const ANY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18L
 const EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
 const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
 const PLUS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-const CARET_UP = '<svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4"/></svg>';
 
 // Shapes that can be placed in this geometry (tetrads only in 3D).
 function dockTypes() {
@@ -859,16 +858,24 @@ const scaleFly = createFlyout({
   pick: '[data-tool="scale"], [data-scale-off], [data-scale-done]',
   beforeOpen: () => { closePop(); renderScaleResult(); },
 });
-const SCALE_NAMES = { none: 'Scale', degrees: 'Degrees', mos: 'MOS', odd: 'Odd limit' };
-
+// Resolve the selection from current state, not a possibly stale rendered frame.
+let dockScaleCache;
 function renderScaleToggle() {
   const { scale } = store.get();
   const picking = ui.tool === 'scale';
-  const name = picking ? 'Pick notes' : SCALE_NAMES[scale.source];
+  const b = getBundle();
+  const key = JSON.stringify(scale);
+  if (dockScaleCache?.bundle !== b || dockScaleCache.key !== key) {
+    dockScaleCache = { bundle: b, key, result: resolveScale(scale, b.tuning, b.axes.map(a => a.text)) };
+  }
+  const result = dockScaleCache.result;
+  const name = scaleDockLabel(scale, result, picking);
   const toggle = $('scaleToggle');
   if ($('scaleToggleName').textContent !== name) $('scaleToggleName').textContent = name;
   toggle.classList.toggle('is-active', picking);
-  toggle.setAttribute('aria-label', name === 'Scale' ? name : `Scale: ${name}`);
+  toggle.classList.toggle('is-broken', !!result.error);
+  toggle.setAttribute('aria-label', `Scale: ${name}`);
+  toggle.title = result.error || result.summary || `Scale: ${name} · choose or edit a scale`;
   $('scaleMenu').querySelector('[data-tool="scale"]').setAttribute('aria-pressed', String(picking));
   $('scaleMenu').querySelector('[data-scale-off]').disabled = scale.source === 'none' && !picking;
   if (scaleFly.isOpen()) scaleFly.place();
@@ -902,10 +909,11 @@ function renderDock() {
   const active = types.find(t => t.id === s.chords.active) || null;
   const toggle = $('chordToggle');
   const name = active ? active.name : 'Any';
-  toggle.innerHTML = `${active ? `<span class="swatch" style="background:${esc(active.color)}"></span>` : ANY_ICON}<span class="name">${esc(name)}</span>${CARET_UP}`;
+  $('chordToggleIcon').innerHTML = active ? `<span class="swatch" style="background:${esc(active.color)}"></span>` : ANY_ICON;
+  $('chordToggleName').textContent = name;
   toggle.classList.toggle('is-active', ui.tool === 'chord');
   toggle.classList.toggle('is-broken', !!(active && errorOf(active)));
-  toggle.setAttribute('aria-label', `Chord shape: ${name}`);
+  toggle.setAttribute('aria-label', `Chord: ${name}`);
   toggle.title = (active && errorOf(active)) || (active
     ? `${name} · choose another shape · right-click to edit`
     : 'Any: place the shape you click inside · choose a named shape');
