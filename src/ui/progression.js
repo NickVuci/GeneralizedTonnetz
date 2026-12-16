@@ -46,11 +46,15 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     const scene = view.getScene();
     if (!scene || !step) return;
     const { width, height } = scene.view;
+    // The attached action row makes the bottom controls taller than the old strip.
+    const stageTop = $('stage').getBoundingClientRect().top;
+    const dockTop = $('dock').getBoundingClientRect().top - stageTop;
+    const visibleBottom = dockTop > 0 ? Math.min(height - 74, dockTop - 12) : height - 74;
     const offscreen = step.coords.some(c => {
       const p = scene.projector.project(c);
       // In 3D a note behind the camera or faded out beside it is not in view either.
       const faded = scene.dims === 3 && !(scene.nodeIndex.get(coordId(c))?.alpha >= 0.5);
-      return p.behind || faded || p.x < 24 || p.x > width - 45 || p.y < 52 || p.y > height - 74;
+      return p.behind || faded || p.x < 24 || p.x > width - 45 || p.y < 52 || p.y > visibleBottom;
     });
     if (scene.dims === 3) {
       const focus = store.get().view.focus;
@@ -75,7 +79,10 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     $('seqPrompt').hidden = !mode;
     $('seqInsert').disabled = $('seqRepeat').disabled = empty || full();
     $('seqReplace').disabled = empty;
-    $('seqClear').disabled = empty;
+    $('seqClear').disabled = !seq().steps.length;
+    $('editStep').disabled = $('seqDelete').disabled = $('stepMore').disabled = empty;
+    $('seqInsert').setAttribute('aria-pressed', String(mode === 'insert'));
+    $('seqReplace').setAttribute('aria-pressed', String(mode === 'replace'));
     if (mode) {
       const action = mode === 'insert' ? 'Insert after' : 'Replace';
       $('seqPrompt').firstElementChild.textContent = action + ' step ' + (selected + 1) + ' · Tap a shape or pick notes from New chord';
@@ -179,7 +186,8 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     change(p => { p.steps = p.steps.filter((_, i) => !gone.has(i)); });
   }
   function moveStep(from, to) {
-    if (from === to) return;
+    if (from === to || !seq().steps[from] || !seq().steps[to]) return;
+    cancelAction();
     selected = to;
     change(p => p.steps.splice(to, 0, ...p.steps.splice(from, 1)));
   }
@@ -265,7 +273,12 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   list.addEventListener('contextmenu', e => { if (e.target.closest('.chip')) e.preventDefault(); });
   list.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
 
-  $('seqDelete').onclick = () => change(p => p.steps.splice(selected, 1));
+  $('seqDelete').onclick = () => {
+    if (!stepAtCursor()) return;
+    cancelAction();
+    change(p => p.steps.splice(selected, 1));
+    undoToast('Chord deleted');
+  };
   $('seqClear').onclick = () => {
     change(p => { p.steps = []; });
     undoToast('Progression cleared');

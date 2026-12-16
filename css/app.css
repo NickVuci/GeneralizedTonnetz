@@ -514,8 +514,10 @@ svg .fill { fill: currentColor; fill-opacity: .22; }
   background: var(--surface-raised); border: 1px solid var(--hairline);
   border-radius: 11px; box-shadow: 0 3px 12px rgb(0 0 0 / .12);
 }
-main:has(#progression:not([hidden])) .dock { bottom: calc(56px + env(safe-area-inset-bottom)); }
-main:has(#progression:not([hidden])) .toast { bottom: calc(118px + env(safe-area-inset-bottom)); }
+/* The block strip (44px) and its attached controls (51px) form one dock.
+   Reserve space for both without resizing the lattice itself. */
+main:has(#progression:not([hidden])) .dock { bottom: calc(109px + env(safe-area-inset-bottom)); }
+main:has(#progression:not([hidden])) .toast { bottom: calc(173px + env(safe-area-inset-bottom)); }
 #seqList { display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 6px; gap: 7px; }
 /* Each step looks like its chord on the lattice: a wash of the chord's colour with a
    solid edge, holding only its notes (bass first, in bold). */
@@ -528,9 +530,35 @@ main:has(#progression:not([hidden])) .toast { bottom: calc(118px + env(safe-area
 #seqList .chip.is-dragging { opacity: .95; z-index: 1; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); position: relative; }
 #seqList.is-sorting .chip:not(.is-dragging) { transition: transform .12s; }
 #seqList .chip[aria-pressed=true] { background: color-mix(in srgb, var(--step) 45%, var(--surface-raised)); box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--blue); }
-#seqPrompt { position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 85vw; background: var(--surface-raised); border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; font-size: 12px; }
-#stepTools .btn-row { flex-wrap: wrap; margin-top: 6px; }
-#stepTools .btn { flex: 1; justify-content: center; padding-inline: 6px; }
+#seqPrompt { position: absolute; bottom: calc(100% + 65px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 85vw; background: var(--surface-raised); border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; font-size: 12px; }
+/* Selected-chord actions stay directly below the scrollable coloured blocks. */
+#stepTools {
+  display: flex; align-items: center; justify-content: center; gap: 2px;
+  border-top: 1px solid var(--hairline); padding: 3px;
+}
+#stepTools .btn {
+  border-color: transparent; height: 44px; min-width: 44px; justify-content: center;
+  gap: 5px; padding-inline: 7px; font-size: 12px; flex: 0 0 auto;
+}
+#stepTools .btn svg {
+  width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+#stepTools .step-edit { color: var(--blue); flex: 1; }
+#stepTools .step-delete { color: var(--alert); flex: 1; }
+#stepTools .btn:disabled { opacity: .35; pointer-events: none; }
+#stepTools .btn[aria-expanded="true"] { background: var(--blue-soft); border-color: var(--blue); }
+.step-move { display: flex; align-items: center; flex: none; border-inline: 1px solid var(--hairline); padding-inline: 1px; }
+.step-move-label { font-size: 11px; color: var(--ink-muted); }
+#stepMoreMenu { width: 162px; }
+@media (max-width: 380px) {
+  /* Keep 44px targets; the icon and accessible names retain the meaning. */
+  .step-move-label, #stepTools .step-delete span { display: none; }
+}
+@media (max-width: 340px) {
+  #stepTools .step-edit svg { display: none; }
+  #stepTools .btn { padding-inline: 4px; }
+}
 /* Playback menu */
 #seqTempo { width: 72px; }
 #seqTransport .btn { flex: 1; justify-content: center; }
