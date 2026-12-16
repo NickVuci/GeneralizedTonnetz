@@ -1,5 +1,7 @@
 # Lattice consolidation plan
 
+> **Status (2026-12-12):** done. Generalized Tonnetz 1.0 is released with the merged features (see §9 and RELEASE.md). §8 overrides §2 and §7 where they differ: no build step and no Three.js. Remaining items (archiving edoLatticeWebapp and JI-Lattice, moving the temperament catalog into XenCore) are tracked in the platform [master plan](https://github.com/NickVuci/IntroToXen/blob/main/PROJECT_GUIDE.md).
+
 Reviewed: `GeneralizedTonnetz` (GT, master @ 66 commits, live at generalizedtonnetz.nickvuci.com),
 `edoLatticeWebapp` (EDO, 12 commits, Vite + Three.js), `JI-Lattice` (JI, 20 commits, last touched Dec 2024).
 
