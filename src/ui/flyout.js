@@ -19,9 +19,13 @@ export function createFlyout({ toggle, menu, side = 'left', pick = 'button', bef
     const host = menu.offsetParent;
     if (!host) return;
     const h = host.getBoundingClientRect(), t = toggle.getBoundingClientRect();
-    const w = menu.offsetWidth, ht = menu.offsetHeight, gap = 8, edge = 8;
+    const gap = 8, edge = 8;
     const s = menu.style;
     const dir = where();
+    // A tall dock menu scrolls above the toggle instead of overlapping it.
+    if (dir === 'above') s.setProperty('--flyout-space', `${Math.max(0, t.top - h.top - gap - edge)}px`);
+    else s.removeProperty('--flyout-space');
+    const w = menu.offsetWidth, ht = menu.offsetHeight;
     menu.dataset.side = dir;
     let left, top;
     if (dir === 'left') {
@@ -46,7 +50,8 @@ export function createFlyout({ toggle, menu, side = 'left', pick = 'button', bef
     toggle.setAttribute('aria-expanded', 'true');
     openFly = fly;
     place();
-    const current = menu.querySelector('[aria-checked="true"], [aria-pressed="true"]') || menu.querySelector('input') || menu.querySelector(pick);
+    const firstVisible = selector => [...menu.querySelectorAll(selector)].find(el => el.offsetParent && !el.disabled);
+    const current = firstVisible('[aria-checked="true"], [aria-pressed="true"]') || firstVisible('input') || firstVisible(pick);
     current?.focus({ preventScroll: true });
   }
 
@@ -72,6 +77,8 @@ export function createFlyout({ toggle, menu, side = 'left', pick = 'button', bef
   menu.addEventListener('keydown', e => {
     const items = [...menu.querySelectorAll('button:not([disabled])')].filter(b => b.offsetParent);
     const i = items.indexOf(document.activeElement);
+    // Leave text caret, number inputs, sliders and native selects alone.
+    if (i < 0) return;
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     let next = null;
     if (step) next = items[(i + step + items.length) % items.length];

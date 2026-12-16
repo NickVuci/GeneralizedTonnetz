@@ -7,7 +7,7 @@
 <meta name="description" content="Explore 2D and 3D lattices in equal divisions, just intonation and regular temperaments. Build a chord progression and play it in XenStudio.">
 <script>(function(){try{var t=localStorage.getItem('theme');if(!t){var o=localStorage.getItem('tonnetz-theme');if(o==='light'||o==='dark'){t=o;localStorage.setItem('theme',o);}}if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/app.css?v=1.3.5">
+<link rel="stylesheet" href="css/app.css?v=1.3.6">
 <link rel="icon" href="https://nickvuci.com/favicon/favicon.ico?v=2" sizes="any">
 <link rel="icon" type="image/png" sizes="16x16" href="https://nickvuci.com/favicon/favicon-16x16.png?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="https://nickvuci.com/favicon/favicon-32x32.png?v=2">
@@ -38,7 +38,6 @@
 
     <div class="group menus">
       <button type="button" class="btn menu-btn" data-pop="playPop" id="playBtn" aria-haspopup="dialog" aria-label="Playback" title="Playback"><svg class="play-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg><span class="label">Playback</span></button>
-      <button type="button" class="btn menu-btn" data-pop="scalePop" id="scaleBtn" aria-haspopup="dialog">Scale<span class="dot" id="scaleDot" hidden></span></button>
       <button type="button" class="btn menu-btn" data-pop="viewPop" aria-haspopup="dialog">View</button>
       <button type="button" class="btn menu-btn" data-pop="exportPop" aria-haspopup="dialog">Export</button>
       <button type="button" class="btn icon" data-pop="helpPop" aria-haspopup="dialog" aria-label="Shortcuts" title="Shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></button>
@@ -109,11 +108,33 @@
     <!-- What a click on the lattice does. -->
     <div class="dock" id="dock" role="toolbar" aria-label="Click tools">
       <button type="button" class="chip" data-tool="play" aria-pressed="false" title="Hear notes and placed chords · 0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span class="label">Play</span></button>
-      <button type="button" class="chip" data-tool="scale" aria-pressed="false" title="Click notes to add or remove them from the scale · 1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="7" r="2.2"/></svg><span class="label">Scale</span></button>
+      <button type="button" class="chip" id="scaleToggle" aria-label="Scale" title="Choose or edit a scale"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="7" r="2.2"/></svg><span class="name" id="scaleToggleName">Scale</span><svg class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4"/></svg></button>
       <span class="sep"></span>
       <button type="button" class="chip" id="chordToggle" title="Chord shape · right-click to edit"></button>
     </div>
-    <div class="flyout-menu chord-menu" id="chordMenu" role="group" aria-label="Chord shapes" hidden></div>
+    <div class="flyout-menu dock-menu scale-menu" id="scaleMenu" role="group" aria-label="Scale options" hidden>
+      <div class="dock-row"><button type="button" class="dock-opt" data-tool="scale" aria-pressed="false" title="Tap lattice notes to add or remove them · 1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="7" r="2.2"/></svg><span class="name">Pick notes</span><kbd>1</kbd></button></div>
+      <div class="scale-sources" role="radiogroup" aria-label="Scale source">
+        <div class="dock-row"><button type="button" class="dock-opt" role="radio" data-source="degrees"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L6 20M18 4l-3 16M4 9h16M3 15h16"/></svg><span class="name">Degrees</span></button></div>
+        <div class="dock-row"><button type="button" class="dock-opt" role="radio" data-source="mos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h5v-4h4V9h5V5h4"/></svg><span class="name">MOS</span></button></div>
+        <div class="dock-row"><button type="button" class="dock-opt" role="radio" data-source="odd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19L17 5"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/></svg><span class="name">Odd limit</span></button></div>
+      </div>
+      <div class="rows scale-settings" id="scaleRows" hidden>
+        <input class="field mono" id="scaleDegreesInput" data-src="degrees" enterkeyhint="done" spellcheck="false" autocomplete="off" placeholder="0 2 4 5 7 9 11" aria-label="Scale degrees">
+        <label class="row" data-src="mos" id="mosGeneratorRow"><span>Generator</span><input class="field mono" id="mosGeneratorInput" spellcheck="false" autocomplete="off"></label>
+        <label class="row" data-src="mos"><span>Size</span><select class="field mono" id="mosSizeSelect"></select></label>
+        <label class="row" data-src="mos"><span>Mode</span><select class="field mono" id="mosRotationSelect"></select></label>
+        <label class="row" data-src="odd"><span>Odd limit</span><input class="field mono num" type="number" id="oddLimitInput" min="1" max="31" step="2"></label>
+        <div class="seg full" role="radiogroup" aria-label="Notes outside the scale" id="displaySeg">
+          <button type="button" role="radio" data-display="highlight">Highlight</button>
+          <button type="button" role="radio" data-display="dim" title="Dim notes outside the scale">Dim</button>
+          <button type="button" role="radio" data-display="hide" title="Hide notes outside the scale">Hide</button>
+        </div>
+        <div class="summary mono" id="scaleSummary"></div>
+      </div>
+      <div class="dock-foot"><button type="button" class="dock-opt" data-scale-off><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M6 18L18 6"/></svg><span class="name">Turn off</span></button><button type="button" class="dock-opt scale-done" data-scale-done><span class="name">Done</span></button></div>
+    </div>
+    <div class="flyout-menu dock-menu" id="chordMenu" role="group" aria-label="Chord shapes" hidden></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <button type="button" class="btn lost-hint" id="lostHint" hidden title="Fly back to the focused note">The lattice is out of view · <b>Back to it</b></button>
     <section hidden id="progression" aria-label="Chord progression">
@@ -203,37 +224,6 @@
     </details>
   </section>
 
-  <!-- Scale -->
-  <section class="pop" id="scalePop" role="dialog" aria-label="Scale" hidden>
-    <div class="seg full" role="radiogroup" aria-label="Scale source">
-      <button type="button" role="radio" data-source="none">Off</button>
-      <button type="button" role="radio" data-source="degrees">Degrees</button>
-      <button type="button" role="radio" data-source="mos">MOS</button>
-      <button type="button" role="radio" data-source="odd" title="Odd limit">Odd limit</button>
-    </div>
-    <div class="rows" id="scaleRows">
-      <input class="field mono" id="scaleDegreesInput" data-src="degrees" spellcheck="false" autocomplete="off" placeholder="0 2 4 5 7 9 11" aria-label="Scale degrees">
-      <label class="row" data-src="mos" id="mosGeneratorRow"><span>Generator</span><input class="field mono" id="mosGeneratorInput" spellcheck="false" autocomplete="off"></label>
-      <label class="row" data-src="mos"><span>Size</span><select class="field mono" id="mosSizeSelect"></select></label>
-      <label class="row" data-src="mos"><span>Mode</span><select class="field mono" id="mosRotationSelect"></select></label>
-      <label class="row" data-src="odd"><span>Odd limit</span><input class="field mono num" type="number" id="oddLimitInput" min="1" max="31" step="2"></label>
-      <div class="seg full" role="radiogroup" aria-label="Notes outside the scale" id="displaySeg">
-        <button type="button" role="radio" data-display="highlight">Highlight</button>
-        <button type="button" role="radio" data-display="dim">Dim rest</button>
-        <button type="button" role="radio" data-display="hide">Hide rest</button>
-      </div>
-      <div class="summary mono" id="scaleSummary"></div>
-    </div>
-    <h3 id="commasHead">Commas</h3>
-    <div class="rows">
-      <label class="toggle"><span id="commaEnabledLabel">Find commas</span><input type="checkbox" class="switch" id="commaEnabled"></label>
-      <div class="row" id="commaRange"><span>Range</span><span class="inline"><input class="field mono num" type="number" id="commaMin" min="0" max="600" step="0.1" aria-label="From (cents)"><span class="unit">–</span><input class="field mono num" type="number" id="commaMax" min="0" max="600" step="0.1" aria-label="To (cents)"><span class="unit">¢</span></span></div>
-      <label class="toggle" id="commaInverseRow"><span>Include inversions</span><input type="checkbox" class="switch" id="commaInverse"></label>
-      <label class="toggle"><span>Hide other notes</span><input type="checkbox" class="switch" id="commaHide"></label>
-      <ol class="comma-list mono" id="commaList"></ol>
-    </div>
-  </section>
-
   <!-- View -->
   <section class="pop" id="viewPop" role="dialog" aria-label="View" hidden>
     <h3 class="first">Notes</h3>
@@ -269,6 +259,16 @@
         <option value="mellow">Mellow</option><option value="bright">Bright</option><option value="organ">Organ</option><option value="sine">Sine</option>
       </select></label>
     </div>
+    <details class="advanced" id="commaOptions">
+      <summary>Commas<span class="dot" id="commaDot" hidden></span></summary>
+      <div class="rows">
+        <label class="toggle"><span id="commaEnabledLabel">Find commas</span><input type="checkbox" class="switch" id="commaEnabled"></label>
+        <div class="row" id="commaRange"><span>Range</span><span class="inline"><input class="field mono num" type="number" id="commaMin" min="0" max="600" step="0.1" aria-label="From (cents)"><span class="unit">–</span><input class="field mono num" type="number" id="commaMax" min="0" max="600" step="0.1" aria-label="To (cents)"><span class="unit">¢</span></span></div>
+        <label class="toggle" id="commaInverseRow"><span>Include inversions</span><input type="checkbox" class="switch" id="commaInverse"></label>
+        <label class="toggle"><span>Hide other notes</span><input type="checkbox" class="switch" id="commaHide"></label>
+        <ol class="comma-list mono" id="commaList"></ol>
+      </div>
+    </details>
   </section>
 
   <!-- Export -->
@@ -324,11 +324,12 @@
     <h3>Work</h3>
     <dl class="keys">
       <div><dt>New chord → Pick notes</dt><dd>Tap nodes to add or remove voices. Tap a pitch to hear and adjust it. Next cycles through overlapping nodes. Notes edits a progression step.</dd></div>
+      <div><dt>Scale</dt><dd>Open the Scale button in the dock to pick notes, enter degrees, choose a MOS or an odd-limit set, or turn the scale off.</dd></div>
       <div><dt>Chord shape</dt><dd>The last button in the dock shows the current shape. Open it to choose another, edit one (⋯), add one or clear every placed chord.</dd></div>
       <div><dt>Lattice</dt><dd>The bottom button on the right shows the current layout. Open it to switch between Tonnetz, square, prism and tetrahedral.</dd></div>
       <div><dt>3D planes</dt><dd>All shows every plane. Focus fades neighbours. Solo isolates one plane. Step between planes with the arrows and spread them apart in View. Notes close to the camera fade so you can see into the block. Tap Orbit to pan instead.</dd></div>
       <div><dt>Progression</dt><dd>Every chord you tap onto the lattice is a step on the track below it, numbered in order. Tap a chord again to remove it. Drag steps to reorder them. With Play, tap a chord to select its step. Open Playback to edit the selected chord. Insert or Replace applies to the next shape. Play loops the whole phrase when Loop is on.</dd></div>
-      <div><dt>0 – 9</dt><dd>Play, Scale, Any, then each chord shape</dd></div>
+      <div><dt>0 – 9</dt><dd>Play, Pick scale notes, Any, then each chord shape</dd></div>
       <div><dt>Right-click shape</dt><dd>Edit it</dd></div>
       <div><dt>Axis values</dt><dd>Tap a value, type steps (or a ratio, cents, or generator count as appropriate), then press Done or Enter. The +/− buttons and ↑ ↓ keys step EDO and temperament axes. The third direction in a triangular lattice is calculated from the other two.</dd></div>
       <div><dt>Ctrl Z</dt><dd>Undo</dd></div>
@@ -365,6 +366,6 @@
   </section>
 </div>
 <div id="lightProbe" data-theme="light" hidden></div>
-<script type="module" src="src/main.js?v=1.3.5"></script>
+<script type="module" src="src/main.js?v=1.3.6"></script>
 </body>
 </html>

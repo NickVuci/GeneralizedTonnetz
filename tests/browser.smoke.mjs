@@ -223,8 +223,18 @@ try {
     await page.waitForTimeout(300);
     check(await stepCount() === 3, `${name}: the toast's Undo restores it`);
 
-    // Scale tool: click notes to build a scale
-    await page.click('[data-tool="scale"]');
+    // Scale and chord share a dock flyout; choose Pick notes to enter the tool.
+    check(await page.locator('.bar #scaleBtn, .bar [data-pop="scalePop"]').count() === 0
+      && await page.locator('#dock #scaleToggle').count() === 1, name + ' scale is only in the dock');
+    await page.click('#scaleToggle');
+    check(await page.isVisible('#scaleMenu') && await page.isHidden('#scaleRows')
+      && await page.locator('#scaleMenu #commaEnabled').count() === 0, name + ' simple scale choices, no comma controls');
+    await page.click('#chordToggle');
+    check(await page.isHidden('#scaleMenu') && await page.isVisible('#chordMenu'), name + ' only one dock menu open');
+    await close();
+    await choose('scaleToggle', '#scaleMenu [data-tool="scale"]');
+    check(await page.locator('#scaleToggle.is-active').count() === 1, name + ' Pick notes activates the scale tool');
+
     await page.mouse.click(c.x, c.y);
     await page.mouse.click(c.x + 72, c.y);
     await page.waitForTimeout(300);
@@ -233,8 +243,43 @@ try {
     await page.waitForTimeout(300);
     check((await stored(page)).scale.degrees === '0', `${name}: clicking a scale note again removes it`);
     await shape('any');
-    check(await page.getAttribute('[data-tool="scale"]', 'aria-pressed') === 'false' && await page.locator('#chordToggle.is-active').count() === 1,
+    check(await page.getAttribute('#scaleMenu [data-tool="scale"]', 'aria-pressed') === 'false' && await page.locator('#chordToggle.is-active').count() === 1,
       `${name}: choosing a shape leaves the scale tool`);
+    await page.click('#scaleToggle');
+    check(await page.isVisible('#scaleDegreesInput') && await page.isHidden('#mosSizeSelect'),
+      name + ' only the current source settings are shown');
+    await page.fill('#scaleDegreesInput', '0 4 7');
+    await page.press('#scaleDegreesInput', 'ArrowLeft');
+    check(await page.evaluate(() => document.activeElement.id) === 'scaleDegreesInput', name + ' text input keeps its caret');
+    await page.press('#scaleDegreesInput', 'Enter');
+    check(await page.isHidden('#scaleMenu') && await page.getAttribute('#scaleToggle', 'aria-label') === 'Scale: Degrees',
+      name + ' Enter closes and preserves the selected scale');
+    await page.click('#scaleToggle');
+    await page.click('[data-source="odd"]');
+    check(await page.isVisible('#oddLimitInput') && await page.isHidden('#scaleDegreesInput'),
+      name + ' odd-limit settings replace the degrees field');
+    await page.click('[data-source="mos"]');
+    check(await page.isVisible('#mosSizeSelect') && await page.isVisible('#mosGeneratorInput') && await page.isHidden('#oddLimitInput'),
+      name + ' MOS settings replace odd-limit settings');
+    await page.click('[data-display="dim"]');
+    await page.waitForTimeout(300);
+    check((await stored(page)).scale.display === 'dim', name + ' scale display remains configurable');
+    await page.click('[data-display="highlight"]');
+    await page.click('#scaleMenu [data-tool="scale"]');
+    check(await page.isHidden('#scaleMenu'), name + ' Pick notes collapses the open menu');
+    await page.click('#scaleToggle');
+    await page.click('[data-source="degrees"]');
+    check(await page.locator('#scaleToggle.is-active').count() === 0 && await page.locator('#chordToggle.is-active').count() === 1,
+      name + ' choosing a defined scale ends note-picking and restores the previous tool');
+    await page.click('[data-scale-off]');
+    await page.waitForTimeout(300);
+    check(await page.isHidden('#scaleMenu') && (await stored(page)).scale.source === 'none'
+      && (await stored(page)).scale.degrees === '0 4 7', name + ' turning off closes the flyout without deleting degrees');
+    await page.click('#scaleToggle');
+    if (name === 'desktop') check(await page.evaluate(() => document.activeElement?.dataset.tool) === 'scale',
+      name + ' focus lands on Pick notes when scale is off');
+    await close();
+    check(await page.isHidden('#scaleMenu'), name + ' Escape closes the scale flyout');
 
     // Tuning fields are readable on touch screens and only commit completed edits.
     check(await page.locator('#axis0').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16)
@@ -293,7 +338,7 @@ try {
     await page.click('#lattice', { position: { x: 5, y: 5 } }).catch(() => {});
 
     // Every popover opens and Escape closes it
-    for (const id of ['tuningPop', 'scalePop', 'viewPop', 'exportPop']) {
+    for (const id of ['tuningPop', 'viewPop', 'exportPop']) {
       await open(id);
       check(await page.isVisible(`#${id}`), `${name}: ${id} opens`);
       await close();
@@ -319,7 +364,8 @@ try {
     await page.keyboard.press('Enter');
     check(await page.isHidden('[data-axis-step="1"]'), name + ' no arbitrary step buttons in JI');
 
-    await open('scalePop');
+    await open('viewPop');
+    if (!await page.locator('#commaOptions').evaluate(el => el.open)) await page.click('#commaOptions summary');
     await page.check('#commaEnabled');
     await page.waitForTimeout(300);
     check((await page.locator('#commaList button').count()) > 0, `${name}: the comma finder lists commas`);
@@ -343,17 +389,20 @@ try {
     check(await page.inputValue('#axis1') === '+4g' && await page.textContent('#axis1Val') === '≈ 16/13',
       name + ' temperament references leave the generator alone');
     await page.selectOption('#axis1Ref', '');
-    await open('scalePop');
+    await open('viewPop');
+    if (!await page.locator('#commaOptions').evaluate(el => el.open)) await page.click('#commaOptions summary');
     await page.check('#commaEnabled');
     await page.waitForTimeout(300);
     check((await page.textContent('#commaList')).includes('81/80'), `${name}: meantone shows 81/80 vanishing`);
+    await page.uncheck('#commaEnabled');
+    await close();
+    await page.click('#scaleToggle');
     await page.click('[data-source="mos"]');
     await page.waitForTimeout(200);
     check((await page.textContent('#scaleSummary')).startsWith('5L 2s'), `${name}: meantone MOS defaults to 5L 2s`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-temperament.png` });
-    await page.click('[data-source="none"]');
-    await page.uncheck('#commaEnabled');
-    await close();
+    await page.click('[data-scale-off]');
+    check(await page.isHidden('#scaleMenu'), name + ' Turn off closes the scale flyout');
 
     // A new chord from the shape list
     await choose('chordToggle', '[data-edit="new"]');
