@@ -252,6 +252,10 @@ try {
     await page.click('#scaleToggle');
     check(await page.isVisible('#scaleMenu') && await page.isHidden('#scaleRows')
       && await page.locator('#scaleMenu #commaEnabled').count() === 0, name + ' simple scale choices, no comma controls');
+    check(await page.isVisible('#displaySeg') && await page.isDisabled('[data-display="highlight"]'),
+      name + ' display controls keep their place with the scale off');
+    check(await page.locator('#scaleSummary').count() === 0 && await page.isHidden('#scaleError'),
+      name + ' removes the redundant summary, with errors hidden by default');
     await page.click('#chordToggle');
     check(await page.isHidden('#scaleMenu') && await page.isVisible('#chordMenu'), name + ' only one dock menu open');
     await close();
@@ -271,7 +275,11 @@ try {
     await page.click('#scaleToggle');
     check(await page.isVisible('#scaleDegreesInput') && await page.isHidden('#mosSizeSelect'),
       name + ' only the current source settings are shown');
+    await page.fill('#scaleDegreesInput', 'banana');
+    check(await page.isVisible('#scaleError') && await page.getAttribute('#scaleDegreesInput', 'aria-invalid') === 'true',
+      name + ' invalid degrees still get feedback beside the field');
     await page.fill('#scaleDegreesInput', '0 4 7');
+    check(await page.isHidden('#scaleError'), name + ' a valid scale has no redundant text');
     await page.press('#scaleDegreesInput', 'ArrowLeft');
     check(await page.evaluate(() => document.activeElement.id) === 'scaleDegreesInput', name + ' text input keeps its caret');
     await page.press('#scaleDegreesInput', 'Enter');
@@ -279,14 +287,48 @@ try {
       name + ' Enter closes and preserves the selected scale');
     check(await page.textContent('#scaleToggleName') === '3 notes' && await page.textContent('#scaleToggle .dock-label') === 'Scale', name + ' typed degrees update only the second line');
     await page.click('#scaleToggle');
+    const scaleLayout = () => page.evaluate(() => {
+      const rect = sel => document.querySelector(sel).getBoundingClientRect();
+      return { settingsBottom: rect('#scaleRows').bottom, choicesTop: rect('#scaleMenu [data-tool="scale"]').top,
+        choicesBottom: rect('.scale-sources').bottom, displayTop: rect('#displaySeg').top,
+        displayBottom: rect('#displaySeg').bottom, footerTop: rect('#scaleMenu .dock-foot').top,
+        menuBottom: rect('#scaleMenu').bottom };
+    });
+    await page.waitForTimeout(180);
+    const degreesLayout = await scaleLayout();
+    const ordered = l => l.settingsBottom <= l.choicesTop + 1 && l.choicesBottom <= l.displayTop + 1
+      && l.displayBottom <= l.footerTop + 1;
+    const anchored = (a, b) => ['choicesTop', 'choicesBottom', 'displayTop', 'footerTop', 'menuBottom']
+      .every(k => Math.abs(a[k] - b[k]) <= 1);
+    check(ordered(degreesLayout), name + ' contextual fields, source choices, display and footer are in top-to-bottom order');
     await page.click('[data-source="odd"]');
     check(await page.isVisible('#oddLimitInput') && await page.isHidden('#scaleDegreesInput'),
       name + ' odd-limit settings replace the degrees field');
     check(await page.textContent('#scaleToggleName') === '5-odd-limit', name + ' odd limit is shown in the dock');
+    const oddLayout = await scaleLayout();
+    check(ordered(oddLayout) && anchored(degreesLayout, oddLayout) && await page.isHidden('#scaleError'),
+      name + ' changing to odd limit leaves the types and display anchored without summary text');
     await page.click('[data-source="mos"]');
     check(await page.isVisible('#mosSizeSelect') && await page.isVisible('#mosGeneratorInput') && await page.isHidden('#oddLimitInput'),
       name + ' MOS settings replace odd-limit settings');
     check(await page.textContent('#scaleToggleName') === '5L 2s MOS', name + ' resolved MOS label is shown in the dock');
+    const mosLayout = await scaleLayout();
+    check(ordered(mosLayout) && anchored(degreesLayout, mosLayout) && await page.isHidden('#scaleError'),
+      name + ' taller MOS settings grow upward while the source choices and display stay rooted');
+    if (name === 'phone') {
+      await page.setViewportSize({ width: opts.viewport.width, height: 520 });
+      const compact = await page.evaluate(() => {
+        const menu = document.querySelector('#scaleMenu'), body = document.querySelector('#scaleBody');
+        const display = document.querySelector('#displaySeg'), footer = menu.querySelector('.dock-foot');
+        const before = [display.getBoundingClientRect().top, footer.getBoundingClientRect().top];
+        body.scrollTop = 0;
+        const after = [display.getBoundingClientRect().top, footer.getBoundingClientRect().top];
+        return body.scrollHeight > body.clientHeight && before.every((v, i) => Math.abs(v - after[i]) <= 1)
+          && footer.getBoundingClientRect().bottom <= menu.getBoundingClientRect().bottom + 1;
+      });
+      check(compact, name + ' short viewport scrolls the upper body without moving display controls or footer');
+      await page.setViewportSize(opts.viewport);
+    }
     await page.click('[data-display="dim"]');
     await page.waitForTimeout(300);
     check((await stored(page)).scale.display === 'dim', name + ' scale display remains configurable');
@@ -425,7 +467,7 @@ try {
     await page.click('#scaleToggle');
     await page.click('[data-source="mos"]');
     await page.waitForTimeout(200);
-    check((await page.textContent('#scaleSummary')).startsWith('5L 2s'), `${name}: meantone MOS defaults to 5L 2s`);
+    check(await page.textContent('#scaleToggleName') === '5L 2s MOS' && await page.isHidden('#scaleError'), `${name}: meantone MOS defaults to 5L 2s without summary text`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-temperament.png` });
     await page.click('[data-scale-off]');
     check(await page.isHidden('#scaleMenu'), name + ' Turn off closes the scale flyout');

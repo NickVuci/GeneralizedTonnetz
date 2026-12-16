@@ -860,15 +860,18 @@ const scaleFly = createFlyout({
 });
 // Resolve the selection from current state, not a possibly stale rendered frame.
 let dockScaleCache;
-function renderScaleToggle() {
-  const { scale } = store.get();
-  const picking = ui.tool === 'scale';
+function getDockScaleResult(scale = store.get().scale) {
   const b = getBundle();
   const key = JSON.stringify(scale);
   if (dockScaleCache?.bundle !== b || dockScaleCache.key !== key) {
     dockScaleCache = { bundle: b, key, result: resolveScale(scale, b.tuning, b.axes.map(a => a.text)) };
   }
-  const result = dockScaleCache.result;
+  return dockScaleCache.result;
+}
+function renderScaleToggle() {
+  const { scale } = store.get();
+  const picking = ui.tool === 'scale';
+  const result = getDockScaleResult(scale);
   const name = scaleDockLabel(scale, result, picking);
   const toggle = $('scaleToggle');
   if ($('scaleToggleName').textContent !== name) $('scaleToggleName').textContent = name;
@@ -1125,6 +1128,24 @@ $('chordAddBtn').addEventListener('click', addChord);
 $('chordPitches').addEventListener('keydown', e => { if (e.key === 'Enter' && ui.chordEdit === 'new') addChord(); });
 
 // ── scale ──
+// When the top section must scroll, start with the source choices visible
+// and preserve the chosen row after its settings expand. The body can then
+// be scrolled independently to reach the settings.
+function revealScaleChoices(choice) {
+  if (!scaleFly.isOpen()) return;
+  const body = $('scaleBody');
+  body.scrollTop = Math.max(0, body.scrollHeight - body.clientHeight);
+  if (!choice || !body.contains(choice)) return;
+  const bottom = body.getBoundingClientRect();
+  const row = choice.getBoundingClientRect();
+  if (row.top < bottom.top) body.scrollTop -= bottom.top - row.top;
+  else if (row.bottom > bottom.bottom) body.scrollTop += row.bottom - bottom.bottom;
+}
+$('scaleToggle').addEventListener('click', () => revealScaleChoices(document.activeElement));
+$('scaleMenu').addEventListener('click', e => {
+  const source = e.target.closest('[data-source]');
+  if (source) revealScaleChoices(source);
+});
 $('scaleMenu').querySelector('[data-tool="scale"]').addEventListener('click', () => selectTool('scale'));
 $('scaleMenu').querySelector('[data-scale-off]').addEventListener('click', () => {
   scaleFly.hide({ focus: true });
@@ -1172,12 +1193,14 @@ $('commaList').addEventListener('click', e => {
 });
 
 function renderScaleResult() {
-  const scene = view.getScene();
-  if (!scene) return;
-  const s = store.get();
-  const r = scene.scale;
-  $('scaleSummary').textContent = s.scale.source === 'none' ? '' : (r.error || r.summary);
-  $('scaleSummary').classList.toggle('is-error', !!r.error);
+  const { scale } = store.get();
+  const error = getDockScaleResult(scale).error || '';
+  const feedback = $('scaleError');
+  if (feedback.textContent !== error) feedback.textContent = error;
+  feedback.hidden = !error;
+  // Keep error feedback by the relevant field; valid scales need no summary.
+  $('scaleDegreesInput').setAttribute('aria-invalid', String(scale.source === 'degrees' && !!error));
+  $('mosGeneratorInput').setAttribute('aria-invalid', String(scale.source === 'mos' && !!error));
   if (scaleFly.isOpen()) scaleFly.place();
 }
 
@@ -1501,7 +1524,7 @@ function syncAll() {
   syncSeg('source', s.scale.source);
   document.querySelector('[data-source="mos"]').disabled = d === 'ji';
   document.querySelectorAll('[data-src]').forEach(el => { el.hidden = el.dataset.src !== s.scale.source; });
-  $('displaySeg').hidden = s.scale.source === 'none';
+  $('displaySeg').querySelectorAll('button').forEach(btn => { btn.disabled = s.scale.source === 'none'; });
   $('scaleRows').hidden = s.scale.source === 'none';
   setVal('scaleDegreesInput', s.scale.degrees);
   $('scaleDegreesInput').placeholder = d === 'ji' ? '1/1 9/8 5/4 4/3 3/2 5/3 15/8' : d === 'edo' ? '0 2 4 5 7 9 11' : '1/1 9/8 5/4 4/3 3/2 5/3 15/8';

@@ -98,7 +98,7 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
 - **Layout.** One top bar holds the tuning (EDO size and name as one pill) and the
   axes; Playback, View, Export and a shortcuts list open as menus (bottom sheets on
-  phones). Scale and chord choices open from matching two-line buttons in the bottom dock: the permanent tool label above its current scale (Off, note count, MOS name, or odd limit) or chord shape (Any or a named shape). Both keep their icons and stable widths on phones. Map-style controls on the right of the lattice hold the camera, the 3D
+  phones). Scale and chord choices open from matching two-line buttons in the bottom dock: the permanent tool label above its current scale (Off, note count, MOS name, or odd limit) or chord shape (Any or a named shape). Both keep their icons and stable widths on phones. Scale-specific fields open above the scale choices; the Highlight/Dim/Hide row and the action buttons stay at the bottom as the menu expands upward. Map-style controls on the right of the lattice hold the camera, the 3D
   planes, undo and the lattice type. Choices that rarely change are one button
   that shows the current choice and extends to show the rest; picking one, Escape,
   Tab or a press elsewhere collapses it. Menus move keyboard focus in and back out
