@@ -430,44 +430,55 @@ svg .fill { fill: currentColor; fill-opacity: .22; }
 .strip button[aria-checked="true"] { background: var(--blue); color: var(--on-blue); }
 .strip svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
-/* The chord-shape button and its list. */
-#chordToggle { max-width: 200px; min-width: 0; }
-#chordToggle .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#chordToggle.is-active { border-color: var(--blue); background: var(--blue-soft); }
-#chordToggle[aria-expanded="true"] { background: var(--blue-soft); }
+/* Scale and chord buttons use the same dock flyout style. */
+:is(#scaleToggle, #chordToggle) { max-width: 200px; min-width: 0; }
+:is(#scaleToggle, #chordToggle) .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:is(#scaleToggle, #chordToggle).is-active { border-color: var(--blue); background: var(--blue-soft); }
+:is(#scaleToggle, #chordToggle)[aria-expanded="true"] { background: var(--blue-soft); }
 #chordToggle.is-broken .name { text-decoration: line-through; color: var(--ink-muted); }
-#chordToggle .caret { width: 10px; height: 6px; flex: none; stroke-width: 1.5; color: var(--ink-muted); transition: transform .15s; }
-#chordToggle[aria-expanded="true"] .caret { transform: rotate(180deg); }
-.chord-menu {
-  width: 248px; max-width: calc(100% - 16px); max-height: min(62vh, calc(100% - 80px)); overflow-y: auto;
+:is(#scaleToggle, #chordToggle) .caret { width: 10px; height: 6px; flex: none; stroke-width: 1.5; color: var(--ink-muted); transition: transform .15s; }
+:is(#scaleToggle, #chordToggle)[aria-expanded="true"] .caret { transform: rotate(180deg); }
+.dock-menu {
+  width: 248px; max-width: calc(100% - 16px); max-height: min(62vh, calc(100% - 80px), var(--flyout-space, 100%)); overflow-y: auto;
   padding: 5px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent;
 }
-.chord-row { display: flex; align-items: center; gap: 2px; }
-.chord-opt {
+.dock-row { display: flex; align-items: center; gap: 2px; }
+.dock-opt {
   appearance: none; flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 10px;
   border: 0; border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer;
   font: 500 13px/1 var(--font-sans); text-align: left;
 }
-.chord-opt:hover { background: var(--blue-soft); }
-.chord-opt[aria-pressed="true"] { background: var(--blue); color: var(--on-blue); }
-.chord-opt .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chord-opt .swatch { width: 12px; height: 12px; border-radius: 2px; flex: none; }
-.chord-opt[aria-pressed="true"] .swatch { box-shadow: 0 0 0 1.5px var(--on-blue); }
-.chord-opt svg, .chord-edit svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.chord-opt .count { font: 500 11px/1 var(--font-mono); color: var(--ink-muted); }
-.chord-opt kbd { font: 500 10px/1 var(--font-mono); color: var(--ink-muted); border: 1px solid var(--hairline); border-radius: 4px; padding: 2px 4px; }
-.chord-opt[aria-pressed="true"] :is(.count, kbd) { color: inherit; border-color: currentColor; opacity: .75; }
-.chord-opt.is-broken .name { text-decoration: line-through; opacity: .6; }
+.dock-opt:hover { background: var(--blue-soft); }
+.dock-opt:disabled { opacity: .45; cursor: default; background: transparent; }
+.dock-opt[aria-checked="true"] { background: var(--blue-soft); color: var(--ink); }
+.dock-opt[aria-pressed="true"] { background: var(--blue); color: var(--on-blue); }
+.dock-opt .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-opt .swatch { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+.dock-opt[aria-pressed="true"] .swatch { box-shadow: 0 0 0 1.5px var(--on-blue); }
+.dock-opt svg, .chord-edit svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.dock-opt .count { font: 500 11px/1 var(--font-mono); color: var(--ink-muted); }
+.dock-opt kbd { font: 500 10px/1 var(--font-mono); color: var(--ink-muted); border: 1px solid var(--hairline); border-radius: 4px; padding: 2px 4px; }
+.dock-opt[aria-pressed="true"] :is(.count, kbd) { color: inherit; border-color: currentColor; opacity: .75; }
+.dock-opt.is-broken .name { text-decoration: line-through; opacity: .6; }
 .chord-edit {
   appearance: none; flex: none; display: grid; place-items: center; width: 32px; height: 32px;
   border: 0; border-radius: 8px; background: transparent; color: var(--ink-muted); cursor: pointer;
 }
 .chord-edit:hover { background: var(--blue-soft); color: var(--ink); }
-.chord-foot { display: flex; gap: 2px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--hairline); }
-.chord-foot .chord-opt { color: var(--blue); }
-.chord-foot .chord-opt.danger { flex: none; color: var(--alert); }
-@media (pointer: coarse) { .chord-opt kbd { display: none; } .chord-opt { height: 42px; } .chord-edit { width: 40px; height: 40px; } }
-@media (prefers-reduced-motion: reduce) { .flyout-menu { animation: none; } #chordToggle .caret { transition: none; } }
+.dock-foot { display: flex; gap: 2px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--hairline); }
+.dock-foot .dock-opt { color: var(--blue); }
+.dock-foot .dock-opt.danger { flex: none; color: var(--alert); }
+.scale-menu { width: 280px; }
+.scale-sources { display: grid; }
+.scale-settings { margin: 4px 4px 0; padding: 8px 6px 4px; border-top: 1px solid var(--hairline); gap: 7px; }
+.scale-settings .row { grid-template-columns: 76px minmax(0, 1fr); gap: 6px; }
+.scale-settings .seg button { padding-inline: 6px; }
+.scale-settings .summary { overflow-wrap: anywhere; }
+.scale-done { justify-content: center; }
+.scale-done .name { flex: none; }
+#commaOptions summary .dot { margin-left: auto; }
+@media (pointer: coarse) { .dock-opt kbd { display: none; } .dock-opt { height: 42px; } .chord-edit { width: 40px; height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .flyout-menu { animation: none; } :is(#scaleToggle, #chordToggle) .caret { transition: none; } }
 
 /* Phones: the whole dock fits without scrolling. Below 350px the tools keep
    their icons and their names stay available to screen readers. */
@@ -475,7 +486,7 @@ svg .fill { fill: currentColor; fill-opacity: .22; }
   .dock { gap: 2px; padding: 3px; }
   .dock .chip { padding: 0 6px; font-size: 12px; gap: 5px; }
   .dock .sep { margin: 0 1px; }
-  #chordToggle { max-width: 120px; }
+  :is(#scaleToggle, #chordToggle) { max-width: 120px; }
 }
 @media (max-width: 350px) {
   .dock :is([data-tool], #build) svg { display: block; }

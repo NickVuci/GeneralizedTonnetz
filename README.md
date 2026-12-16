@@ -79,11 +79,11 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   These copies have no number, are not steps, and taps pass through them to the
   lattice. Turn them off with *View → Chord copies*. Editing a chord's name or colour updates its steps;
   steps keep their notes when its pitches change.
-- **Scales.** Typed degrees, MOS (named `xL ys`, with modes; in a temperament
+- **Scales.** Open the Scale button in the bottom dock to pick notes, type degrees, choose a MOS (named `xL ys`, with modes; in a temperament
   from its generator in cents, up to 36 notes) or an odd-limit set;
   highlight, dim or hide the rest. *Fill scale* in a chord's editor adds that
   chord on every scale degree where it fits, in pitch order.
-- **Commas.** In JI, find every ratio within a cents window (and its inversion),
+- **Commas.** Under View → Commas, in JI, find every ratio within a cents window (and its inversion),
   listed smallest first and drawn in burgundy dashed rings. In an EDO or a
   temperament the same switch shows the *tempering view*: every note that sounds
   the unison is marked, and listed as the JI comma it stands for (81/80 in
@@ -97,8 +97,8 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
 - **Old links still work.** Share links and saved state from the previous
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
 - **Layout.** One top bar holds the tuning (EDO size and name as one pill) and the
-  axes; Scale, View, Export and a shortcuts list open as menus (bottom sheets on
-  phones). Map-style controls on the right of the lattice hold the camera, the 3D
+  axes; Playback, View, Export and a shortcuts list open as menus (bottom sheets on
+  phones). Scale and chord choices open from matching flyout buttons in the bottom dock. Map-style controls on the right of the lattice hold the camera, the 3D
   planes, undo and the lattice type. Choices that rarely change are one button
   that shows the current choice and extends to show the rest; picking one, Escape,
   Tab or a press elsewhere collapses it. Menus move keyboard focus in and back out
@@ -106,8 +106,8 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
 - **Clicking.** The dock at the bottom of the lattice picks what a click does
   (keys 0–9 and B):
   - *Play*: hear notes, or click inside a chord to select its step and hear it.
-  - *Scale*: click notes to add or remove them from the scale (starting from the
-    current MOS or odd-limit set if one is shown).
+  - *Scale → Pick notes* (1): click notes to add or remove them from the scale (starting from the
+    current MOS or odd-limit set if one is shown). Degrees, MOS and Odd limit expose only their own settings; Turn off removes highlighting without deleting the saved scale entry.
   - *Any*: click inside a shape to add it as a step, or click it again to remove it; click a note to hear it.
   - **New chord** lets you pick individual notes and identifies matching chord types. The shape menu lists named chords, their counts, editing controls and an option to clear the track.
   Hovering shows a dashed preview of the chord a click would add or remove.

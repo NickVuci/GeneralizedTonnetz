@@ -9,7 +9,7 @@ import { createProgression } from './ui/progression.js?v=1.3.4';
 import { createStore } from './ui/store.js?v=1.3.3';
 import { bindTuningDraft } from './ui/tuningDraft.js';
 import { createLatticeView } from './ui/latticeView.js?v=1.3.2';
-import { createFlyout, closeFlyout } from './ui/flyout.js?v=1.3.2';
+import { createFlyout, closeFlyout } from './ui/flyout.js?v=1.3.6';
 import {
   exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview, drawViewPreview,
 } from './ui/exporter.js?v=1.3.2';
@@ -77,6 +77,7 @@ const params = new URLSearchParams(location.search);
 const embed = params.get('embed') === '1';
 const demo = params.get('demo') === '22edo';
 const ui = {
+  lastNonScaleTool: 'chord',
   tool: 'chord',      // 'play', 'scale' (pick scale notes) or 'chord' (place the active chord type)
   ghost: null,        // preview of what a click would do, under the mouse
   selected: null,     // node id
@@ -240,7 +241,8 @@ function afterRender() {
   clearTimeout(afterTimer);
   afterTimer = setTimeout(() => {
     renderDock();
-    if (ui.pop === 'scalePop') renderScaleResult();
+    if (scaleFly.isOpen()) renderScaleResult();
+    if (ui.pop === 'viewPop') renderCommaResult();
     if (ui.pop === 'chordPop') renderChordPop();
     if (ui.pop === 'exportPop' && ui.output === 'custom') drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
     updateReadout();
@@ -488,7 +490,7 @@ function openPop(id, anchor) {
   ui.popAnchor = anchor;
   if (anchor?.dataset.pop) anchor.setAttribute('aria-expanded', 'true');
   pop.hidden = false;
-  if (id === 'scalePop') renderScaleResult();
+  if (id === 'viewPop') renderCommaResult();
   if (id === 'chordPop') renderChordPop();
   if (id === 'exportPop') {
     setOutput('view');
@@ -568,7 +570,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (!builder.current() && /^[0-9]$/.test(e.key)) {
-    // 0 Play, 1 Scale, 2 Any, then each chord shape in dock order.
+    // 0 Play, 1 Pick scale notes, 2 Any, then each chord shape in dock order.
     const tool = ['play', 'scale', 'any', ...dockTypes().map(t => t.id)][Number(e.key)];
     if (tool) { closeFlyout(); selectTool(tool); e.preventDefault(); }
   }
@@ -838,9 +840,8 @@ $('zoomInBtn').addEventListener('click', () => view.zoomCentre(1.2));
 $('zoomOutBtn').addEventListener('click', () => view.zoomCentre(1 / 1.2));
 
 // ── dock: what a click does ──
-// Play and Scale are always in view. Chord shapes sit behind one button
-// that shows the current shape and extends upward into the full list, with
-// editing, a new shape and clearing every placed chord.
+// Play remains a direct tool. Scale and chord choices share an upward
+// flyout, with the current choice shown on the dock button.
 const ANY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18L12 4z"/><path d="M7.5 12h9"/></svg>';
 const EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
 const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
@@ -853,9 +854,33 @@ function dockTypes() {
   return store.get().chords.types.filter(t => !scene?.resolvedChords.get(t.id)?.needs3d);
 }
 
+const scaleFly = createFlyout({
+  toggle: $('scaleToggle'), menu: $('scaleMenu'), side: 'above',
+  pick: '[data-tool="scale"], [data-scale-off], [data-scale-done]',
+  beforeOpen: () => { closePop(); renderScaleResult(); },
+});
+const SCALE_NAMES = { none: 'Scale', degrees: 'Degrees', mos: 'MOS', odd: 'Odd limit' };
+
+function renderScaleToggle() {
+  const { scale } = store.get();
+  const picking = ui.tool === 'scale';
+  const name = picking ? 'Pick notes' : SCALE_NAMES[scale.source];
+  const toggle = $('scaleToggle');
+  if ($('scaleToggleName').textContent !== name) $('scaleToggleName').textContent = name;
+  toggle.classList.toggle('is-active', picking);
+  toggle.setAttribute('aria-label', name === 'Scale' ? name : `Scale: ${name}`);
+  $('scaleMenu').querySelector('[data-tool="scale"]').setAttribute('aria-pressed', String(picking));
+  $('scaleMenu').querySelector('[data-scale-off]').disabled = scale.source === 'none' && !picking;
+  if (scaleFly.isOpen()) scaleFly.place();
+}
+
+function stopPickingScale() {
+  if (ui.tool === 'scale') selectTool(ui.lastNonScaleTool === 'play' ? 'play' : store.get().chords.active);
+}
+
 const chordFly = createFlyout({
   toggle: $('chordToggle'), menu: $('chordMenu'), side: 'above',
-  beforeOpen: () => { if (ui.pop === 'chordPop') closePop(); },
+  beforeOpen: closePop,
 });
 
 let dockKey = '';
@@ -864,12 +889,13 @@ function renderDock() {
   const scene = view.getScene();
   const types = dockTypes();
   for (const b of $('dock').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(ui.tool === b.dataset.tool));
+  renderScaleToggle();
 
   const counts = new Map();
   for (const p of s.progression.steps) counts.set(p.typeId, (counts.get(p.typeId) || 0) + 1);
   const errorOf = t => scene?.resolvedChords.get(t.id)?.error || '';
   const key = JSON.stringify([ui.tool === 'chord', s.chords.active, types.map(t => [t.id, t.name, t.color, errorOf(t)]), [...counts]]);
-  if (key === dockKey) return;
+  if (key === dockKey) { if (chordFly.isOpen()) chordFly.place(); return; }
   dockKey = key;
 
   // The button shows the current shape, highlighted while clicks place it.
@@ -886,23 +912,24 @@ function renderDock() {
 
   // The list: Any, every shape with its count and an edit button, then New and Clear.
   const key9 = k => (k <= 9 ? `<kbd>${k}</kbd>` : '');
-  let html = `<div class="chord-row"><button type="button" class="chord-opt" data-tool="any" aria-pressed="${!active}" title="Place the shape you click inside">${ANY_ICON}<span class="name">Any</span>${key9(2)}</button></div>`;
+  let html = `<div class="dock-row"><button type="button" class="dock-opt" data-tool="any" aria-pressed="${!active}" title="Place the shape you click inside">${ANY_ICON}<span class="name">Any</span>${key9(2)}</button></div>`;
   types.forEach((t, k) => {
     const err = errorOf(t);
     const c = counts.get(t.id) || 0;
-    html += `<div class="chord-row"><button type="button" class="chord-opt${err ? ' is-broken' : ''}" data-tool="${esc(t.id)}" aria-pressed="${active?.id === t.id}"${err ? ` title="${esc(err)}"` : ''}>`
+    html += `<div class="dock-row"><button type="button" class="dock-opt${err ? ' is-broken' : ''}" data-tool="${esc(t.id)}" aria-pressed="${active?.id === t.id}"${err ? ` title="${esc(err)}"` : ''}>`
       + `<span class="swatch" style="background:${esc(t.color)}"></span><span class="name">${esc(t.name)}</span>${c ? `<span class="count" title="${c} placed">×${c}</span>` : ''}${key9(k + 3)}</button>`
       + `<button type="button" class="chord-edit" data-edit="${esc(t.id)}" title="Edit ${esc(t.name)}" aria-label="Edit ${esc(t.name)}">${EDIT_ICON}</button></div>`;
   });
   const placed = s.progression.steps.length;
-  html += `<div class="chord-foot"><button type="button" class="chord-opt" data-edit="new">${PLUS_ICON}<span class="name">New chord</span></button>`;
-  if (placed) html += `<button type="button" class="chord-opt danger" id="clearAllChip" title="Remove all placed chords">${TRASH_ICON}<span class="name">Clear ${placed}</span></button>`;
+  html += `<div class="dock-foot"><button type="button" class="dock-opt" data-edit="new">${PLUS_ICON}<span class="name">New chord</span></button>`;
+  if (placed) html += `<button type="button" class="dock-opt danger" id="clearAllChip" title="Remove all placed chords">${TRASH_ICON}<span class="name">Clear ${placed}</span></button>`;
   html += '</div>';
   $('chordMenu').innerHTML = html;
   if (chordFly.isOpen()) chordFly.place();
 }
 
 function selectTool(tool) {
+  if (tool !== 'scale') ui.lastNonScaleTool = tool === 'play' ? 'play' : 'chord';
   if (ui.pop === 'chordPop') closePop();
   if (tool === 'play' || tool === 'scale') {
     ui.tool = tool;
@@ -1089,19 +1116,38 @@ function addChord() {
 $('chordAddBtn').addEventListener('click', addChord);
 $('chordPitches').addEventListener('keydown', e => { if (e.key === 'Enter' && ui.chordEdit === 'new') addChord(); });
 
-// ── scale and commas ──
+// ── scale ──
+$('scaleMenu').querySelector('[data-tool="scale"]').addEventListener('click', () => selectTool('scale'));
+$('scaleMenu').querySelector('[data-scale-off]').addEventListener('click', () => {
+  scaleFly.hide({ focus: true });
+  stopPickingScale();
+  if (store.get().scale.source !== 'none') store.update(s => { s.scale.source = 'none'; });
+});
 bindSeg('source', src => {
   if (src === 'mos' && store.get().tuning.domain === 'ji') return;
-  store.update(s => { s.scale.source = src; });
+  stopPickingScale();
+  if (store.get().scale.source !== src) store.update(s => { s.scale.source = src; });
 });
 bindSeg('display', d => store.update(s => { s.scale.display = d; }));
 onInput('scaleDegreesInput', (s, el) => { s.scale.degrees = el.value; });
 onInput('mosGeneratorInput', (s, el) => { s.scale.mosGenerator = el.value; });
+for (const id of ['scaleDegreesInput', 'mosGeneratorInput', 'oddLimitInput']) {
+  $(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      scaleFly.hide({ focus: true });
+    }
+  });
+}
 onChange('mosSizeSelect', (s, el) => { s.scale.mosSize = Number(el.value); s.scale.mosRotation = 0; });
 onChange('mosRotationSelect', (s, el) => { s.scale.mosRotation = Number(el.value); });
 $('oddLimitInput').addEventListener('input', e => {
   const n = Number(e.target.value);
   if (Number.isInteger(n) && n >= 1) store.update(s => { s.scale.oddLimit = n; });
+});
+// ── commas: separate advanced view overlay ──
+$('commaOptions').addEventListener('toggle', () => {
+  if ($('commaOptions').open) { renderCommaResult(); positionPop(); }
 });
 onChange('commaEnabled', (s, el) => { s.commas.enabled = el.checked; });
 onInput('commaMin', (s, el) => { s.commas.min = Number(el.value); });
@@ -1124,6 +1170,13 @@ function renderScaleResult() {
   const r = scene.scale;
   $('scaleSummary').textContent = s.scale.source === 'none' ? '' : (r.error || r.summary);
   $('scaleSummary').classList.toggle('is-error', !!r.error);
+  if (scaleFly.isOpen()) scaleFly.place();
+}
+
+function renderCommaResult() {
+  const scene = view.getScene();
+  if (!scene || !$('commaOptions').open) return;
+  const s = store.get();
   const list = $('commaList');
   if (!s.commas.enabled) { list.innerHTML = ''; return; }
   const items = listCommas(scene.nodes, scene.tuning, scene.axes);
@@ -1395,7 +1448,7 @@ function syncAll() {
   }
   syncSeg('geometry', s.view.geometry);
   showChoice($('layoutToggle'), $('layoutMenu').querySelector(`[data-geometry="${s.view.geometry}"]`), 'Lattice');
-  $('scaleDot').hidden = s.scale.source === 'none' && !s.commas.enabled;
+  $('commaDot').hidden = !s.commas.enabled;
 
   // Tuning popover
   markCurrentPreset();
@@ -1436,7 +1489,7 @@ function syncAll() {
   setVal('baseHzInput', s.audio.baseHz);
   setVal('timbreSelect', s.audio.timbre);
 
-  // Scale popover
+  // Scale dock menu
   syncSeg('source', s.scale.source);
   document.querySelector('[data-source="mos"]').disabled = d === 'ji';
   document.querySelectorAll('[data-src]').forEach(el => { el.hidden = el.dataset.src !== s.scale.source; });
@@ -1459,6 +1512,7 @@ function syncAll() {
     $('mosRotationSelect').innerHTML = Array.from({ length: modes }, (_, k) => `<option value="${k}">${k + 1}</option>`).join('');
     $('mosRotationSelect').value = String(s.scale.mosRotation % modes);
   }
+  // Advanced View comma overlay
   $('commaEnabledLabel').textContent = d === 'ji' ? 'Find commas' : 'Vanishing commas';
   $('commaRange').hidden = d !== 'ji';
   $('commaInverseRow').hidden = d !== 'ji';
@@ -1477,7 +1531,8 @@ function syncAll() {
   setVal('exportTransparent', s.export.transparent);
   setVal('exportCaption', s.export.caption);
 
-  if (ui.pop === 'scalePop') renderScaleResult();
+  if (scaleFly.isOpen()) renderScaleResult();
+  if (ui.pop === 'viewPop') renderCommaResult();
   if (ui.pop === 'chordPop') renderChordPop();
   if (ui.pop === 'exportPop' && ui.output === 'custom') drawExportPreview($('exportPreview'), s, b, view.size());
   renderDock();
