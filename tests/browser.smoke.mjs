@@ -236,6 +236,53 @@ try {
     check(await page.getAttribute('[data-tool="scale"]', 'aria-pressed') === 'false' && await page.locator('#chordToggle.is-active').count() === 1,
       `${name}: choosing a shape leaves the scale tool`);
 
+    // Tuning fields are readable on touch screens and only commit completed edits.
+    check(await page.locator('#axis0').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16)
+      && await page.locator('#edoInput').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= (name === 'phone' ? 16 : 14)),
+      `${name}: tuning inputs are large enough for mobile focus`);
+    const initialTuning = (await stored(page)).tuning;
+    const initialView = (await stored(page)).view;
+    await page.click('#axis0');
+    check(await page.inputValue('#axis0') === '7', `${name}: focus edits the step, not a different source ratio`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    check(JSON.stringify((await stored(page)).tuning) === JSON.stringify(initialTuning), `${name}: focus and Escape preserve ratio anchors`);
+    await page.fill('#axis0', '1');
+    await page.waitForTimeout(300);
+    check((await stored(page)).tuning.axes[0] === initialTuning.axes[0] && await page.textContent('#derivedMain') === '3\\12',
+      `${name}: incomplete typing does not publish a new lattice`);
+    await page.fill('#axis0', '10');
+    await page.keyboard.press('Enter');
+    check(await page.inputValue('#axis0') === '10\\12' && await page.textContent('#derivedMain') === '6\\12', `${name}: Enter commits the entire edit`);
+    await page.fill('#axis0', 'bad');
+    await page.keyboard.press('Enter');
+    check(await page.getAttribute('#axis0', 'aria-invalid') === 'true' && await page.textContent('#derivedMain') === '6\\12',
+      `${name}: invalid drafts leave the previous lattice intact`);
+    await page.keyboard.press('Escape');
+    check(await page.inputValue('#axis0') === '10\\12' && await page.getAttribute('#axis0', 'aria-invalid') === 'false',
+      `${name}: Escape restores the last valid reading`);
+    await page.click('[data-axis-step="0"][data-direction="1"]');
+    check(await page.inputValue('#axis0') === '11\\12', `${name}: visible plus button steps the axis`);
+    await page.click('[data-axis-step="0"][data-direction="-1"]');
+    check(await page.inputValue('#axis0') === '10\\12', `${name}: visible minus button steps the axis`);
+    await page.fill('#axis0', '3/2');
+    await page.keyboard.press('Enter');
+    await page.fill('#edoInput', '22');
+    await page.waitForTimeout(300);
+    check((await stored(page)).tuning.edo === 12, `${name}: typing a new division count is a draft`);
+    await page.keyboard.press('Enter');
+    check(await page.inputValue('#axis0') === '13\\22', `${name}: ratio anchors still remap when divisions change`);
+    await page.fill('#edoInput', '0');
+    await page.keyboard.press('Enter');
+    check(await page.getAttribute('#edoInput', 'aria-invalid') === 'true' && await page.inputValue('#axis0') === '13\\22',
+      `${name}: invalid divisions do not change tuning`);
+    await page.keyboard.press('Escape');
+    await page.fill('#edoInput', '12');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    check((await stored(page)).view.spacing === initialView.spacing && (await stored(page)).view.cx === initialView.cx
+      && (await stored(page)).view.cy === initialView.cy, `${name}: tuning edits do not change camera zoom or pan`);
+
     // Arrow keys step an EDO axis
     await page.click('#axis0');
     await page.keyboard.press('ArrowUp');
@@ -261,12 +308,16 @@ try {
     check(await page.inputValue('#axis0') === '3/2' && await page.inputValue('#axis1') === '5/4'
       && await page.textContent('#derivedMain') === '6/5', `${name}: JI shows exact ratios on all three axes`);
     await page.fill('#axis1', '7/4');
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(100);
     check((await page.textContent('#axis1Val')).startsWith('≈ '), `${name}: a higher-limit JI axis shows a 5-limit approximation`);
     await page.fill('#axis1', 'nonsense');
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(100);
     check(await page.locator('#axis1Wrap.is-error').count() === 1, `${name}: a bad axis is flagged`);
     await page.fill('#axis1', '5/4');
+    await page.keyboard.press('Enter');
+    check(await page.isHidden('[data-axis-step="1"]'), name + ' no arbitrary step buttons in JI');
 
     await open('scalePop');
     await page.check('#commaEnabled');
@@ -284,6 +335,10 @@ try {
     await page.waitForFunction(() => document.getElementById('tuningName').textContent === 'Meantone');
     check(await page.inputValue('#axis1') === '+4g' && await page.textContent('#axis1Val') === '≈ 5/4',
       `${name}: meantone shows the generator count and 5-limit reference`);
+    await page.click('[data-axis-step="1"][data-direction="1"]');
+    check(await page.inputValue('#axis1') === '+5g', name + ' temperament step raises one generator');
+    await page.fill('#axis1', '5/4');
+    await page.keyboard.press('Enter');
     await page.selectOption('#axis1Ref', '16/13');
     check(await page.inputValue('#axis1') === '+4g' && await page.textContent('#axis1Val') === '≈ 16/13',
       name + ' temperament references leave the generator alone');

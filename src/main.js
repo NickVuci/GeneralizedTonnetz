@@ -7,6 +7,7 @@
 import { createBuilder } from './ui/builder.js?v=1.3.4';
 import { createProgression } from './ui/progression.js?v=1.3.4';
 import { createStore } from './ui/store.js?v=1.3.3';
+import { bindTuningDraft } from './ui/tuningDraft.js';
 import { createLatticeView } from './ui/latticeView.js?v=1.3.2';
 import { createFlyout, closeFlyout } from './ui/flyout.js?v=1.3.2';
 import {
@@ -601,31 +602,88 @@ bindSeg('domain', domain => {
     st.tuning.domain = domain;
   });
 });
-$('edoInput').addEventListener('input', e => {
-  const n = Number(e.target.value);
-  if (Number.isInteger(n) && n >= 1 && n <= 311) store.update(s => { s.tuning.edo = n; });
+const edoField = $('edoInput');
+const edoDraft = bindTuningDraft(edoField, {
+  edit: () => String(store.get().tuning.edo),
+  read: () => String(store.get().tuning.edo),
+  validate(text) {
+    const n = Number(text);
+    if (!/^\d+$/.test(text) || !Number.isInteger(n) || n < 1 || n > 311) throw new Error('Invalid divisions');
+    return n;
+  },
+  apply(n) {
+    if (n !== store.get().tuning.edo) store.update(s => { s.tuning.edo = n; }, { group: 'edoInput' });
+    edoField.setAttribute('aria-invalid', 'false');
+  },
+  onError() {
+    edoField.setAttribute('aria-invalid', 'true');
+    toast('Enter a division count from 1 to 311');
+  },
+  restore: syncAll,
 });
-$('edoInput').addEventListener('blur', e => { e.target.value = store.get().tuning.edo; });
+edoField.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault();
+  if (!edoDraft.commit()) return;
+  edoField.value = String(Math.max(1, Math.min(311, store.get().tuning.edo + (e.key === 'ArrowUp' ? 1 : -1))));
+  edoDraft.commit();
+});
+
+function generatorEdit([p, g]) {
+  return p ? `${p}p${g < 0 ? '-' : '+'}${Math.abs(g)}g` : `${g}g`;
+}
+
+function stepAxis(k, dir) {
+  const b = getBundle();
+  const d = b.tuning.domain;
+  if (d === 'ji') return null;
+  const v = b.axes[k].value;
+  return d === 'edo' ? String(mod(v + dir, b.tuning.edo)) : generatorEdit([v[0], v[1] + dir]);
+}
+
 for (const k of [0, 1, 2]) {
   const field = $(`axis${k}`);
-  field.addEventListener('focus', () => { field.value = store.get().tuning.axes[k]; });
-  field.addEventListener('blur', () => { field.value = field.dataset.resolved ?? store.get().tuning.axes[k]; });
-  onInput(`axis${k}`, (s, el) => { s.tuning.axes[k] = el.value; });
-  // ↑/↓ step an axis by one step (EDO) or one generator (temperament).
-  $(`axis${k}`).addEventListener('keydown', e => {
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    const b = getBundle();
-    const d = b.tuning.domain;
-    if (d === 'ji') return;
-    e.preventDefault();
-    const dir = e.key === 'ArrowUp' ? 1 : -1;
-    const v = b.axes[k].value;
-    let text;
-    if (d === 'edo') text = String(mod(v + dir, b.tuning.edo));
-    else { const g = v[1] + dir; text = v[0] ? `${v[0]}p${g < 0 ? '-' : '+'}${Math.abs(g)}g` : `${g}g`; }
-    e.target.value = text;
-    store.update(s => { s.tuning.axes[k] = text; }, { group: `axis${k}` });
+  const wrap = $(`axis${k}Wrap`);
+  const draft = bindTuningDraft(field, {
+    edit: () => field.dataset.edit,
+    read: () => field.dataset.resolved,
+    validate(text) {
+      const { value } = getBundle().tuning.resolveAxis(text);
+      if (Array.isArray(value) ? !value.every(Number.isSafeInteger) : typeof value === 'number' && !Number.isSafeInteger(value)) {
+        throw new Error('Invalid interval');
+      }
+      return text;
+    },
+    apply(text) {
+      if (store.get().tuning.axes[k] !== text) store.update(s => { s.tuning.axes[k] = text; }, { group: `axis${k}` });
+    },
+    onError() {
+      const d = store.get().tuning.domain;
+      field.setAttribute('aria-invalid', 'true');
+      wrap.classList.add('is-error');
+      $(`axis${k}Val`).textContent = 'Invalid interval';
+      toast(d === 'edo' ? 'Use steps, ratio or cents (7, 3/2, 700c)'
+        : d === 'ji' ? 'Enter a ratio (e.g. 3/2)' : 'Enter a ratio or generator count (e.g. 4g)');
+    },
+    restore: syncAll,
   });
+  field.addEventListener('keydown', e => {
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || getBundle().tuning.domain === 'ji') return;
+    e.preventDefault();
+    if (!draft.commit()) return;
+    field.value = stepAxis(k, e.key === 'ArrowUp' ? 1 : -1);
+    draft.commit();
+  });
+  for (const btn of wrap.querySelectorAll('[data-axis-step]')) {
+    btn.addEventListener('click', () => {
+      if (document.activeElement === field) {
+        if (!draft.commit()) return;
+        field.blur();
+      }
+      const text = stepAxis(k, Number(btn.dataset.direction));
+      if (text !== null) store.update(s => { s.tuning.axes[k] = text; }, { group: `axis${k}` });
+    });
+  }
 }
 $('temperamentSelect').innerHTML = TEMPERAMENTS.map(t => `<option value="${t.key}">${t.name}</option>`).join('');
 onChange('temperamentSelect', (s, el) => { s.tuning.temperament = el.value; s.tuning.generator = null; });
@@ -1296,6 +1354,8 @@ function syncAll() {
   $('tuningName').classList.toggle('ji-name', d === 'ji');
   $('edoInput').hidden = d !== 'edo';
   setVal('edoInput', s.tuning.edo);
+  $('edoInput').setAttribute('aria-invalid', 'false');
+  $('axes').dataset.steppable = String(d !== 'ji');
   $('temperamentRow').hidden = d !== 'temperament';
   setVal('temperamentSelect', s.tuning.temperament);
   for (const k of [0, 1, 2]) {
@@ -1303,6 +1363,12 @@ function syncAll() {
     const reading = a.error ? null : axisReading(b.tuning, a.value, a.ratio, k === 2 ? null : TONNETZ_BASIS[k]);
     const field = $(`axis${k}`);
     field.dataset.resolved = reading?.primary ?? s.tuning.axes[k];
+    // Keep the canonical ratio/step source on mere focus. Show the resolved step
+    // (without the EDO suffix) or generator count so it is ready to replace.
+    field.dataset.edit = a.error ? s.tuning.axes[k] : d === 'edo' ? String(a.value)
+      : d === 'temperament' ? generatorEdit(a.value) : field.dataset.resolved;
+    field.title = d === 'edo' ? 'Enter steps, a ratio, or cents' : d === 'ji'
+      ? 'Enter an exact ratio' : 'Enter a ratio or generator count';
     setVal(field.id, field.dataset.resolved);
     field.setAttribute('aria-invalid', String(!!a.error));
     $(`axis${k}Wrap`).classList.toggle('is-error', !!a.error);
