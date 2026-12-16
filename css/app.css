@@ -474,12 +474,21 @@ svg .fill { fill: currentColor; fill-opacity: .22; }
 .dock-foot { display: flex; gap: 2px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--hairline); }
 .dock-foot .dock-opt { color: var(--blue); }
 .dock-foot .dock-opt.danger { flex: none; color: var(--alert); }
-.scale-menu { width: 280px; }
+/* Flyout grows upward: source controls and display row keep their bottom
+   alignment. On short screens only the upper body scrolls. */
+.scale-menu { width: 280px; display: flex; flex-direction: column; overflow: hidden; }
+.scale-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; }
 .scale-sources { display: grid; }
-.scale-settings { margin: 4px 4px 0; padding: 8px 6px 4px; border-top: 1px solid var(--hairline); gap: 7px; }
+.scale-settings { margin: 0 4px 4px; padding: 6px 6px 8px; border-bottom: 1px solid var(--hairline); gap: 7px; }
 .scale-settings .row { grid-template-columns: 76px minmax(0, 1fr); gap: 6px; }
-.scale-settings .seg button { padding-inline: 6px; }
 .scale-settings .summary { overflow-wrap: anywhere; }
+.scale-settings .field[aria-invalid="true"] { border-color: var(--alert); }
+.scale-display { flex: none; margin: 4px 4px 0; }
+.scale-display button { padding-inline: 6px; }
+.scale-display button:disabled { opacity: .45; cursor: default; }
+.scale-display button:disabled:hover { background: transparent; color: var(--ink-muted); }
+.scale-display button:disabled[aria-checked="true"] { background: var(--blue); color: var(--on-blue); }
+.scale-menu .dock-foot { flex: none; }
 .scale-done { justify-content: center; }
 .scale-done .name { flex: none; }
 #commaOptions summary .dot { margin-left: auto; }
