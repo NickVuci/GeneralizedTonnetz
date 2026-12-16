@@ -5,7 +5,7 @@
 // lattice is a step of the progression, and every step is drawn on the lattice.
 
 import { createBuilder } from './ui/builder.js?v=1.3.4';
-import { createProgression } from './ui/progression.js?v=1.3.5';
+import { createProgression } from './ui/progression.js?v=1.3.6';
 import { createStore } from './ui/store.js?v=1.3.3';
 import { bindTuningDraft } from './ui/tuningDraft.js';
 import { createLatticeView } from './ui/latticeView.js?v=1.3.2';
@@ -166,8 +166,8 @@ const view = createLatticeView({
       opts.draft = { coords: draft.coords.map(c => [...c]), bass: draft.bass, active: builder.active() };
       opts.selected = null;
       opts.ghost = null;
-    } else if (progression.current()) {
-      const step = progression.current();
+    } else if (progression.highlighted()) {
+      const step = progression.highlighted();
       opts.draft = { coords: step.coords, bass: step.bass, active: step.bass };
     }
     if (ui.pop === 'exportPop' && ui.output === 'custom') opts.frame = exportFrame(store.get().export, screen);
@@ -212,7 +212,7 @@ store.subscribe((state, meta) => {
   $('undoBtn').disabled = !store.canUndo();
   $('redoBtn').disabled = !store.canRedo();
   if (meta.source === 'view') syncViewControls();
-  else syncAll();
+  else syncAll(meta);
 });
 
 // 3D: flying out of the block can leave nothing in view. After a moment, offer the way back.
@@ -329,8 +329,10 @@ function handleCanvasClick(px, py) {
   if (builder.current()) return builder.pick(px, py);
   const t = clickTarget(px, py);
   if (!t) {
+    if (!progression.action()) progression.deselect();
     ui.selected = null;
   } else if (t.kind === 'note') {
+    if (!progression.action()) progression.deselect();
     ui.selected = t.node.id;
     playCoords([t.node.c]);
   } else if (t.kind === 'playChord') {
@@ -547,6 +549,7 @@ document.addEventListener('keydown', e => {
     if (ui.pop) closePop();
     else if (builder.current()) builder.close();
     else if (progression.cancelAction()) return;
+    else if (progression.deselect()) return;
     else if (ui.selected) { ui.selected = null; updateReadout(); view.requestRender(); }
     return;
   }
@@ -1431,7 +1434,7 @@ function syncReference(i, reading, state) {
     + ' · JI reference ' + (select.value || ratio) + ' · Errors show tempered minus just';
 }
 
-function syncAll() {
+function syncAll(meta = {}) {
   const s = store.get();
   const b = getBundle();
   const geo = getGeometry(s.view.geometry);
@@ -1572,7 +1575,7 @@ function syncAll() {
   if (ui.pop === 'chordPop') renderChordPop();
   if (ui.pop === 'exportPop' && ui.output === 'custom') drawExportPreview($('exportPreview'), s, b, view.size());
   renderDock();
-  progression.render();
+  progression.render(meta);
   if (stepMoreFly.isOpen()) {
     if (progression.current()) stepMoreFly.place();
     else stepMoreFly.hide();

@@ -7,7 +7,7 @@
 <meta name="description" content="Explore 2D and 3D lattices in equal divisions, just intonation and regular temperaments. Build a chord progression and play it in XenStudio.">
 <script>(function(){try{var t=localStorage.getItem('theme');if(!t){var o=localStorage.getItem('tonnetz-theme');if(o==='light'||o==='dark'){t=o;localStorage.setItem('theme',o);}}if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/app.css?v=1.3.9">
+<link rel="stylesheet" href="css/app.css?v=1.3.10">
 <link rel="icon" href="https://nickvuci.com/favicon/favicon.ico?v=2" sizes="any">
 <link rel="icon" type="image/png" sizes="16x16" href="https://nickvuci.com/favicon/favicon-16x16.png?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="https://nickvuci.com/favicon/favicon-32x32.png?v=2">
@@ -148,7 +148,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <button type="button" class="btn lost-hint" id="lostHint" hidden title="Fly back to the focused note">The lattice is out of view · <b>Back to it</b></button>
     <section hidden id="progression" aria-label="Chord progression">
-      <div id="seqList" aria-label="Progression steps. Drag a step to reorder it."></div>
       <div id="stepTools" role="group" aria-label="Selected chord controls" hidden>
         <button type="button" class="btn step-edit" id="editStep" title="Edit individual notes of the selected chord">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1 12-12-5-5L4 14z"/></svg><span>Edit chord</span>
@@ -161,6 +160,7 @@
         <button type="button" class="btn step-delete" id="seqDelete" aria-label="Delete chord" title="Delete selected chord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span>Delete</span></button>
         <button type="button" class="btn icon step-more" id="stepMore" aria-label="More chord options" title="More chord options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
       </div>
+      <div id="seqList" aria-label="Progression steps. Drag a step to reorder it."></div>
       <div id="seqPrompt" hidden><span role="status"></span><button class="btn" id="seqCancel">Cancel</button></div>
     </section>
     <div class="flyout-menu dock-menu" id="stepMoreMenu" role="group" aria-label="More chord options" hidden>
@@ -338,12 +338,12 @@
     </dl>
     <h3>Work</h3>
     <dl class="keys">
-      <div><dt>New chord → Pick notes</dt><dd>Tap nodes to add or remove voices. Tap a pitch to hear and adjust it. Next cycles through overlapping nodes. Edit chord below the progression opens individual notes.</dd></div>
+      <div><dt>New chord → Pick notes</dt><dd>Tap nodes to add or remove voices. Tap a pitch to hear and adjust it. Next cycles through overlapping nodes. Select a progression step and use Edit chord above the blocks to open individual notes.</dd></div>
       <div><dt>Scale</dt><dd>Open the Scale button in the dock to pick notes, enter degrees, choose a MOS or an odd-limit set, or turn the scale off.</dd></div>
       <div><dt>Chord shape</dt><dd>The Chord button in the dock shows the selected shape beneath its label. Open it to choose another, edit one (⋯), add one or clear every placed chord.</dd></div>
       <div><dt>Lattice</dt><dd>The bottom button on the right shows the current layout. Open it to switch between Tonnetz, square, prism and tetrahedral.</dd></div>
       <div><dt>3D planes</dt><dd>All shows every plane. Focus fades neighbours. Solo isolates one plane. Step between planes with the arrows and spread them apart in View. Notes close to the camera fade so you can see into the block. Tap Orbit to pan instead.</dd></div>
-      <div><dt>Progression</dt><dd>Every chord you tap onto the lattice is a step on the track below it, numbered in order. Tap a chord again to remove it. Drag steps to reorder them. With Play, tap a chord to select its step. Use Edit chord, the move arrows or Delete below the selected block. More options (⋯) includes Repeat, Insert after and Replace. Insert or Replace applies to the next shape. Playback plays the whole phrase and loops it when Loop is on.</dd></div>
+      <div><dt>Progression</dt><dd>Every chord you tap onto the lattice is a step on the track below it, numbered in order. Tap a chord again to remove it. Drag steps to reorder them. With Play, tap a chord to select its step. Select a chord to show Edit chord, the move arrows and Delete above the progression. Tap the same block or press Escape to deselect. More options (⋯) includes Repeat, Insert after and Replace. Insert or Replace applies to the next shape. Playback plays the whole phrase and loops it when Loop is on.</dd></div>
       <div><dt>0 – 9</dt><dd>Play, Pick scale notes, Any, then each chord shape</dd></div>
       <div><dt>Right-click shape</dt><dd>Edit it</dd></div>
       <div><dt>Axis values</dt><dd>Tap a value, type steps (or a ratio, cents, or generator count as appropriate), then press Done or Enter. The +/− buttons and ↑ ↓ keys step EDO and temperament axes. The third direction in a triangular lattice is calculated from the other two.</dd></div>
@@ -381,6 +381,6 @@
   </section>
 </div>
 <div id="lightProbe" data-theme="light" hidden></div>
-<script type="module" src="src/main.js?v=1.3.9"></script>
+<script type="module" src="src/main.js?v=1.3.10"></script>
 </body>
 </html>

@@ -635,6 +635,9 @@ try {
     }
     const steps = page.locator('#seqList button');
     check((await page.locator("#lattice").boundingBox()).height === initialHeight, name + " keeps the lattice still while composing");
+    check(await page.isHidden('#stepTools')
+      && await page.locator('#seqList [aria-pressed="true"]').count() === 0,
+      name + ' new chords are not selected automatically');
     await steps.first().click();
     check(await page.isVisible('#stepTools') && await page.isVisible('#editStep')
       && await page.isDisabled('#seqLeft') && await page.isEnabled('#seqRight'),
@@ -642,10 +645,17 @@ try {
     const trackBox = await page.locator('#seqList').boundingBox();
     const actionsBox = await page.locator('#stepTools').boundingBox();
     const dockBox = await page.locator('#dock').boundingBox();
-    check(actionsBox.y >= trackBox.y + trackBox.height - 1
-      && dockBox.y + dockBox.height <= trackBox.y
+    check(actionsBox.y + actionsBox.height <= trackBox.y + 1
+      && dockBox.y + dockBox.height <= actionsBox.y
       && actionsBox.x >= 0 && actionsBox.x + actionsBox.width <= opts.viewport.width,
-      name + ' attached chord controls remain below the blocks, clear of the dock and within the viewport');
+      name + ' attached chord controls remain above the blocks, clear of the dock and within the viewport');
+    await steps.first().click();
+    check(await page.isHidden('#stepTools') && await page.locator('#seqList [aria-pressed="true"]').count() === 0,
+      name + ' tapping the selected block again hides its controls');
+    await steps.first().click();
+    await close();
+    check(await page.isHidden('#stepTools'), name + ' Escape deselects the chord');
+    await steps.first().click();
     await choose('stepMore', '#seqRepeat');
     check(await steps.count() === 3, name + ' repeats a chord with Repeat');
     check(await page.isEnabled('#seqDelete'), name + ' enables the track controls once there are steps');
@@ -661,12 +671,15 @@ try {
       && await page.locator('#playPop #seqClear').count() === 1,
       name + ' Playback contains only progression-wide actions');
     await page.click('#seqPreview');
-    await page.waitForFunction(() => document.querySelector('#seqList button')?.getAttribute('aria-pressed') === 'true');
+    await page.waitForFunction(() => document.querySelector('#seqList button')?.classList.contains('is-playing-step'));
+    check(await page.isHidden('#stepTools') && await page.locator('#seqList [aria-pressed="true"]').count() === 0,
+      name + ' playback highlights chords without selecting them for editing');
     check(await page.evaluate(() => document.getElementById('playBtn').classList.contains('is-playing')), name + ' lights the Playback button while playing');
     await page.click('#seqPreview');
     await close();
+    await steps.first().click();
     await page.click('#seqDelete');
-    check(await steps.count() === 2, name + ' removes a progression step');
+    check(await steps.count() === 2 && await page.isHidden('#stepTools'), name + ' removes a progression step and clears its selection');
     await page.click('#undoBtn');
     check(await steps.count() === 3, name + ' restores a progression step');
     await page.reload();
@@ -675,7 +688,7 @@ try {
     if (shots) await page.screenshot({ path: shots + '/' + name + '-progression.png' });
     await page.goto(base + '?demo=22edo');
     await page.waitForSelector('#seqOpen[href]', { state: 'attached' });
-    check(await steps.count() === 5, name + ' opens the 22edo example');
+    check(await steps.count() === 5 && await page.isHidden('#stepTools'), name + ' opens the 22edo example with no selected chord');
     await viewExport('dark-progression');
     if (shots) await page.screenshot({ path: shots + '/' + name + '-view-export.png' });
     await page.click('[data-output="custom"]');
@@ -710,6 +723,7 @@ try {
     await page.waitForTimeout(300);
     check((await stored(page)).view.layers === 'solo' && (await page.getAttribute('#depthToggle', 'aria-label')) === 'Planes: Solo',
       name + ' the planes button switches to Solo and shows it');
+    await steps.first().click();
     await page.click('#editStep');
     await page.click('#removeVoice');
     await page.click('#buildClose');
@@ -743,7 +757,8 @@ try {
     await close();
     check(await page.isHidden('#progression'), name + ' hides the track after clearing');
     await tapMiddle();
-    check(await steps.count() === 1, name + ' shows the first chord immediately');
+    check(await steps.count() === 1 && await page.isHidden('#stepTools'), name + ' shows the first chord immediately without selecting it');
+    await steps.first().click();
     check(await page.isDisabled('#seqLeft') && await page.isDisabled('#seqRight'),
       name + ' a single chord cannot be moved beyond either edge');
     await choose('stepMore', '#seqRepeat');
