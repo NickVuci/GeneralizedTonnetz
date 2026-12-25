@@ -40,7 +40,7 @@ function fixture(t) {
   el('seqPrompt').append(new Element());
   const originalDocument = globalThis.document;
   const originalWindow = globalThis.window;
-  globalThis.document = { getElementById: el, createElement: () => new Element() };
+  globalThis.document = { getElementById: el, createElement: () => new Element(), querySelectorAll: () => [] };
   globalThis.window = { addEventListener() {} };
   t.after(() => { globalThis.document = originalDocument; globalThis.window = originalWindow; });
   const state = defaultState();

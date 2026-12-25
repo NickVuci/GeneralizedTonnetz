@@ -43,7 +43,13 @@ try {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e) + ' @ ' + (e.stack || '').split('\n').slice(1, 4).join(' | ')));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    const open = async id => { if (await page.isHidden(`#${id}`)) await page.click(`[data-pop="${id}"]`); };
+    const tab = async id => { if (await page.getAttribute(`#${id}Tab`, 'aria-selected') !== 'true') await page.click(`#${id}Tab`); };
+    const TAB_OF = { tuningPop: 'tuning', notesPop: 'view', cameraPop: 'view', commasPop: 'view', savePop: 'file', savedPop: 'file', exportPop: 'file' };
+    const open = async id => {
+      if (await page.isVisible(`#${id}`)) return;
+      if (TAB_OF[id]) await tab(TAB_OF[id]);
+      await page.locator(`[data-pop="${id}"]:visible`).click();
+    };
     const close = async () => { await page.keyboard.press('Escape'); };
     const choose = async (toggle, option) => {
       await page.click('#' + toggle);
@@ -161,10 +167,34 @@ try {
     if (name === 'desktop') check(await page.evaluate(() => document.activeElement?.id) === 'layoutToggle', `${name}: Escape returns focus to the lattice button`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-start.png` });
 
-    // Help is a button in the top bar, or on phones at the top of the View sheet.
-    if (name === 'phone') await page.click('[data-pop="viewPop"]');
+    // The tabs share one row: only the chosen one shows, and the lattice stays where it is.
+    const stageTop = () => page.evaluate(() => document.getElementById('stage').getBoundingClientRect().top);
+    const topBefore = await stageTop();
+    for (const id of ['playback', 'sound', 'view', 'file', 'tuning']) {
+      await tab(id);
+      check(await page.locator('.band.is-open').count() === 1 && await page.isVisible(`#${id}Band`)
+        && await page.evaluate(b => getComputedStyle(document.getElementById(b)).visibility, id === 'file' ? 'viewBand' : 'fileBand') === 'hidden',
+      `${name}: the ${id} tab shows only its own row`);
+      check(await stageTop() === topBefore, `${name}: the lattice stays put on the ${id} tab`);
+      check(await page.evaluate(b => { const r = document.getElementById(b); return r.scrollWidth <= r.clientWidth + 1; }, `${id}Band`), `${name}: the ${id} row fits`);
+    }
+    await page.focus('#tuningTab');
+    await page.keyboard.press('ArrowRight');
+    check(await page.evaluate(() => document.activeElement.id) === 'playbackTab' && await page.isVisible('#seqPreview'), `${name}: arrow keys move between tabs`);
+    await tab('sound');
+    await page.click('[data-timbre="organ"]');
+    await page.waitForTimeout(350);
+    check((await stored(page)).audio.timbre === 'organ' && await page.getAttribute('[data-timbre="organ"]', 'aria-checked') === 'true', `${name}: the Sound tab sets the timbre`);
+    await page.click('[data-timbre="mellow"]');
+    await tab('view');
+    await page.click('#edgesInput');
+    await page.waitForTimeout(350);
+    check((await stored(page)).view.showEdges === false && await page.getAttribute('#edgesInput', 'aria-checked') === 'false', `${name}: a switch on the View tab changes its setting`);
+    await page.click('#edgesInput');
+    await tab('tuning');
+
     await page.locator('[data-pop="helpPop"]:visible').click();
-    check(await page.isVisible('#helpPop') && await page.isHidden('#viewPop'), name + ' opens help');
+    check(await page.isVisible('#helpPop'), name + ' opens help');
     check(await page.locator('#helpPop [data-keys]:visible').count() === 0 === (name === 'phone'), name + ' lists keyboard shortcuts only where there are keys');
     await close();
     check(await page.isHidden('#helpPop'), name + ' closes help');
@@ -173,7 +203,7 @@ try {
     const stepCount = async () => (await stored(page)).progression?.steps?.length || 0;
     const c = await centre();
     check(await page.isHidden("#progression") && !(await page.textContent("#seqList")).trim(), name + " starts without a track or hint");
-    check(await page.isHidden('#seqPreview'), `${name}: playback lives in its own menu`);
+    check(await page.isHidden('#seqPreview'), `${name}: playback lives in its own tab`);
     await page.mouse.click(c.x, c.y);
     await page.waitForTimeout(300);
     check(await stepCount() === 0, `${name}: clicking a note does not place a chord`);
@@ -414,7 +444,7 @@ try {
     await page.click('#lattice', { position: { x: 5, y: 5 } }).catch(() => {});
 
     // Every popover opens and Escape closes it
-    for (const id of ['tuningPop', 'viewPop', 'exportPop']) {
+    for (const id of ['notesPop', 'cameraPop', 'commasPop', 'savePop', 'savedPop', 'exportPop', 'tuningPop']) {
       await open(id);
       check(await page.isVisible(`#${id}`), `${name}: ${id} opens`);
       await close();
@@ -440,14 +470,14 @@ try {
     await page.keyboard.press('Enter');
     check(await page.isHidden('[data-axis-step="1"]'), name + ' no arbitrary step buttons in JI');
 
-    await open('viewPop');
-    if (!await page.locator('#commaOptions').evaluate(el => el.open)) await page.click('#commaOptions summary');
+    await open('commasPop');
     await page.check('#commaEnabled');
     await page.waitForTimeout(300);
     check((await page.locator('#commaList button').count()) > 0, `${name}: the comma finder lists commas`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-ji-commas.png` });
     await page.uncheck('#commaEnabled');
     await close();
+    await tab('tuning');
 
     check(await page.isHidden('#axis1Ref'), name + ' JI mode leaves ratios alone');
     // Temperament: meantone; vanishing commas; MOS defaults to 5L 2s
@@ -465,13 +495,13 @@ try {
     check(await page.inputValue('#axis1') === '+4g' && await page.textContent('#axis1Val') === '≈ 16/13',
       name + ' temperament references leave the generator alone');
     await page.selectOption('#axis1Ref', '');
-    await open('viewPop');
-    if (!await page.locator('#commaOptions').evaluate(el => el.open)) await page.click('#commaOptions summary');
+    await open('commasPop');
     await page.check('#commaEnabled');
     await page.waitForTimeout(300);
     check((await page.textContent('#commaList')).includes('81/80'), `${name}: meantone shows 81/80 vanishing`);
     await page.uncheck('#commaEnabled');
     await close();
+    await tab('tuning');
     await page.click('#scaleToggle');
     await page.click('[data-source="mos"]');
     await page.waitForTimeout(200);
@@ -585,7 +615,7 @@ try {
     check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), `${name}: no horizontal scroll`);
 
     // Reset, then undo it
-    await open('exportPop');
+    await tab('file');
     await page.click('#resetAllBtn');
     await page.waitForTimeout(400);
     check(await stepCount() === 0, `${name}: reset clears the lattice`);
@@ -601,21 +631,23 @@ try {
     check(await page.locator('#seqList .chip').count() === 1, `${name}: an old link's overlay becomes a step`);
 
     // Saved setups: save the current lattice, change it, reopen the saved one, delete it
-    await open('tuningPop');
+    await open('savePop');
     await page.fill('#saveName', 'My 12');
     await page.click('#saveBtn');
+    check(await page.isHidden('#savePop') && (await page.textContent('#toast')).includes('My 12'), `${name}: saving closes the sheet and says so`);
+    await open('savedPop');
     check((await page.textContent('#savedList')).includes('My 12'), `${name}: a saved setup is listed`);
     const savedEdo = (await stored(page)).tuning.edo;
     await close();
     await choose('layoutToggle', '[data-geometry="square"]');
     await page.waitForTimeout(350);
     check((await stored(page)).view.geometry === 'square', `${name}: the lattice changed after saving`);
-    await open('tuningPop');
+    await open('savedPop');
     await page.click('[data-saved="0"]');
     await page.waitForTimeout(400);
     const back = await stored(page);
     check(back.view.geometry !== 'square' && back.tuning.edo === savedEdo, `${name}: opening a saved setup restores it`);
-    await open('tuningPop');
+    await open('savedPop');
     await page.click('[data-del="0"]');
     check(!(await page.textContent('#savedList')).includes('My 12'), `${name}: a saved setup can be deleted`);
     await close();
@@ -674,20 +706,21 @@ try {
     check(studioURL.origin + studioURL.pathname === 'https://nickvuci.github.io/XenStudio/' && studioURL.searchParams.get('from') === 'tonnetz-v2', name + ' targets standalone XenStudio for Tonnetz import');
     const data = JSON.parse(decodeURIComponent(studioURL.hash.slice(9)));
     check(JSON.stringify(data[5]) === '[[4,0,0,13,7],[4,0,0,13,7],[4,0,0,13,6]]', name + ' exact link after reordering');
-    await open('playPop');
-    check(await page.locator('#playPop #stepTools').count() === 0
-      && await page.locator('#playPop #seqClear').count() === 1,
+    await tab('playback');
+    check(await page.locator('#playbackBand #stepTools').count() === 0
+      && await page.locator('#playbackBand #seqClear').count() === 1,
       name + ' Playback contains only progression-wide actions');
     // Silencing taps must leave the progression playable.
-    await open('viewPop');
-    await page.locator('#soundInput').uncheck();
-    await open('playPop');
+    await tab('sound');
+    await page.click('#soundInput');
+    check(await page.getAttribute('#soundInput', 'aria-checked') === 'false', name + ' turns Play on click off');
+    await tab('playback');
     check(await page.isEnabled('#seqPreview'), name + ' plays the progression with Play on click off');
     await page.click('#seqPreview');
     await page.waitForFunction(() => document.querySelector('#seqList button')?.classList.contains('is-playing-step'));
     check(await page.isHidden('#stepTools') && await page.locator('#seqList [aria-pressed="true"]').count() === 0,
       name + ' playback highlights chords without selecting them for editing');
-    check(await page.evaluate(() => document.getElementById('playBtn').classList.contains('is-playing')), name + ' lights the Playback button while playing');
+    check(await page.textContent('#seqPreview') === 'Stop' && await page.evaluate(() => document.getElementById('playbackTab').classList.contains('is-playing')), name + ' marks the Playback tab while playing');
     await page.click('#seqPreview');
     await close();
     await steps.first().click();
@@ -707,12 +740,13 @@ try {
     await page.click('[data-output="custom"]');
     await page.selectOption('#dpiSelect', '96');
     for (const [btn, prefix] of [['png', 'PNG'], ['svg', '<svg'], ['pdf', '%PDF-'], ['saveJson', 'generalized-tonnetz']]) {
+      if (btn === 'saveJson') await open('savePop');
       const bytes = await download(btn);
       if (btn === 'png') check(bytes.readUInt32BE(16) === 794 && bytes.readUInt32BE(20) === 1123, name + ' custom A4 size');
       check(bytes.subarray(0, 512).includes(prefix), name + ' downloaded a valid ' + btn + ' header');
     }
     await close();
-    await open('playPop');
+    await tab('playback');
     await page.click('#seqClear');
     await page.waitForTimeout(300);
     check((await stored(page)).progression.steps.length === 3, name + ' demo preserves working lattice');
@@ -765,7 +799,7 @@ try {
     await choose('stepMore', '#seqInsert');
     await tapMiddle();
     check(await steps.count() === 6 && String((await sequence())[1]) === '4,0,0,13,6', name + ' insert after selected step');
-    await open('playPop');
+    await tab('playback');
     await page.click('#seqClear');
     await close();
     check(await page.isHidden('#progression'), name + ' hides the track after clearing');
@@ -775,7 +809,13 @@ try {
     check(await page.isDisabled('#seqLeft') && await page.isDisabled('#seqRight'),
       name + ' a single chord cannot be moved beyond either edge');
     await choose('stepMore', '#seqRepeat');
-    await open('playPop');
+    await tab('playback');
+    await page.fill('#seqTempo', '102');
+    await page.locator('#seqTempo').blur();
+    await page.click('[data-tempo-step="5"]');
+    check(await page.inputValue('#seqTempo') === '105', name + ' + moves the tempo to the next five');
+    await page.click('[data-tempo-step="-5"]');
+    check(await page.inputValue('#seqTempo') === '100', name + ' − moves the tempo to the five before');
     await page.fill('#seqTempo', '300');
     await page.locator('#seqTempo').blur();
     await page.click('#seqLoop');

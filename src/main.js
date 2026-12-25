@@ -1,15 +1,16 @@
 // Generalized Tonnetz — start-up and UI wiring.
-// Layout: a top bar (tuning, axes, layout, menus), the lattice, a chord dock
-// at the bottom of the lattice, the progression track below it, and popovers
-// for tuning, scale, view, export and chord editing. Every chord placed on the
+// Layout: a top bar whose tabs (tuning, playback, sound, view, file) share one row,
+// the lattice, a chord dock at the bottom of the lattice, the progression track
+// below it, and popovers for the details. Every chord placed on the
 // lattice is a step of the progression, and every step is drawn on the lattice.
 
-import { createBuilder } from './ui/builder.js?v=1.3.5';
-import { createProgression } from './ui/progression.js?v=1.3.7';
+import { createBuilder } from './ui/builder.js?v=1.3.6';
+import { createProgression } from './ui/progression.js?v=1.3.8';
 import { createStore } from './ui/store.js?v=1.3.3';
 import { bindTuningDraft } from './ui/tuningDraft.js';
 import { createLatticeView } from './ui/latticeView.js?v=1.3.2';
 import { createFlyout, closeFlyout } from './ui/flyout.js?v=1.3.6';
+import { createTabs } from './ui/tabs.js?v=1.3.12';
 import {
   exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview, drawViewPreview,
 } from './ui/exporter.js?v=1.3.2';
@@ -176,7 +177,7 @@ const view = createLatticeView({
   onRendered: frame => {
     if (ui.pop === 'exportPop' && ui.output === 'view') drawViewPreview($('exportPreview'), frame);
     // A fitted 3D distance is only known once the lattice has a size.
-    if (ui.pop === 'viewPop' && is3d()) syncViewControls();
+    if (ui.pop === 'cameraPop' && is3d()) syncViewControls();
   },
 });
 
@@ -242,7 +243,7 @@ function afterRender() {
   afterTimer = setTimeout(() => {
     renderDock();
     if (scaleFly.isOpen()) renderScaleResult();
-    if (ui.pop === 'viewPop') renderCommaResult();
+    if (ui.pop === 'commasPop') renderCommaResult();
     if (ui.pop === 'chordPop') renderChordPop();
     if (ui.pop === 'exportPop' && ui.output === 'custom') drawExportPreview($('exportPreview'), store.get(), getBundle(), view.size());
     updateReadout();
@@ -481,8 +482,6 @@ for (const pop of document.querySelectorAll('.pop')) {
   head.innerHTML = '<b></b><button type="button" class="pop-x" aria-label="Close">×</button>';
   head.firstChild.textContent = pop.getAttribute('aria-label');
   head.querySelector('.pop-x').addEventListener('click', () => closePop());
-  // The top bar has no room for the help button on phones, so the View sheet carries it.
-  if (pop.id === 'viewPop') head.lastChild.insertAdjacentHTML('beforebegin', '<button type="button" class="link pop-help" data-pop="helpPop" aria-haspopup="dialog">Help</button>');
   pop.prepend(head);
 }
 function openPop(id, anchor) {
@@ -494,7 +493,7 @@ function openPop(id, anchor) {
   ui.popAnchor = anchor;
   if (anchor?.dataset.pop) anchor.setAttribute('aria-expanded', 'true');
   pop.hidden = false;
-  if (id === 'viewPop') renderCommaResult();
+  if (id === 'commasPop') renderCommaResult();
   if (id === 'chordPop') renderChordPop();
   if (id === 'exportPop') {
     setOutput('view');
@@ -532,6 +531,7 @@ function positionPop() {
   pop.style.top = `${top}px`;
 }
 window.addEventListener('resize', positionPop);
+createTabs({ list: $('tabs'), onChange: closePop });
 for (const btn of document.querySelectorAll('[data-pop]')) {
   btn.setAttribute('aria-expanded', 'false');
   btn.setAttribute('aria-controls', btn.dataset.pop);
@@ -597,6 +597,12 @@ function syncSeg(attr, value) {
 // Typing in one field collapses into one undo step.
 const onInput = (id, fn, opts) => $(id).addEventListener('input', e => store.update(s => fn(s, e.target), opts || { group: id }));
 const onChange = (id, fn, opts) => $(id).addEventListener('change', e => store.update(s => fn(s, e.target), opts));
+// A switch on a tab's row: lit while its setting is on.
+const switches = [];
+function bindSwitch(id, read, write) {
+  $(id).addEventListener('click', () => store.update(s => write(s, !read(s))));
+  switches.push(s => $(id).setAttribute('aria-checked', String(!!read(s))));
+}
 
 // ── tuning ──
 bindSeg('domain', domain => {
@@ -751,6 +757,7 @@ function saveCurrent() {
   else toast(`Saved “${name}”`);
   input.value = '';
   renderSaved();
+  closePop(); // the message is on the lattice, under the sheet
 }
 $('saveBtn').addEventListener('click', saveCurrent);
 $('saveName').addEventListener('keydown', e => { if (e.key === 'Enter') saveCurrent(); });
@@ -803,8 +810,8 @@ onInput('radiusInput', (s, el) => { s.view.radius = Number(el.value); }, { sourc
 onInput('planesInput', (s, el) => { s.view.planes = Number(el.value); }, { source: 'view' });
 onInput('yawInput', (s, el) => { s.view.yaw = Number(el.value); }, { source: 'view' });
 onInput('pitchInput', (s, el) => { s.view.pitch = Number(el.value); }, { source: 'view' });
-onChange('edgesInput', (s, el) => { s.view.showEdges = el.checked; });
-onChange('echoesInput', (s, el) => { s.view.echoes = el.checked; });
+bindSwitch('edgesInput', s => s.view.showEdges, (s, on) => { s.view.showEdges = on; });
+bindSwitch('echoesInput', s => s.view.echoes, (s, on) => { s.view.echoes = on; });
 onInput('gapInput', (s, el) => { s.view.planeGap = Number(el.value); }, { source: 'view' });
 // 3D distance on a log scale: each step of the slider is the same proportion.
 const DISTANCE_SLIDER_MAX = 120;
@@ -830,10 +837,10 @@ $('topViewBtn').addEventListener('click', () => store.update(s => {
   if (s.view.pitch >= 85) Object.assign(s.view, { yaw: -30, pitch: 25 });
   else Object.assign(s.view, { yaw: 0, pitch: 89 });
 }, { source: 'view' }));
-onChange('unisonInput', (s, el) => { s.view.markUnison = el.checked; });
-onChange('soundInput', (s, el) => { s.audio.enabled = el.checked; });
+bindSwitch('unisonInput', s => s.view.markUnison, (s, on) => { s.view.markUnison = on; });
+bindSwitch('soundInput', s => s.audio.enabled, (s, on) => { s.audio.enabled = on; });
 onChange('baseHzInput', (s, el) => { s.audio.baseHz = Number(el.value); });
-onChange('timbreSelect', (s, el) => { s.audio.timbre = el.value; });
+bindSeg('timbre', v => store.update(s => { s.audio.timbre = v; }));
 
 $('resetViewBtn').addEventListener('click', () => store.update(s => {
   if (is3d()) Object.assign(s.view, { yaw: -30, pitch: 25, target: [0, 0, 0], distance: null, focus: [0, 0, 0] });
@@ -1184,10 +1191,7 @@ $('oddLimitInput').addEventListener('input', e => {
   const n = Number(e.target.value);
   if (Number.isInteger(n) && n >= 1) store.update(s => { s.scale.oddLimit = n; });
 });
-// ── commas: separate advanced view overlay ──
-$('commaOptions').addEventListener('toggle', () => {
-  if ($('commaOptions').open) { renderCommaResult(); positionPop(); }
-});
+// ── commas: a view overlay ──
 onChange('commaEnabled', (s, el) => { s.commas.enabled = el.checked; });
 onInput('commaMin', (s, el) => { s.commas.min = Number(el.value); });
 onInput('commaMax', (s, el) => { s.commas.max = Number(el.value); });
@@ -1216,7 +1220,7 @@ function renderScaleResult() {
 
 function renderCommaResult() {
   const scene = view.getScene();
-  if (!scene || !$('commaOptions').open) return;
+  if (!scene || ui.pop !== 'commasPop') return;
   const s = store.get();
   const list = $('commaList');
   if (!s.commas.enabled) { list.innerHTML = ''; return; }
@@ -1281,13 +1285,12 @@ $('copyLinkBtn').addEventListener('click', async () => {
   try { history.replaceState(null, '', url.toString()); } catch { /* sandboxed */ }
   try {
     await navigator.clipboard.writeText(url.toString());
-    $('linkOut').hidden = true;
     toast('Link copied');
   } catch {
     // Clipboard refused: show the link selected, ready to copy by hand.
     const out = $('linkOut');
     out.value = url.toString();
-    out.hidden = false;
+    openPop('linkPop', $('copyLinkBtn'));
     out.focus();
     out.select();
   }
@@ -1508,7 +1511,7 @@ function syncAll(meta = {}) {
     $('temperamentInfo').textContent = `${b.tuning.info} · ${b.tuning.periodCents.toFixed(2)}¢ period · ${b.tuning.generatorCents.toFixed(4)}¢ ${s.tuning.generator === null ? `(${t.tuning})` : '(custom)'}`;
   }
 
-  // View popover
+  // View and sound
   syncSeg('nodestyle', s.view.nodeStyle);
   const fmts = LABEL_FORMATS[d];
   const ls = $('labelSelect');
@@ -1522,13 +1525,9 @@ function syncAll(meta = {}) {
   document.querySelectorAll('[data-3d]').forEach(el => { el.hidden = !three; });
   document.querySelectorAll('[data-2d]').forEach(el => { el.hidden = three; });
   syncViewControls();
-  setVal('edgesInput', s.view.showEdges);
-  setVal('echoesInput', s.view.echoes);
-
-  setVal('unisonInput', s.view.markUnison);
-  setVal('soundInput', s.audio.enabled);
+  for (const sync of switches) sync(s);
   setVal('baseHzInput', s.audio.baseHz);
-  setVal('timbreSelect', s.audio.timbre);
+  syncSeg('timbre', s.audio.timbre);
 
   // Scale dock menu
   syncSeg('source', s.scale.source);
@@ -1553,7 +1552,7 @@ function syncAll(meta = {}) {
     $('mosRotationSelect').innerHTML = Array.from({ length: modes }, (_, k) => `<option value="${k}">${k + 1}</option>`).join('');
     $('mosRotationSelect').value = String(s.scale.mosRotation % modes);
   }
-  // Advanced View comma overlay
+  // Comma overlay
   $('commaEnabledLabel').textContent = d === 'ji' ? 'Find commas' : 'Vanishing commas';
   $('commaRange').hidden = d !== 'ji';
   $('commaInverseRow').hidden = d !== 'ji';
@@ -1563,7 +1562,7 @@ function syncAll(meta = {}) {
   setVal('commaInverse', s.commas.inverse);
   setVal('commaHide', s.commas.hideOthers);
 
-  // Export popover
+  // Picture popover
   setVal('paperSelect', s.export.paper);
   setVal('orientationSelect', s.export.orientation);
   $('orientationSelect').disabled = s.export.paper === 'Screen' || s.export.paper === 'Square';
@@ -1573,7 +1572,7 @@ function syncAll(meta = {}) {
   setVal('exportCaption', s.export.caption);
 
   if (scaleFly.isOpen()) renderScaleResult();
-  if (ui.pop === 'viewPop') renderCommaResult();
+  if (ui.pop === 'commasPop') renderCommaResult();
   if (ui.pop === 'chordPop') renderChordPop();
   if (ui.pop === 'exportPop' && ui.output === 'custom') drawExportPreview($('exportPreview'), s, b, view.size());
   renderDock();

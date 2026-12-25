@@ -11,6 +11,12 @@
 - Taps reach the notes you can see: a faded note in front never intercepts them.
 - Saved setups and links keep the camera. Older links open with a fitted camera.
 
+## Tabs in the top bar
+
+- Tuning, Playback, Sound, View and File are now tabs that share one row of controls, so the timbre, tempo and edges change with the lattice in view.
+- Sound has its own tab; it was inside View. Saving, opening, links, pictures, XenStudio and Reset are together under File; they were split between Tuning, Export and Playback.
+- On phones the lattice starts 28 px lower than before.
+
 [Play the 22edo example](https://generalizedtonnetz.nickvuci.com/?demo=22edo) or [start a progression](https://generalizedtonnetz.nickvuci.com/).
 
 ## One mode for chords and progressions in 1.3.0
