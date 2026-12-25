@@ -13,14 +13,17 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   const stepAtCursor = () => seq().steps[selected];
   const full = () => seq().steps.length >= MAX_STEPS;
   const loopButton = $('seqLoop');
-  const playLabel = 'Play';
   const change = fn => store.update(s => fn(s.progression), { source: 'progression' });
 
+  // The Playback tab is marked while the progression plays, so it can be found to stop it.
+  function showPlaying(on) {
+    $('seqPlayLabel').textContent = on ? 'Stop' : 'Play';
+    for (const el of [preview, $('playbackTab')]) el.classList[on ? 'add' : 'remove']('is-playing');
+  }
   function stop() {
     cancel?.();
     cancel = null;
-    preview.textContent = playLabel;
-    $('playBtn').classList.remove('is-playing');
+    showPlaying(false);
     if (playing !== -1) {
       list.children[playing]?.classList.remove('is-playing-step');
       playing = -1;
@@ -321,14 +324,21 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
     if (!tempo.validity.valid) { tempo.value = seq().bpm; toast('Use 30–300 whole BPM'); return; }
     change(p => { p.bpm = Number(tempo.value); });
   };
+  // − and + move to the next multiple of five.
+  for (const button of document.querySelectorAll('[data-tempo-step]')) {
+    button.onclick = () => {
+      const by = Number(button.dataset.tempoStep), bpm = seq().bpm;
+      const next = by > 0 ? Math.floor(bpm / by) * by + by : Math.ceil(bpm / -by) * -by + by;
+      change(p => { p.bpm = Math.max(30, Math.min(300, next)); });
+    };
+  }
   preview.onclick = () => {
     if (cancel) return stop();
     cancelAction();
     deselect();
     const rows = voices.map((v, i) => ({ frequencies: v.frequencies, ticks: seq().steps[i].ticks }));
     cancel = previewSequence(rows, seq().bpm, store.get().audio.timbre, highlight, stop, () => loop);
-    // The Playback menu button stays lit while the progression plays, so it can be found to stop it.
-    if (cancel) { preview.textContent = 'Stop'; $('playBtn').classList.add('is-playing'); }
+    if (cancel) showPlaying(true);
     else toast('Audio unavailable');
   };
   open.onclick = stop;

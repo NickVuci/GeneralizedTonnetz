@@ -48,7 +48,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     if ((!audio.enabled && !asked) || !valid()) return;
     const voiced = voiceStep(draft, getBundle(), audio.baseHz);
     const hz = single ? [getBundle().tuning.frequency(getBundle().tuning.pitchAt(draft.coords[active], getBundle().gens), audio.baseHz)] : voiced.frequencies;
-    if (hz.some(f => !Number.isFinite(f) || f < 15 || f > 16000)) return toast('Adjust reference pitch in View.');
+    if (hz.some(f => !Number.isFinite(f) || f < 15 || f > 16000)) return toast('Adjust the 1/1 pitch in Sound.');
     stopAll();
     playFrequencies(hz, { timbre: audio.timbre });
   }

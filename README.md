@@ -9,7 +9,7 @@ Explore and compose with pitch lattices by Nick Vuci. This app combines Generali
 [Open the 22edo tetrahedral lattice](https://generalizedtonnetz.nickvuci.com/?geometry=tetrahedral&edo=22). Choose **New chord → Pick notes on lattice** in the chord menu and tap nodes to add or remove them. Or choose a starting shape and tap its root. **Next** cycles through overlapping candidates for a newly added note.
 
 - The planes button on the right shows how planes are drawn. Open it to choose **All** (the full lattice), **Focus** (neighbouring planes fade) or **Solo** (one plane). Step up or down with ▲ ▼ to pick notes on another plane without losing your chord.
-- Drag to orbit. Press the orbit button on the right to make one-finger drags pan instead. Adjust **View → Plane gap** to separate planes visually without retuning them.
+- Drag to orbit. Press the orbit button on the right to make one-finger drags pan instead. Adjust **View → Camera → Plane gap** to separate planes visually without retuning them.
 - Select a note in the tray to locate it. Move it with the axis arrows, choose **Set bass**, then **Hear**. **Add step** sends the chord to the progression.
 - Select a progression step and choose **Edit chord** to revise it. **Save step** keeps its duration. Close with × or Escape to discard the draft.
 
@@ -20,8 +20,8 @@ Every chord you put on the lattice is a step of the progression. The compact row
 1. Tap inside any triangle, choose a named shape and tap its root, or pick notes with **New chord → Pick notes on lattice**. Each chord is added as the next step. Tap a chord that is already there to remove it (Undo brings it back). To bring a chord back later in the progression (I–IV–I), select its step and use **Repeat** in the chord's more menu (⋯), or tap it while **Insert after** is on.
 2. Drag a step along the track to reorder it. On touch, hold the step for a moment, then drag. With **Play** chosen in the dock, tap a chord on the lattice to select its step.
 3. Select a chord. The attached controls appear above the chord blocks only while a chord is selected. They let you **Edit chord** (individual pitches and bass), **Move** it earlier or later, or **Delete** it. Tap the selected block again or press Escape to hide the controls. Open the adjacent more menu (⋯) for **Repeat** (copies the step, including bass and duration), **Insert after**, or **Replace** (keeps the duration).
-4. The blue outline shows the chord and the gold ring marks the bass. Open **Playback** in the top bar. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
-5. Open **XenStudio** and press **Play**. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name in the tuning menu or share a link through **Export**.
+4. The blue outline shows the chord and the gold ring marks the bass. Open the **Playback** tab in the top bar. **Play** starts from the beginning. **Loop** repeats the entire phrase at the selected BPM.
+5. Choose **File → XenStudio** and press **Play** there. The bass and complete chord travel as independent tracks. To keep the lattice, save it by name with **File → Save** or share it with **File → Copy link**.
 
 The 22edo example leaves your working setup alone. Save it by name to keep changes.
 
@@ -77,7 +77,7 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   Every placed chord also shows faintly at every other position with the same
   pitch classes (in an EDO or a temperament; in JI no other position has them).
   These copies have no number, are not steps, and taps pass through them to the
-  lattice. Turn them off with *View → Chord copies*. Editing a chord's name or colour updates its steps;
+  lattice. Turn them off with *View → Copies*. Editing a chord's name or colour updates its steps;
   steps keep their notes when its pitches change.
 - **Scales.** Open the Scale button in the bottom dock to pick notes, type degrees, choose a MOS (named `xL ys`, with modes; in a temperament
   from its generator in cents, up to 36 notes) or an odd-limit set;
@@ -89,17 +89,19 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   the unison is marked, and listed as the JI comma it stands for (81/80 in
   meantone, 3125/3072 in magic; the schisma and 81/80 in 12-EDO).
 - **Sound.** Click a note or place a chord to hear it, from a configurable 1/1.
-  *View → Play on click* silences those taps; **Playback** and **Hear** still play.
-- **Share and export.** Copy a link or save a JSON preset. **Export → Current view**
+  *Sound → Play on click* silences those taps; **Playback** and **Hear** still play.
+  The timbre and the 1/1 pitch are on the same tab.
+- **Share and export.** The **File** tab saves and opens setups, in this browser or as a JSON file, copies a link and sends the progression to XenStudio. **File → Picture → Current view**
   saves the full lattice with its current framing, colours, labels, chord and bass
   highlights. Menus and controls stay out of the image. PNG uses the canvas pixels,
   PDF places them on a matching page, and SVG keeps shapes and text editable.
   **Custom** retains the paper frame, resolution, background and caption settings.
 - **Old links still work.** Share links and saved state from the previous
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
-- **Layout.** One top bar holds the tuning (EDO size and name as one pill) and the
-  axes; Playback, View, Export and a help list open as menus (bottom sheets on
-  phones, where Help is at the top of the View sheet). Scale and chord choices open from matching two-line buttons in the bottom dock: the permanent tool label above its current scale (Off, note count, MOS name, or odd limit) or chord shape (Any or a named shape). Both keep their icons and stable widths on phones. Scale-specific fields open above the scale choices; the Highlight/Dim/Hide row and the action buttons stay at the bottom as the menu expands upward. Map-style controls on the right of the lattice hold the camera, the 3D
+- **Layout.** The top bar has tabs: Tuning (EDO size and name as one pill, and the
+  axes), Playback, Sound, View and File. They share one row that keeps its height, so the
+  lattice never moves. Longer settings, such as Camera and Picture, open from that row as
+  menus (bottom sheets on phones). Help is beside the tabs. Scale and chord choices open from matching two-line buttons in the bottom dock: the permanent tool label above its current scale (Off, note count, MOS name, or odd limit) or chord shape (Any or a named shape). Both keep their icons and stable widths on phones. Scale-specific fields open above the scale choices; the Highlight/Dim/Hide row and the action buttons stay at the bottom as the menu expands upward. Map-style controls on the right of the lattice hold the camera, the 3D
   planes, undo and the lattice type. Choices that rarely change are one button
   that shows the current choice and extends to show the rest; picking one, Escape,
   Tab or a press elsewhere collapses it. Menus move keyboard focus in and back out
@@ -113,8 +115,8 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   - **New chord** lets you pick individual notes and identifies matching chord types. The shape menu lists named chords, their counts, editing controls and an option to clear the track.
   Hovering shows a dashed preview of the chord a click would add or remove.
   Undo removes a step added by mistake, and the bin above the chord blocks deletes the selected step.
-- **Saved setups.** Name the current lattice (tuning, chords, scale, view) in the
-  tuning menu and reopen it later in one click; they stay in this browser.
+- **Saved setups.** Name the current lattice (tuning, chords, scale, view) with
+  **File → Save** and reopen it later with **File → Open**; they stay in this browser.
 - **Undo.** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or the buttons on the right) undo
   and redo every change except panning and zooming; clearing, deleting and
   resetting also offer Undo in a toast.
