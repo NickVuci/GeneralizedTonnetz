@@ -161,6 +161,14 @@ try {
     if (name === 'desktop') check(await page.evaluate(() => document.activeElement?.id) === 'layoutToggle', `${name}: Escape returns focus to the lattice button`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-start.png` });
 
+    // Help is a button in the top bar, or on phones at the top of the View sheet.
+    if (name === 'phone') await page.click('[data-pop="viewPop"]');
+    await page.locator('[data-pop="helpPop"]:visible').click();
+    check(await page.isVisible('#helpPop') && await page.isHidden('#viewPop'), name + ' opens help');
+    check(await page.locator('#helpPop [data-keys]:visible').count() === 0 === (name === 'phone'), name + ' lists keyboard shortcuts only where there are keys');
+    await close();
+    check(await page.isHidden('#helpPop'), name + ' closes help');
+
     // With "Any", clicking a note plays it; clicking inside a triangle adds a chord to the progression
     const stepCount = async () => (await stored(page)).progression?.steps?.length || 0;
     const c = await centre();
@@ -670,6 +678,11 @@ try {
     check(await page.locator('#playPop #stepTools').count() === 0
       && await page.locator('#playPop #seqClear').count() === 1,
       name + ' Playback contains only progression-wide actions');
+    // Silencing taps must leave the progression playable.
+    await open('viewPop');
+    await page.locator('#soundInput').uncheck();
+    await open('playPop');
+    check(await page.isEnabled('#seqPreview'), name + ' plays the progression with Play on click off');
     await page.click('#seqPreview');
     await page.waitForFunction(() => document.querySelector('#seqList button')?.classList.contains('is-playing-step'));
     check(await page.isHidden('#stepTools') && await page.locator('#seqList [aria-pressed="true"]').count() === 0,

@@ -4,8 +4,8 @@
 // for tuning, scale, view, export and chord editing. Every chord placed on the
 // lattice is a step of the progression, and every step is drawn on the lattice.
 
-import { createBuilder } from './ui/builder.js?v=1.3.4';
-import { createProgression } from './ui/progression.js?v=1.3.6';
+import { createBuilder } from './ui/builder.js?v=1.3.5';
+import { createProgression } from './ui/progression.js?v=1.3.7';
 import { createStore } from './ui/store.js?v=1.3.3';
 import { bindTuningDraft } from './ui/tuningDraft.js';
 import { createLatticeView } from './ui/latticeView.js?v=1.3.2';
@@ -481,6 +481,8 @@ for (const pop of document.querySelectorAll('.pop')) {
   head.innerHTML = '<b></b><button type="button" class="pop-x" aria-label="Close">×</button>';
   head.firstChild.textContent = pop.getAttribute('aria-label');
   head.querySelector('.pop-x').addEventListener('click', () => closePop());
+  // The top bar has no room for the help button on phones, so the View sheet carries it.
+  if (pop.id === 'viewPop') head.lastChild.insertAdjacentHTML('beforebegin', '<button type="button" class="link pop-help" data-pop="helpPop" aria-haspopup="dialog">Help</button>');
   pop.prepend(head);
 }
 function openPop(id, anchor) {

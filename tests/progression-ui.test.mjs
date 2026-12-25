@@ -80,6 +80,14 @@ test('only explicit selection reveals the attached controls; repeat-tap and dese
   assert.equal(chips().every(c => c.attributes.get('aria-pressed') === 'false'), true);
 });
 
+test('Play on click does not hold back playback', t => {
+  const { el, store } = fixture(t);
+  assert.equal(store.get().audio.enabled, false);
+  assert.equal(el('seqPreview').disabled, false);
+  store.update(s => { s.progression.steps = []; });
+  assert.equal(el('seqPreview').disabled, true);
+});
+
 test('move retains explicit selection; deleting it or undoing progression changes deselects', t => {
   const { el, store, controller, chips } = fixture(t);
   chips()[0].onclick();

@@ -42,9 +42,10 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     return draft.coords.length > 0 && draft.coords.every(validCoord) &&
       !getBundle().axes.some((axis, i) => axis.error && draft.coords.some(c => c[i]));
   }
-  function hear(single = false) {
+  // Notes sound on their own only with Play on click; the Hear button always plays.
+  function hear(single = false, asked = false) {
     const { audio } = store.get();
-    if (!audio.enabled || !valid()) return;
+    if ((!audio.enabled && !asked) || !valid()) return;
     const voiced = voiceStep(draft, getBundle(), audio.baseHz);
     const hz = single ? [getBundle().tuning.frequency(getBundle().tuning.pitchAt(draft.coords[active], getBundle().gens), audio.baseHz)] : voiced.frequencies;
     if (hz.some(f => !Number.isFinite(f) || f < 15 || f > 16000)) return toast('Adjust reference pitch in View.');
@@ -86,7 +87,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
     $('makeBass').disabled = $('removeVoice').disabled = !c;
     $('makeBass').setAttribute('aria-pressed', String(!!c && active === draft.bass));
     $('makeBass').textContent = c && active === draft.bass ? 'Bass ✓' : 'Set bass';
-    $('hearDraft').disabled = !valid() || !store.get().audio.enabled;
+    $('hearDraft').disabled = !valid();
     $('commitDraft').disabled = !valid();
     $('nextHit').hidden = hits.length < 2;
     $('nextHit').title = 'Overlapping node ' + (hit + 1) + ' of ' + hits.length + ' · choose next';
@@ -169,7 +170,7 @@ export function createBuilder({ store, view, progression, getBundle, toast, clea
   $('buildClear').onclick = () => { draft = { ...empty(), ticks: draft.ticks }; active = 0; resetHits(); render(); };
   $('makeBass').onclick = () => { draft.bass = active; render(); hear(); };
   $('removeVoice').onclick = () => remove(active);
-  $('hearDraft').onclick = () => hear();
+  $('hearDraft').onclick = () => hear(false, true);
   $('editStep').onclick = () => open(progression.current());
   $('usePickedChord').onclick = () => {
     const picked = describePickedChord(draft.coords, getBundle());

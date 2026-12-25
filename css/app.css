@@ -313,6 +313,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 .keys > div { display: grid; grid-template-columns: 124px 1fr; gap: 10px; align-items: baseline; }
 .keys dt { font: 500 12px/1.4 var(--font-mono); color: var(--ink); }
 .keys dd { margin: 0; color: var(--ink-muted); }
+@media (hover: none) and (pointer: coarse) { .keys > [data-keys] { display: none; } }
 .comma-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .comma-list button {
   width: 100%; text-align: left; appearance: none; border: 1px dashed var(--burgundy-mid); background: var(--burgundy-wash);
@@ -328,7 +329,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
 @media (max-width: 760px) {
   /* Two rows: menus above, tuning and axes below. */
   .bar { gap: 6px; }
-  [data-pop="helpPop"] { display: none; }
+  .menus [data-pop="helpPop"] { display: none; }
   .menus { gap: 4px; }
   .menus .btn.menu-btn { padding: 0 9px; }
   .pop, .pop.wide {
@@ -339,6 +340,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outlin
   .pop-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 1; margin: 0 -14px 10px; padding: 14px 14px 8px; background: var(--surface-raised); }
   .pop-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--hairline); }
   .pop-head b { font: 600 15px/1 var(--font-sans); }
+  .pop-help { margin: -3px 0 -3px auto; min-height: 36px; padding: 0 14px; }
   .pop-x { appearance: none; border: 0; background: var(--surface); color: var(--ink); width: 30px; height: 30px; border-radius: 50%; font-size: 18px; line-height: 1; cursor: pointer; }
   .preset-list { grid-template-columns: repeat(2, 1fr); }
 }
