@@ -1,16 +1,16 @@
 // Generalized Tonnetz — start-up and UI wiring.
-// Layout: a top bar whose tabs (tuning, playback, sound, view, file) share one row,
+// Layout: a top bar whose tabs (tuning, playback, view, file) share one row,
 // the lattice, a chord dock at the bottom of the lattice, the progression track
 // below it, and popovers for the details. Every chord placed on the
 // lattice is a step of the progression, and every step is drawn on the lattice.
 
-import { createBuilder } from './ui/builder.js?v=1.3.6';
+import { createBuilder } from './ui/builder.js?v=1.3.7';
 import { createProgression } from './ui/progression.js?v=1.3.8';
 import { createStore } from './ui/store.js?v=1.3.3';
 import { bindTuningDraft } from './ui/tuningDraft.js';
 import { createLatticeView } from './ui/latticeView.js?v=1.3.2';
 import { createFlyout, closeFlyout } from './ui/flyout.js?v=1.3.6';
-import { createTabs } from './ui/tabs.js?v=1.3.12';
+import { createTabs } from './ui/tabs.js?v=1.3.13';
 import {
   exportFrame, renderPngBlob, renderSvgText, renderPdfBlob, download, fileStem, captionFor, drawExportPreview, drawViewPreview,
 } from './ui/exporter.js?v=1.3.2';
@@ -531,7 +531,7 @@ function positionPop() {
   pop.style.top = `${top}px`;
 }
 window.addEventListener('resize', positionPop);
-createTabs({ list: $('tabs'), onChange: closePop });
+createTabs({ list: $('tabs'), row: $('bands'), onChange: closePop });
 for (const btn of document.querySelectorAll('[data-pop]')) {
   btn.setAttribute('aria-expanded', 'false');
   btn.setAttribute('aria-controls', btn.dataset.pop);
