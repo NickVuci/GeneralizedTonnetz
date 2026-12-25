@@ -29,7 +29,8 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
   }
   function audition(i = selected) {
     const audio = store.get().audio;
-    if (preview.disabled || !voices[i]) return;
+    // Hearing a chord as it is placed or selected follows Play on click. Playback does not.
+    if (!audio.enabled || preview.disabled || !voices[i]) return;
     stopAll();
     playFrequencies(voices[i].frequencies, { timbre: audio.timbre });
   }
@@ -169,8 +170,8 @@ export function createProgression({ store, view, getBundle, toast, undoToast, ac
       list.append(button);
     });
     const invalidAxis = bundle.axes.some((a, k) => a.error && steps.some(s => s.coords.some(c => c[k])));
-    preview.disabled = empty || !state.audio.enabled || invalidAxis;
-    preview.title = state.audio.enabled ? 'Play from the beginning' : 'Enable sound in View to preview';
+    preview.disabled = empty || invalidAxis;
+    preview.title = 'Play from the beginning';
     tempo.value = bpm;
     open.removeAttribute('href');
     message('');

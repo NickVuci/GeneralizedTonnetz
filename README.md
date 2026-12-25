@@ -89,6 +89,7 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   the unison is marked, and listed as the JI comma it stands for (81/80 in
   meantone, 3125/3072 in magic; the schisma and 81/80 in 12-EDO).
 - **Sound.** Click a note or place a chord to hear it, from a configurable 1/1.
+  *View → Play on click* silences those taps; **Playback** and **Hear** still play.
 - **Share and export.** Copy a link or save a JSON preset. **Export → Current view**
   saves the full lattice with its current framing, colours, labels, chord and bass
   highlights. Menus and controls stay out of the image. PNG uses the canvas pixels,
@@ -97,8 +98,8 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
 - **Old links still work.** Share links and saved state from the previous
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
 - **Layout.** One top bar holds the tuning (EDO size and name as one pill) and the
-  axes; Playback, View, Export and a shortcuts list open as menus (bottom sheets on
-  phones). Scale and chord choices open from matching two-line buttons in the bottom dock: the permanent tool label above its current scale (Off, note count, MOS name, or odd limit) or chord shape (Any or a named shape). Both keep their icons and stable widths on phones. Scale-specific fields open above the scale choices; the Highlight/Dim/Hide row and the action buttons stay at the bottom as the menu expands upward. Map-style controls on the right of the lattice hold the camera, the 3D
+  axes; Playback, View, Export and a help list open as menus (bottom sheets on
+  phones, where Help is at the top of the View sheet). Scale and chord choices open from matching two-line buttons in the bottom dock: the permanent tool label above its current scale (Off, note count, MOS name, or odd limit) or chord shape (Any or a named shape). Both keep their icons and stable widths on phones. Scale-specific fields open above the scale choices; the Highlight/Dim/Hide row and the action buttons stay at the bottom as the menu expands upward. Map-style controls on the right of the lattice hold the camera, the 3D
   planes, undo and the lattice type. Choices that rarely change are one button
   that shows the current choice and extends to show the rest; picking one, Escape,
   Tab or a press elsewhere collapses it. Menus move keyboard focus in and back out
