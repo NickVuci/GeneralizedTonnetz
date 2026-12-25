@@ -44,7 +44,7 @@ try {
     page.on('pageerror', e => errors.push(String(e) + ' @ ' + (e.stack || '').split('\n').slice(1, 4).join(' | ')));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     const tab = async id => { if (await page.getAttribute(`#${id}Tab`, 'aria-selected') !== 'true') await page.click(`#${id}Tab`); };
-    const TAB_OF = { tuningPop: 'tuning', notesPop: 'view', cameraPop: 'view', commasPop: 'view', savePop: 'file', savedPop: 'file', exportPop: 'file' };
+    const TAB_OF = { tuningPop: 'tuning', soundPop: 'playback', notesPop: 'view', cameraPop: 'view', commasPop: 'view', savePop: 'file', savedPop: 'file', exportPop: 'file' };
     const open = async id => {
       if (await page.isVisible(`#${id}`)) return;
       if (TAB_OF[id]) await tab(TAB_OF[id]);
@@ -170,7 +170,7 @@ try {
     // The tabs share one row: only the chosen one shows, and the lattice stays where it is.
     const stageTop = () => page.evaluate(() => document.getElementById('stage').getBoundingClientRect().top);
     const topBefore = await stageTop();
-    for (const id of ['playback', 'sound', 'view', 'file', 'tuning']) {
+    for (const id of ['playback', 'view', 'file', 'tuning']) {
       await tab(id);
       check(await page.locator('.band.is-open').count() === 1 && await page.isVisible(`#${id}Band`)
         && await page.evaluate(b => getComputedStyle(document.getElementById(b)).visibility, id === 'file' ? 'viewBand' : 'fileBand') === 'hidden',
@@ -181,11 +181,26 @@ try {
     await page.focus('#tuningTab');
     await page.keyboard.press('ArrowRight');
     check(await page.evaluate(() => document.activeElement.id) === 'playbackTab' && await page.isVisible('#seqPreview'), `${name}: arrow keys move between tabs`);
-    await tab('sound');
+    // Pressing the open tab closes the row; any tab opens it again.
+    const latticeHeight = () => page.evaluate(() => document.getElementById('lattice').clientHeight);
+    const heightBefore = await latticeHeight();
+    await page.click('#playbackTab');
+    check(await page.isHidden('#playbackBand') && await page.isHidden('#tuningBand') && await page.locator('#tabs [aria-selected="true"]').count() === 0,
+      `${name}: pressing the open tab closes it`);
+    check(await stageTop() < topBefore - 40 && await latticeHeight() === heightBefore + topBefore - await stageTop(), `${name}: the lattice takes the space of a closed row`);
+    check(await page.locator('#tabs [tabindex="0"]').count() === 1, `${name}: the closed tabs can still be reached from the keyboard`);
+    await page.click('#viewTab');
+    check(await page.isVisible('#viewBand') && await stageTop() === topBefore, `${name}: another tab opens the row again`);
+    await page.click('[data-pop="notesPop"]');
+    await page.click('#viewTab');
+    check(await page.isHidden('#notesPop') && await page.isHidden('#viewBand'), `${name}: closing a tab closes its sheet too`);
+    await open('soundPop');
     await page.click('[data-timbre="organ"]');
     await page.waitForTimeout(350);
-    check((await stored(page)).audio.timbre === 'organ' && await page.getAttribute('[data-timbre="organ"]', 'aria-checked') === 'true', `${name}: the Sound tab sets the timbre`);
+    check((await stored(page)).audio.timbre === 'organ' && await page.getAttribute('[data-timbre="organ"]', 'aria-checked') === 'true', `${name}: the Sound sheet sets the timbre`);
     await page.click('[data-timbre="mellow"]');
+    check(await page.evaluate(() => { const r = document.querySelector('.cell-row'); return r.scrollWidth <= r.clientWidth + 1; }), `${name}: the Sound sheet fits`);
+    await close();
     await tab('view');
     await page.click('#edgesInput');
     await page.waitForTimeout(350);
@@ -444,7 +459,7 @@ try {
     await page.click('#lattice', { position: { x: 5, y: 5 } }).catch(() => {});
 
     // Every popover opens and Escape closes it
-    for (const id of ['notesPop', 'cameraPop', 'commasPop', 'savePop', 'savedPop', 'exportPop', 'tuningPop']) {
+    for (const id of ['soundPop', 'notesPop', 'cameraPop', 'commasPop', 'savePop', 'savedPop', 'exportPop', 'tuningPop']) {
       await open(id);
       check(await page.isVisible(`#${id}`), `${name}: ${id} opens`);
       await close();
@@ -711,10 +726,10 @@ try {
       && await page.locator('#playbackBand #seqClear').count() === 1,
       name + ' Playback contains only progression-wide actions');
     // Silencing taps must leave the progression playable.
-    await tab('sound');
+    await open('soundPop');
     await page.click('#soundInput');
     check(await page.getAttribute('#soundInput', 'aria-checked') === 'false', name + ' turns Play on click off');
-    await tab('playback');
+    await close();
     check(await page.isEnabled('#seqPreview'), name + ' plays the progression with Play on click off');
     await page.click('#seqPreview');
     await page.waitForFunction(() => document.querySelector('#seqList button')?.classList.contains('is-playing-step'));

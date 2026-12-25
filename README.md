@@ -89,8 +89,8 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   the unison is marked, and listed as the JI comma it stands for (81/80 in
   meantone, 3125/3072 in magic; the schisma and 81/80 in 12-EDO).
 - **Sound.** Click a note or place a chord to hear it, from a configurable 1/1.
-  *Sound → Play on click* silences those taps; **Playback** and **Hear** still play.
-  The timbre and the 1/1 pitch are on the same tab.
+  *Playback → Sound → Play on click* silences those taps; **Play** and **Hear** still play.
+  The timbre and the 1/1 pitch are in the same sheet.
 - **Share and export.** The **File** tab saves and opens setups, in this browser or as a JSON file, copies a link and sends the progression to XenStudio. **File → Picture → Current view**
   saves the full lattice with its current framing, colours, labels, chord and bass
   highlights. Menus and controls stay out of the image. PNG uses the canvas pixels,
@@ -98,9 +98,10 @@ The 22edo example leaves your working setup alone. Save it by name to keep chang
   **Custom** retains the paper frame, resolution, background and caption settings.
 - **Old links still work.** Share links and saved state from the previous
   Generalized Tonnetz, and presets from the EDO Lattice Explorer, open here.
-- **Layout.** The top bar has tabs: Tuning (EDO size and name as one pill, and the
-  axes), Playback, Sound, View and File. They share one row that keeps its height, so the
-  lattice never moves. Longer settings, such as Camera and Picture, open from that row as
+- **Layout.** The top bar has four tabs: Tuning (EDO size and name as one pill, and the
+  axes), Playback, View and File. They share one row that keeps its height, so the lattice
+  stays put between tabs. Press the open tab again to close the row and give its height to
+  the lattice. Longer settings, such as Sound, Camera and Picture, open from the row as
   menus (bottom sheets on phones). Help is beside the tabs. Scale and chord choices open from matching two-line buttons in the bottom dock: the permanent tool label above its current scale (Off, note count, MOS name, or odd limit) or chord shape (Any or a named shape). Both keep their icons and stable widths on phones. Scale-specific fields open above the scale choices; the Highlight/Dim/Hide row and the action buttons stay at the bottom as the menu expands upward. Map-style controls on the right of the lattice hold the camera, the 3D
   planes, undo and the lattice type. Choices that rarely change are one button
   that shows the current choice and extends to show the rest; picking one, Escape,

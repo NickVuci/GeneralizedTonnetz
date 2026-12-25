@@ -19,7 +19,7 @@ export function xenStudioLink(state, bundle, voices) {
   const { steps, bpm } = state.progression;
   if (!steps.length) return null;
   if (voices.some(v => v.frequencies.some(hz => !Number.isFinite(hz) || hz < 15 || hz > 16000))) {
-    throw Error('Adjust the 1/1 pitch in Sound to keep notes within 15–16000 Hz.');
+    throw Error('Adjust the 1/1 pitch in Playback → Sound to keep notes within 15–16000 Hz.');
   }
   const period = tuning.equave.toFractionString();
   const bounded = s => /^[1-9]\d{0,8}\/[1-9]\d{0,8}$/.test(s);

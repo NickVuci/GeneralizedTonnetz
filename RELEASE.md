@@ -13,9 +13,10 @@
 
 ## Tabs in the top bar
 
-- Tuning, Playback, Sound, View and File are now tabs that share one row of controls, so the timbre, tempo and edges change with the lattice in view.
-- Sound has its own tab; it was inside View. Saving, opening, links, pictures, XenStudio and Reset are together under File; they were split between Tuning, Export and Playback.
-- On phones the lattice starts 28 px lower than before.
+- Tuning, Playback, View and File are now tabs that share one row of controls, so the tempo and edges change with the lattice in view.
+- Press the open tab again to close the row. The lattice takes the space until a tab is pressed.
+- The timbre, the 1/1 pitch and Play on click are under Playback → Sound; they were inside View. Saving, opening, links, pictures, XenStudio and Reset are together under File; they were split between Tuning, Export and Playback.
+- On phones the lattice starts 28 px lower than before with a tab open, and 70 px higher with the tabs closed.
 
 [Play the 22edo example](https://generalizedtonnetz.nickvuci.com/?demo=22edo) or [start a progression](https://generalizedtonnetz.nickvuci.com/).
 
